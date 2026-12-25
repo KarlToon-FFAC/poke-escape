@@ -72,6 +72,41 @@ const EXTRACT_CENTER = Object.freeze({ x: 845, y: 120 });
 const CAMP_SPAWN = Object.freeze({ x: 480, y: 295 });
 const FIELD_CENTER = Object.freeze({ x: 480, y: 270 });
 
+// Clusters of real FRLG tall grass (leaving upper-right extraction approach wide open).
+// Shared single source of truth between buildField rendering and encounter hit detection.
+const FIELD_TALL_GRASS_TILES = Object.freeze([
+  // Upper-left grove
+  [64, 32], [96, 32], [128, 32], [160, 32],
+  [64, 64], [96, 64], [128, 64], [160, 64],
+  [96, 96], [128, 96],
+  // Upper-mid meadow patch
+  [352, 32], [384, 32], [416, 32], [448, 32],
+  [352, 64], [384, 64], [416, 64], [448, 64],
+  [384, 96], [416, 96],
+  // Upper-center-right patch (ends at x=704, >100px clear left of extraction circle)
+  [576, 64], [608, 64], [640, 64],
+  [576, 96], [608, 96], [640, 96], [672, 96],
+  [608, 128], [640, 128],
+  // Mid-left grove
+  [64, 224], [96, 224], [128, 224],
+  [64, 256], [96, 256], [128, 256], [160, 256],
+  [64, 288], [96, 288], [128, 288],
+  // Lower-left edge patch
+  [224, 320], [256, 320], [288, 320],
+  [256, 352], [288, 352],
+  // Center-right meadow patch
+  [544, 256], [576, 256], [608, 256],
+  [544, 288], [576, 288],
+  // Far-right patch (well below extraction clear zone y<=208)
+  [800, 224], [832, 224], [864, 224],
+  [800, 256], [832, 256], [864, 256], [896, 256],
+  [832, 288], [864, 288],
+]);
+
+export const FIELD_TALL_GRASS_RECTS = Object.freeze(
+  FIELD_TALL_GRASS_TILES.map(([x, y]) => Object.freeze({ x, y, w: TILE, h: TILE })),
+);
+
 const SHEET_URLS = Object.freeze({
   buildings: buildingsUrl,
   overworld: overworldUrl,
@@ -333,39 +368,11 @@ function buildField(img) {
     }
   }
 
-  // 2. Clusters of real FRLG tall grass (leaving upper-right extraction approach wide open)
-  const tallGrassPatches = [
-    // Upper-left grove
-    [64, 32], [96, 32], [128, 32], [160, 32],
-    [64, 64], [96, 64], [128, 64], [160, 64],
-    [96, 96], [128, 96],
-    // Upper-mid meadow patch
-    [352, 32], [384, 32], [416, 32], [448, 32],
-    [352, 64], [384, 64], [416, 64], [448, 64],
-    [384, 96], [416, 96],
-    // Upper-center-right patch (ends at x=704, >100px clear left of extraction circle)
-    [576, 64], [608, 64], [640, 64],
-    [576, 96], [608, 96], [640, 96], [672, 96],
-    [608, 128], [640, 128],
-    // Mid-left grove
-    [64, 224], [96, 224], [128, 224],
-    [64, 256], [96, 256], [128, 256], [160, 256],
-    [64, 288], [96, 288], [128, 288],
-    // Lower-left edge patch
-    [224, 320], [256, 320], [288, 320],
-    [256, 352], [288, 352],
-    // Center-right meadow patch
-    [544, 256], [576, 256], [608, 256],
-    [544, 288], [576, 288],
-    // Far-right patch (well below extraction clear zone y<=208)
-    [800, 224], [832, 224], [864, 224],
-    [800, 256], [832, 256], [864, 256], [896, 256],
-    [832, 288], [864, 288],
-  ];
-  for (let i = 0; i < tallGrassPatches.length; i++) {
-    const [gx, gy] = tallGrassPatches[i];
+  // 2. Clusters of real FRLG tall grass (shared with FIELD_TALL_GRASS_RECTS hit data)
+  for (let i = 0; i < FIELD_TALL_GRASS_RECTS.length; i++) {
+    const { x: gx, y: gy, w, h } = FIELD_TALL_GRASS_RECTS[i];
     const flip = ((gx / TILE + gy / TILE) | 0) % 2 === 1;
-    blit(ctx, extras, flip ? EX.TALL_GRASS_1 : EX.TALL_GRASS_0, gx, gy, TILE, TILE);
+    blit(ctx, extras, flip ? EX.TALL_GRASS_1 : EX.TALL_GRASS_0, gx, gy, w, h);
   }
 
   // 3. Red flower clusters framing tall grass & open meadow (57254.jpg style)

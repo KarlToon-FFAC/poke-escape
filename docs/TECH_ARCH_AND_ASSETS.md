@@ -3,7 +3,54 @@
 - **版本**：v1.0（MVP 架构基准）
 - **更新日期**：2026-12-25（UTC+8）
 - **适用范围**：MVP 第一世代（Gen 1）宝可梦 + 1 张探索撤离地图 + Gen 4–5（NDS）像素风 + PMD 俯视行走图
-- **默认托管方案**：GitHub Pages（<https://karltoon-ffac.github.io/poke-escape/>）
+- **托管方案**：**ChatGPT Sites v1 已公开发布**（<https://emerald-bay-expedition.toon7788554.chatgpt.site>，项目 `appgprj_6b2e601526c08191a903299ccbf50fd9`，Cloudflare Worker + D1，原生发布工具 `succeeded`，源归档 `f8d615b`；**`T6` 公网业务全 8 项通过［非 2 台真机、4 人未验］**）；**GitHub Pages 仅留历史版**（<https://karltoon-ffac.github.io/poke-escape/aurora/>，`33c5caf`，不再更新）
+
+---
+
+## 当前实现与发布状态（同步基准）
+
+> 本文档完整保留 `src/` Phaser/TS 工程目标架构与原始开源实测清单；本节同步当前 Aurora 试玩版现状、双屏明暗雷上线状态、`PE-020`/`PE-021` 待上线进度及主仓素材接入情况。
+
+- **GitHub Pages 历史版（不再更新）**：`33c5caf`（`public/aurora/` 共 59 个文件，主入口包 `index-BC_nGCR1.js` + `index-ydWeGjC2.css` + `index.html` + 6 个 MP3 + 50 张独立 PNG；小体积图标/瓦片由 Vite 内联），Actions `51777885902` 公网验证通过，历史地址：<https://karltoon-ffac.github.io/poke-escape/aurora/>；含 **3DS 式上下双屏与横屏宽屏旋转不丢局**（`PE-016`/`PE-019`）及 **明暗雷遇敌**（`PE-018`：**8 只巡逻明雷、58 个高草矩形、3 秒战后保护**）。更早历史版 `d065ce3`（Actions `51775797449`）已被取代。
+- **ChatGPT Sites 公开 v1（已发布，`T6` 公网业务全 8 项通过）**：<https://emerald-bay-expedition.toon7788554.chatgpt.site>（`appgprj_6b2e601526c08191a903299ccbf50fd9`，Cloudflare Worker + D1，原生发布工具 **`succeeded`**，源归档 `f8d615b`）；`P3` 合流构建/联机复测/Sites 预检通过；独立构建目录 `D:/git/poke-escape-sites`。**`T6` 公网两浏览器上下文全 8 项业务通过**（含交易刷新与 3 回合共斗；首次并行加载 TLS 连接被关闭，顺序打开复测成功；脚本清理直接调退房接口后两条延迟 `sync` 返回 `403` 与 `404`；**非 2 台真机，4 人仍未验**）；**`J7` 十景已重拍**。
+- **源码归档基线**：`feat/aurora-rebuild`（Sites v1 源归档 `f8d615b`；更早 `fc8b921` 排除截图与生成音乐）。
+- **根入口与构建**：Aurora 试玩版使用 `aurora.vite.mjs`——开发 `npx vite --config aurora.vite.mjs`，构建 `npx vite build --config aurora.vite.mjs`（`root` 默认项目根 `index.html`，支持 `AURORA_ENTRY` 覆盖，`base: './'`，`publicDir: false`，输出 `dist-aurora/`）。`package.json` 的 `dev` / `build`（`tsc --noEmit && vite build`）仍面向 `src/` 主脚手架。
+- **现状 vs 架构目标**：当前 Aurora 为 `aurora/*.js` 原生 Canvas + DOM + `sites-backend/` Cloudflare Worker/D1，尚未迁入 `src/` 的 Phaser 3、Tiled `.tmj` 与双槽 IndexedDB。`PE-026`（藏身处自由建造/派驻/商人/任务/繁育）单独追踪。
+- **UI 统一与发布把关（`PE-022` / `PE-020` / `PE-021`）**：`PE-020` / `PE-021` 全 UI **奶白深蓝风格统一**已随 Sites v1（`f8d615b`）打包发布，`J7` 十景已重拍、`T6` 公网业务 8/8 通过；`PE-022` 保持对照原设计把关。
+- **R28 / R30–R37 游戏与世界模块（已随 Sites v1 `f8d615b` 打包发布；`T6` 8/8 通过、`J7` 十景已重拍）**：
+
+| 任务 | 模块文件（相对 `aurora/`） | 核心导出 / 契约边界 | 当前状态（本地 vs 公网严格区分） |
+| --- | --- | --- | --- |
+| `R28A` / `R30A7` | `world28.js`（`108,782B`） | `surface`（`10240×10240`）、`drops`（3 落点）；4 镇、南部 7 海岛、`66` 栋建筑、`14` 出口 `E1–E14`、`95` 地表球；排除建筑/门后逐格调 `terrain37.blendTerrain` | `A7` 已交、`J6` 关键道路/岸线修正通过、`J7` 十景已重拍；**港口石木交界、西帆岛门垫、南岬岛岸线待细修** |
+| `R37I6` / `I7` | `terrain37.js`（`17,289B`） | `blendTerrain(ctx, tx, ty, dx, dy, getTile, paint)` 八邻域 `clip+paint` 纹理接边；参考 Tiled [Using Terrains](https://doc.mapeditor.org/en/stable/manual/terrain/)、[Automapping](https://doc.mapeditor.org/en/stable/manual/automapping/) | 局部接边与石板-沙/砾/泥地检查通过，随 `P3` 合流发布 |
+| `R28B` / `R30B5` | `interiors28.js`（`102,706B`） | `makeInterior(door, doors)`；统一地下层 **`cave:underworld`（`112×96`）** 汇总 8 洞口、`12` 守卫、`2` 出口（`uw_exit_river` `15s` / `uw_exit_ruin` `12s`）；`708` 容器（`53` 锁箱）与 `140` 球 | `B5` 修订完成、`P3` 合流；**`H4`/`H5` 隔离洞口走入地下绕栏 12s 撤离通过** |
+| `R28C` | `loot28.js`、`loot28.css` | `createLoot`；`5×6` 背包 + `2` 格安全口袋；可中断搜查、捕获封装/编队、失败仅回收安全口袋 | 局部 **11/11 通过**；`BALANCE_ECONOMY.md` 提示风险区乘数与背包扩容待调参 |
+| `R28D` / `R35W` | `battle*.js` | 保留 `startBattle`，多层菜单逐级返回；支持 `lockBattle` 与 `smoke_only` 禁逃规则 | `R35W` 单人/共斗禁逃专项与回归通过 |
+| `R28E` / `R30E5` / `R29Q3` | `raid28.js`、`raid28.css` | 接入 `online29.js`、`tiers33.js`、`party29.js`、`encounters35.js`；统一 `cave:underworld` 键、`3s` 保护、§2.7 结算 | `Q3` 修队友镜头重复扣除后 `T3`/`T5` 验证队友可见与共斗三回合回图 |
+| `R28F` | `patrol28.js`、`__tests__/patrol28.test.js` | `createPatrol(surface, drops, makeMon, { rank })`；视线听觉、渐进危险、仅高草移动暗雷 | `R28F3` **18/18 通过** |
+| `R33X` | `tiers33.js`、`__tests__/tiers33.test.js` | `TIERS`、`teamAverage`、`canEnter`、`getTier`（rank `1/2/3`：`35/70/100`，真实均值允许越级禁降档） | 固定种子 **27/27 通过** |
+| `R29L` / `R33L` | `encounters35.js` | 4 处道馆、2 套独立门禁（4 堵门免卡 + 4 持卡掉落钥匙开门不二战）、强力随机 NPC、地下守卫与锁战规则 | 模块交付并随 `P3` 合流发布 |
+| `R32Home` / `Home2` | `home32.js`（`81,148B`）、`home32.css`（`19,931B`）、[`docs/HOME_DESIGN.md`](HOME_DESIGN.md) | `openHome({ state, save, toast })`；`32×24` 网格、2 初始锚点、6 设施/4 商人/装饰/派驻 | **已实装落盘，`T4` 验证建战术储物柜 `rev 1→2` 重载保留，`Home2` 修横屏提示遮挡**；暂用代理成本 |
+| `R28H3–H5` / `R28K2` | 隔离构建与洞穴撤离测试 | `H4` 验证地下进出/禁逃，`H5` 验证洞口走入地下绕护栏 12s 撤离返营 | **`H3`/`H4`/`H5` 通过**；旧洞穴 `R28K2` 已废止不计通过 |
+
+- **R29 / `PE-036` Sites 后端、匿名存档、联机与交易（已随 Sites v1 部署，`T6` 公网业务 8/8 通过）**：
+  - **最新身份与存档口径**：取消强制 ChatGPT 登录（首版 `R29S` 已废弃）。**只需昵称**（非正式账号）；浏览器随机生成 `X-Play-Slot` UUID，服务端存 **SHA-256 `slot_hash`**；联机另发随机 `pid`。**换浏览器/换设备或清缓存不找回进度。**
+  - **接口与 3 份 D1 迁移（JSON、`Cache-Control: no-store`）**：`GET /api/me`、`POST /api/profile`（昵称≤20 字）、`POST /api/save`（乐观 `rev`、409 冲突、`≤256 KB`）、`POST /api/room/create|join|sync|leave`（6 位码、≤4 人、TTL `2h`、`state≤4 KB`、单次≤20 事件/单事件≤2 KB）、`POST /api/room/trade`（`action: 'propose'|'status'|'accept'|'cancel'`，白名单 `ball/great/potion/herb/berry/gem/relic`，原子交割、改价清确认、双端拉新 rev）。
+
+| 任务 | 模块文件 | 核心导出 / 契约边界 | 当前状态（本地 vs 公网） |
+| --- | --- | --- | --- |
+| `R29S2` | `sites-backend/api.mjs`、`drizzle/0001_players.sql`、`api.test.mjs` | `handleApi`；`players` 表 | **9/9 通过**（已随 v1 部署） |
+| `R29R2` | `sites-backend/rooms.mjs`、`trade.mjs`、`drizzle/0002_rooms.sql`、`0003_trade.sql`、`*.test.mjs` | `roomApi`、`handleTrade`；`rooms`、`room_players`、`room_events`、`room_trades`、`trade_settlements` | **模拟 D1 与事务测试通过**（已随 v1 部署） |
+| `R29U2` / `U3` | `aurora/online29.js`、`online29.css`、`trade36.js`、`main.js` | `online`、房间/难度选择、交易控制器与面板；`U3` 修 `normalizeStateObj` 保徽章与 `home32` | **逻辑 7/7 + 交易面板 4/4 + `U3` 通过** |
+| `R29Z` / `M3` / `V` | `aurora/party29.js`、`coopBattle29.js`、`coopBattle29.css` | `createParty`、`startCoopBattle`；快照与 `escapeMode` 透传；未同步 `lockBattle` 时强制回退单人防绕过 | **模块与 `T3` 全场三回合共斗通过** |
+| `R29P3` | `sites-build.mjs` → `D:/git/poke-escape-sites` | `317` 模块合并产物含 **3 项 D1 迁移**与 Sites 预检 | **预检通过，Sites v1 `f8d615b` 已发布 `succeeded`** |
+| `T3` / `T4` / `T5` / `T6` | 本地与公网浏览器实测 | `T3` 交易刷新+三回合共斗、`T4` 家园建柜 `rev 1→2`、`T5` 双浏览器 8/8、`T6` 公网业务 8/8 | **本地与公网 `T6`（两浏览器上下文，含交易刷新和 3 回合共斗）全 8 项通过**；首次并行加载 TLS 连接关闭、顺序打开成功，直接调退房 API 清理后两条延迟 `sync` 为 `403`/`404`；**非 2 台真机，4 人仍未验** |
+
+- **两份 Neon 离线数值模拟报告（`PE-031`，未改生产代码）**：
+  - 经济模拟：[`docs/BALANCE_ECONOMY.md`](BALANCE_ECONOMY.md) + [`tools/balance/economy.mjs`](../tools/balance/economy.mjs)（`R31O2`，`360,000` 局，**已更正 `满包%` 为至少 1 次拒收概率**：新芽 `12.3%` / 徽章 `32.6%` / 冠军 `56.9%`；每百局拒收 `21.2 / 76.6 / 195.9` 件次）。
+  - 战斗模拟：[`docs/BALANCE_COMBAT.md`](BALANCE_COMBAT.md) + [`tools/balance/combat.mjs`](../tools/balance/combat.mjs)（`R31N`，`21,600` 场 27 场景可复现；披露 `/28` 高伤、御三家失衡、共斗缺缩放、一强带五弱稀释等问题）。
+
+- **开发模型策略（仅限 Gemini）**：普通任务使用 **Helium Extra High**（`--model gemini-helium-xhigh --effort xhigh`），困难任务才用 **Neon High**（`--model gemini-4-neon-high --effort high`）；**严禁使用 Sonnet，失败不自动升级**，遇不可用/断流/限流直接记录原因并报告。
 
 ---
 
@@ -12,7 +59,7 @@
 1. [前端技术栈与目录架构](#1-前端技术栈与目录架构)
 2. [1–4 人 PvE 合作联机架构](#2-14-人-pve-合作联机架构)
 3. [开源/社区素材实测清单与加载管线](#3-开源社区素材实测清单与加载管线)
-4. [GitHub Pages 自动部署方案](#4-github-pages-自动部署方案)
+4. [部署方案（新版 ChatGPT Sites；GitHub Pages 仅历史版）](#4-部署方案新版-chatgpt-sitesgithub-pages-仅历史版)
 
 ---
 
@@ -134,6 +181,7 @@ export const GAME_CONFIG: Phaser.Types.Core.GameConfig = {
      - 右下角布置大拇指扇形热键：**交互/搜刮（主大键）**、**冲刺/潜行**、**背包**、**紧急撤离信标**；
      - 顶部紧凑 HUD 仅显示队伍 1–6 只宝可梦缩略血条、背包负重/价值、撤离倒计时与小地图。
    - **竖屏降级布局**：当 `window.innerHeight > window.innerWidth` 时，将 Phaser 视口置顶（约占屏高 `55%`），下半屏固定放置不遮挡画面的虚拟摇杆与技能/交互按钮面板，并适配刘海屏安全区 `padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)`。
+     > **Aurora 双屏实施状态（`PE-016` / `PE-019`，GitHub 历史版 `33c5caf`，不再更新）**：竖屏已实现 3DS 式上下双屏（上屏游戏画面，下屏固定地图 / 背包 / 选项 / 虚拟摇杆），横屏保留宽屏布局，同一对局进度旋转切换不丢局、战斗不中断（Actions `51777885902`）；历史旧版 `d065ce3` 为竖屏全屏非双屏，已取代。`PE-020` / `PE-021` 全 UI 奶白深蓝统一已随 ChatGPT Sites v1（`f8d615b`）发布，`J7` 十景已重拍、`T6` 公网业务 8/8 通过（非 2 台真机、4 人未验）。
    - **防误触**：在游戏容器上设置 `touch-action: none; user-select: none; -webkit-touch-callout: none;`，避免移动端长按弹出菜单或滑动触发浏览器返回。
 
 ### 1.4 本地存档、双槽防坏档与 JSON 导入/导出方案
@@ -166,9 +214,11 @@ export interface SaveSchemaV1 {
 ---
 
 
-### 1.5 大地图（120×120 ~ 160×160 瓦片）Web + 手机端性能保障
+### 1.5 大地图性能保障（历史 `120×120 ~ 160×160` 规划；R28 已扩为 `320×320` 地表）
 
-MVP 首图按 **120×120 ~ 160×160** 个 16px 瓦片规划，对应世界像素 **1920×1920 ~ 2560×2560**。这个尺寸本身不大，真正的风险是：装饰物与碰撞体全图常驻、100+ 巡逻实体每帧做物理和动画、联机把全图快照广播给每个玩家、以及小地图再开一路 Tilemap 相机造成双倍渲染。下面三项作为开发落地约束。
+> **R28 / `PE-024` / `PE-030` 规模更新（2026-12-25，已随 Sites v1 `f8d615b` 发布，`J7` 十景已重拍）**：Aurora 单一无缝地表单世界已按用户要求由原 `160×160` 扩至 **`320×320` 格（`32px/格`，`10240×10240 px`）**，叠加独立洞穴/室内层。若按 `32×32` 格切块，地表对应 `10×10 = 100` 个 chunk；仍严格沿用视口裁剪、预烘焙小地图（禁第二路 Tilemap 相机）、视野外巡逻休眠与跨层隔离。以下为 `src/` 16px 瓦片规划原文基准。
+
+MVP 首图历史规划按 **120×120 ~ 160×160** 个 16px 瓦片规划，对应世界像素 **1920×1920 ~ 2560×2560**。这个尺寸本身不大，真正的风险是：装饰物与碰撞体全图常驻、100+ 巡逻实体每帧做物理和动画、联机把全图快照广播给每个玩家、以及小地图再开一路 Tilemap 相机造成双倍渲染。下面三项作为开发落地约束。
 
 #### 1.5.1 Phaser Tilemap 视口裁剪与 32×32 生态区 Chunk
 
@@ -268,6 +318,8 @@ export function drawMinimap(
 
 ### 1.6 多层瓦片地图管线（Tiled `.tmj` / 结构化多图层 Tilemap）
 
+> **R28 / `PE-024` / `PE-037` 补充（Sites v1 已发布 `f8d615b`；`J7` 十景已重拍）**：Aurora 当前通过 `world28.js`（地表 `surface` + `terrain37.js` 八邻域 `clip+paint` 纹理接边）与 `interiors28.js`（`makeInterior` 室内/洞穴层）实现空间层切换，通过 `door.id` / `pairId` / `returns.doorId` 建立双向连接；仅地表层运行巡逻与暗雷，切层保持单局状态与容器内容不重刷。Tiled 地形与规则参考：[Using Terrains](https://doc.mapeditor.org/en/stable/manual/terrain/)、[Automapping](https://doc.mapeditor.org/en/stable/manual/automapping/)。以下为 `src/` Tiled `.tmj` 目标六层规范。
+
 翠叶林湾与藏身处共用同一套 16×16 图层约定。地图源文件使用 Tiled 导出的 `.tmj`。本节与 §1.5 的视口裁剪、32×32 chunk、预烘焙小地图兼容：裁剪仍按相机视口进行；chunk 只开关装饰物与碰撞体；小地图使用预烘焙底图，不为任何一层再开第二路 Tilemap 相机。
 
 #### 1.6.1 六层标准图层与 Phaser 3 depth
@@ -335,7 +387,9 @@ export function canHopLedge(moveDir: JumpDir, jumpDir: JumpDir): boolean {
 
 ## 2. 1–4 人 PvE 合作联机架构
 
-由于项目默认部署在 **GitHub Pages（纯静态托管，无后端服务器）**，联机架构必须做到：**Phase 1 单机零依赖立即可玩，Phase 2 无缝接入 1–4 人合作，且核心玩法逻辑零重写**。
+> **R29 托管架构变更（2026-12-25，Sites v1 `f8d615b` 已发布，`T6` 公网业务 8/8 通过［非 2 台真机、4 人未验］）**：Aurora 新版已托管于 **ChatGPT Sites（<https://emerald-bay-expedition.toon7788554.chatgpt.site>，Cloudflare Worker + D1，`appgprj_6b2e601526c08191a903299ccbf50fd9`）**，通过 `sites-backend/api.mjs`、`rooms.mjs`、`trade.mjs` 与 `aurora/online29.js` 提供 **昵称匿名存档（`X-Play-Slot`，换浏览器不找回）、2–4 人房间与同房交易**；**GitHub Pages 仅留历史版，不再更新**。以下保留 `src/` 纯静态托管时的 PeerJS / LAN 架构蓝图作长期参考。
+
+由于历史方案默认部署在 **GitHub Pages（纯静态托管，无后端服务器）**，联机架构设计为：**Phase 1 单机零依赖立即可玩，Phase 2 无缝接入 1–4 人合作，且核心玩法逻辑零重写**。
 
 ### 2.1 阶段演进与 `SessionAdapter` 抽象
 
@@ -732,13 +786,39 @@ export async function fetchPmdPokemon(dexId: number, outDir: string) {
 - **README 与游戏标题页**：醒目展示免费非营利同人免责声明与「版权方通知即下架」联系渠道；
 - **游戏内 Credits 面板**：自动读取 `public/assets/CREDITS_PMD.json`（由 `scripts/fetch-assets.ts` 从 PMDCollab 各精灵 `credits.txt` + `credit_names.txt` 汇总），完整履行 **CC BY-NC 4.0** 署名义务，同时致谢 Kenney.nl（CC0）与 PokeAPI 社区。
 
+### 3.6 素材规则、主仓素材范围与接入状态（`origin/main@33c5caf` vs 源码基线 `fc8b921`）
+
+**素材红线与缺失处理**：
+- **查找顺序**：缺资源时先核对**本仓库（含 `main`）**；不足时可查找**许可明确、可免费复用的网络素材**并保留作者、来源与许可署名（R28 原并行任务优先仓库现有素材，新缺项交由单独素材任务）；仍无法取得再向用户列明名称、用途、格式与建议路径并询问，不私自生成或冒充已齐备。
+- **绝对禁止**：**严禁生成素材（AI/程序化占位替代），严禁裁切游戏截图作素材**；**音乐/配乐仅使用本地已授权曲目**。
+- **非营利合规**：项目严格保持**个人免费试玩、非营利**，禁止收费、内购、捐助或广告；涉及受保护 IP 素材如权利方提出要求须立即下架。
+- **工作区说明**：下表严格对应历史发布基线 `origin/main@33c5caf` 与更早源码归档基线 `fc8b921`；当前 `feat/aurora-rebuild`（Sites v1 源归档 `f8d615b`）已包含 `aurora/terrain37.js`、`home32.js`/`css`、`tiers33.js`、`encounters35.js`、`party29.js`、`coopBattle29.*`、`trade36.js`、`sites-backend/`（含 3 份迁移）、`tools/balance/`、`docs/HOME_DESIGN.md`、`docs/BALANCE_ECONOMY.md`、`docs/BALANCE_COMBAT.md`。
+
+**主仓素材范围与当前 Aurora 试玩接入状态**（`origin/main@33c5caf` 的 `public/assets/` 范围与历史基线 `d065ce3` 一致，含提交 `7ffb8cb`、`78f622a`、`fae19af`、`e87275e`、`5bae4cd`、`3c0db10`、`0682509`、`1e75d5b`、`f0acdd8`）：
+
+| 主仓路径（`origin/main@33c5caf`） | 规模 / 范围 | 来源与许可备注 | Aurora 试玩版接入状态（`33c5caf` / 基线 `fc8b921`） |
+| --- | --- | --- | --- |
+| `public/assets/frlg/` | 3 张 PNG（`overworld`、`poke_extras`、`hideout_buildings`） | `pret/pokefirered` 提取（非营利同人） | **已接入**：提取至 `aurora/frlg/`，用于 `aurora/land.js` |
+| `public/assets/maps/gen3-kanto-frlg/` | 119 PNG + `INDEX.md`（tilesets 64 / buildings 22 / trainers 33） | `pret/pokefirered` 全量导出（`0682509` 新增、`f0acdd8` 整理） | **未接入**（试玩版仅使用上述 3 张精简图集） |
+| `public/assets/maps/gen3-hoenn-emerald/` | 134 PNG + `INDEX.md`（tilesets 73 / buildings 19 / trainers 42） | `pret/pokeemerald` 全量导出（`f0acdd8`） | **未接入** |
+| `public/assets/battle-sprites/` | 4,543 文件（gen1 1,057 / gen2 700 / gen3 945 / gen4 749 / gen5 1,092） | PokeAPI / sprites（原形象版权归 Pokémon 官方） | **部分接入**：`aurora/user-art/battle-sprites/` 含 Gen 1 151 只×7 目录；静态打包仅接 46 槽位 `front-static`/`back-static`/`icon`（138 PNG），动态 GIF 与 Gen 2–5 **未接入** |
+| `public/assets/pmd/` | 1,288 文件（gen1 320 / gen2 200 / gen3 270 / gen4 214 / gen5 284） | PMDCollab/SpriteCollab（CC BY-NC 4.0） | **部分接入**：`aurora/roster/` 静态接 46 槽位 `Walk-Anim.png`（18 张引自 `public/assets/pmd/`，28 张来自 `aurora/user-art/pmd/`）；Gen 2–5 **未接入**；注：`0054` 可达鸭 `Walk-Anim.png` 与 `Idle-Anim.png` 字节相同 |
+| `public/assets/items/` | 2,258 PNG + `INDEX.md`（根目录 55 核心 + 9 分类子目录 2,203） | PokeAPI / sprites（原形象版权归 Pokémon 官方） | **极少量接入**：`aurora/media.js` 仅静态接 7 张（`sport-ball`、`lure-ball`、`hyper-potion`、`revival-herb`、`cheri-berry`、`comet-shard`、`relic-vase`） |
+| `public/assets/ui-icons/` | `status/` 10 PNG、`ui/` 20 PNG、`types/` 18 SVG + `INDEX.md` | `status`/`ui` 为 Ninja Adventure（CC0）；`types/*.svg` 来自 `duiker101/pokemon-type-svg-icons`（上游无 `LICENSE` 文件，README 写明 "for any use"，须复核） | **极少量接入**：仅接 `status/status.png` 作为回城卷图标；其余 **未接入** |
+| `public/assets/trainers-all/` | 291 文件（Gen 1–9 与 other）+ `INDEX.md` | Pokémon Showdown sprites（原形象版权归 Pokémon 官方） | **未接入** |
+| `public/assets/battle/` | `arenas/` 7、`fx/` 20、`items/` 17 | 主仓战斗背景/特效/道具素材 | **未接入** |
+| `public/assets/sprites/` | 5 PNG（`trainer.png` + 4 商人） | OpenGameArt Zelda-like 调色衍生（CC0） | **未接入** |
+| `public/assets/tilesets/` | Kenney / Zelda-like / `forest_trees` / `ninja`(8) / `puny-world`(7) / `serene-village`(31) 等 | CC0（Ninja/Kenney/Zelda-like/Puny World）与 CC BY 4.0（Serene Village，须署名） | **未直接接入**：`aurora/open/` 单独保留 15 张 CC0 Tiny Town/Dungeon 瓦片；`aurora/freeart/meadow.png` 为 scarloxy CC BY 4.0 草原战斗背景 |
+| `public/assets/audio/bgm/` 与 `sfx/` | BGM 22 MP3（原 4 + 新增 18）；SFX 59 MP3（原 33 + 新增 26） | Ninja Adventure / Kenney（CC0 1.0） | **部分接入**：`aurora/media.js` 接 4 首 BGM/短曲（`town_camp`、`route_peaceful`、`boss_alpha`、`jingle_victory`）与 2 个 SFX（`door_open`、`loot_rare_chime`） |
+| `public/assets/audio/cries/` | 649 OGG（Gen 1–5 `#0001`–`#0649`） | PokeAPI / cries（原始叫声版权归 Pokémon 官方） | **未接入**（归档 `fc8b921` 明确未提取） |
+
 ---
 
-## 4. GitHub Pages 自动部署方案（默认主方案）
+## 4. 部署方案（新版 ChatGPT Sites；GitHub Pages 仅历史版）
 
-本仓库已设为 **Public（公开）**，直接使用 **GitHub Pages + GitHub Actions** 作为唯一默认自动构建与发布方案，推送 `main` 分支即自动发布至：
-
-- **线上试玩 URL**：<https://karltoon-ffac.github.io/poke-escape/>
+> **发布路线变更（2026-12-25）**：
+> - **新版唯一目标：ChatGPT Sites v1（已公开发布，`T6` 公网业务全 8 项通过）**——<https://emerald-bay-expedition.toon7788554.chatgpt.site>（项目 ID `appgprj_6b2e601526c08191a903299ccbf50fd9`，Cloudflare Worker + D1，源归档 `f8d615b`，原生发布工具 **`succeeded`**）。通过根目录 `sites-build.mjs` 复用 `dist-aurora/`、`sites-backend/` 及 **3 份迁移（`0001_players.sql`、`0002_rooms.sql`、`0003_trade.sql`）**生成独立干净构建目录 `D:/git/poke-escape-sites`；`P3` 终版合流与预检已通过。`T6` 公网业务全 8 项通过（含交易刷新和 3 回合共斗；首次并行加载 TLS 连接关闭，顺序打开复测成功；脚本清理直接调退房 API 后两条延迟 `sync` 为 `403`/`404`），`J7` 十景已重拍。当前边界与风险：**两浏览器上下文非 2 台真机，4 人仍未验**；港口石木交界、西帆岛门垫、南岬岛岸线待细修；匿名存档换浏览器不找回。
+> - **GitHub Pages 仅历史版（不再更新）**：<https://karltoon-ffac.github.io/poke-escape/aurora/> 停留在 `33c5caf`（Actions `51777885902`），不再推送新版。以下 §4.1–§4.3 保留原 `src/` GitHub Pages 静态部署配置参考。
 
 ### 4.1 Vite `base` 路径配置
 

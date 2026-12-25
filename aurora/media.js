@@ -17,7 +17,7 @@ import herbIconUrl from './latest/items/revival-herb.png';
 import berryIconUrl from './latest/items/cheri-berry.png';
 import gemIconUrl from './latest/items/comet-shard.png';
 import relicIconUrl from './latest/items/relic-vase.png';
-import scrollIconUrl from './latest/ui-icons/status/status.png';
+import escapeRopeIconUrl from './latest/ui-icons/status/status.png';
 
 const BGM_VOLUME = 0.22;
 const CUE_VOLUME = 0.3;
@@ -42,7 +42,7 @@ const ITEM_URLS = Object.freeze({
   berry: berryIconUrl,
   gem: gemIconUrl,
   relic: relicIconUrl,
-  scroll: scrollIconUrl,
+  escape_rope: escapeRopeIconUrl,
 });
 
 const hasOwn = (obj, key) =>
@@ -158,7 +158,7 @@ export function playCue(key) {
 /**
  * Return the Vite-bundled URL for a curated item icon key, or '' if unknown.
  *
- * @param {'ball' | 'great' | 'potion' | 'herb' | 'berry' | 'gem' | 'relic' | 'scroll'} key
+ * @param {'ball' | 'great' | 'potion' | 'herb' | 'berry' | 'gem' | 'relic' | 'escape_rope'} key
  * @returns {string}
  */
 export function itemUrl(key) {

@@ -7,6 +7,7 @@ dist/
 build/
 out/
 .vite/
+/dist-aurora/
 
 # Local env & caches
 .env

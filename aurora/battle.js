@@ -1,429 +1,333 @@
-import { drawMon } from './mon.js';
-import meadowBgUrl from './freeart/meadow.png';
+// Multi-layer turn-based battle UI controller for aurora/ (R28D / PE-025).
+import { getMonMeta, preloadMon } from './mon.js';
+import { CATEGORY_INFO, STATUS_INFO, TYPE_INFO } from './battleData.js';
+import {
+  applyItemToAlly,
+  calcCatchRate,
+  calcDamage,
+  calcFleeRate,
+  clamp,
+  consumeBagItem,
+  canUseItemOnTarget,
+  createBattleState,
+  effBadge,
+  ensureMoves,
+  getAvailableBagGroups,
+  getEnemyRole,
+  getEscapeMode,
+  getMonStats,
+  getMonTypes,
+  getMoveTargetHint,
+  getStruggleMove,
+  getTurnOrder,
+  getTypeEff,
+  hasAnyPp,
+  hpColor,
+  resolveMoveTargetMode,
+  resolveSlot,
+} from './battleCore.js';
+import { ensureBattleStyle } from './battleStyle.js';
+import {
+  drawActor,
+  drawAtmosphere,
+  drawBackdrop,
+  drawBall,
+  drawContactShadow,
+  drawEllipsePad,
+  drawFx,
+} from './battleStage.js';
+import { BATTLE_UI_ICONS, STATUS_ICONS, battleItemIconUrl } from './battleIcons.js';
+import { debug38 } from './debug38.js';
 
-const meadowImg = typeof Image !== 'undefined' ? new Image() : null;
-if (meadowImg) meadowImg.src = meadowBgUrl;
-
-const TYPE_INFO = {
-  fire: { label: '火', color: '#e85d35', dark: '#a33219' },
-  water: { label: '水', color: '#3b82d6', dark: '#1e4f91' },
-  grass: { label: '草', color: '#4caf50', dark: '#297030' },
-  normal: { label: '普', color: '#9aa0a6', dark: '#5e646a' },
-  flying: { label: '飞', color: '#7ea6e0', dark: '#466ba6' },
-  poison: { label: '毒', color: '#9c52b8', dark: '#642c7a' },
-  dark: { label: '恶', color: '#6b5c58', dark: '#3d3230' },
-  psychic: { label: '超', color: '#e05c8d', dark: '#962e56' },
-};
-
-const EFF_CHART = {
-  fire: { grass: 2, fire: 0.5, water: 0.5 },
-  water: { fire: 2, water: 0.5, grass: 0.5 },
-  grass: { water: 2, grass: 0.5, fire: 0.5, flying: 0.5, poison: 0.5 },
-  flying: { grass: 2 },
-  poison: { grass: 2, poison: 0.5 },
-  normal: {},
-  dark: { psychic: 2 },
-  psychic: { poison: 2, dark: 0.5 },
-};
-
-const MON_SPECS = [
-  {
-    name: '小火龙',
-    types: ['fire'],
-    moves: [
-      { name: '火花', type: 'fire', power: 40, pp: 25 },
-      { name: '火焰轮', type: 'fire', power: 60, pp: 15 },
-      { name: '咬住', type: 'dark', power: 50, pp: 20 },
-      { name: '撞击', type: 'normal', power: 35, pp: 30 },
-    ],
-  },
-  {
-    name: '杰尼龟',
-    types: ['water'],
-    moves: [
-      { name: '水枪', type: 'water', power: 40, pp: 25 },
-      { name: '泡沫光线', type: 'water', power: 62, pp: 15 },
-      { name: '念力', type: 'psychic', power: 48, pp: 20 },
-      { name: '拍击', type: 'normal', power: 35, pp: 30 },
-    ],
-  },
-  {
-    name: '妙蛙种子',
-    types: ['grass', 'poison'],
-    moves: [
-      { name: '藤鞭', type: 'grass', power: 45, pp: 25 },
-      { name: '飞叶快刀', type: 'grass', power: 58, pp: 18 },
-      { name: '毒粉击', type: 'poison', power: 46, pp: 20 },
-      { name: '撞击', type: 'normal', power: 35, pp: 30 },
-    ],
-  },
-  {
-    name: '波波',
-    types: ['normal', 'flying'],
-    moves: [
-      { name: '起风', type: 'flying', power: 42, pp: 25 },
-      { name: '翅膀攻击', type: 'flying', power: 60, pp: 15 },
-      { name: '电光一闪', type: 'normal', power: 40, pp: 28 },
-      { name: '撞击', type: 'normal', power: 35, pp: 30 },
-    ],
-  },
-];
-
-const slotOf = (id) => (((Number.isFinite(id) ? Math.floor(id) : 0) % 4) + 4) % 4;
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const getEff = (moveType, targetId) => {
-  const row = EFF_CHART[moveType] || {};
-  return MON_SPECS[slotOf(targetId)].types.reduce((m, t) => m * (row[t] ?? 1), 1);
-};
-const hpColor = (r) => (r > 0.5 ? '#48d16a' : r > 0.22 ? '#f6c53b' : '#ef4c43');
-const STYLE_ID = 'pe-aurora-battle-style';
-
-function effLabel(eff) {
-  if (eff >= 2) return { text: '×2 克制', cls: 'super' };
-  if (eff > 0 && eff < 1) return { text: '×0.5 微弱', cls: 'weak' };
-  return null;
-}
-
-function calcDamage(attacker, defender, move) {
-  const atkLv = Math.max(1, Number(attacker.level) || 1);
-  const eff = getEff(move.type, defender.id);
-  const stab = MON_SPECS[slotOf(attacker.id)].types.includes(move.type) ? 1.25 : 1;
-  const rand = 0.88 + Math.random() * 0.24;
-  const base = ((atkLv * 0.9 + 6) * move.power) / 36;
-  const dmg = Math.max(2, Math.round(base * stab * eff * rand));
-  return { dmg, eff };
-}
-
-function ensureStyle() {
-  if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
-  style.id = STYLE_ID;
-  style.textContent = `
-.pb-ov{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;background:#0f172a;color:#fff;font-family:'PingFang SC','Microsoft YaHei',system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;overflow:hidden}
-.pb-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
-.pb-cvs{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
-.pb-hud{position:absolute;z-index:3;pointer-events:none;width:min(52vw,224px)}
-.pb-hud.enemy{top:max(10px,env(safe-area-inset-top));left:8px}
-.pb-hud.hero{bottom:10px;right:8px}
-.pb-card{transform:skewX(-12deg);background:linear-gradient(180deg,rgba(48,45,58,.93),rgba(25,24,33,.95));border:2px solid #b8c2cc;border-radius:5px;padding:5px 10px 6px;color:#f5f7f2;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 3px 0 rgba(10,12,18,.6)}
-.pb-card>*{transform:skewX(12deg)}
-.pb-row{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-bottom:3px}
-.pb-name{font-weight:800;font-size:clamp(12px,3.4vw,15px);letter-spacing:.4px;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.6)}
-.pb-lv{font-weight:800;font-size:11px;color:#ffe28a}
-.pb-hptrack{height:9px;background:#191c22;border:1.5px solid #9aa4ad;border-radius:99px;overflow:hidden;position:relative;transform:skewX(-12deg)}
-.pb-hpdly{position:absolute;inset:0 auto 0 0;background:#ffdf7e;transition:width .42s ease-out .12s}
-.pb-hpfill{position:absolute;inset:0 auto 0 0;background:#48d16a;transition:width .22s ease-out,background .22s ease}
-.pb-hpnum{margin-top:2px;text-align:right;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;color:#dbe4de}
-.pb-dock{flex:0 0 auto;background:linear-gradient(180deg,#231321,#140c18);border:4px solid #7d1f36;border-top-color:#a8334f;border-bottom-color:#3f0d1b;box-shadow:inset 0 0 0 1.5px rgba(244,200,104,.35);padding:clamp(7px,1.2vh,11px) 9px max(clamp(9px,1.4vh,13px),env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:clamp(6px,1vh,9px)}
-.pb-msg{background:rgba(14,10,18,.9);border:2px solid #8a3549;border-radius:6px;padding:6px 10px;font-size:clamp(12px,3.3vw,14px);font-weight:700;min-height:clamp(46px,7.6vh,66px);display:flex;align-items:center;line-height:1.25;color:#f7f3ea}
-.pb-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,1vh,8px)}
-.pb-btn{border:2px solid rgba(255,255,255,.24);border-bottom-width:3px;border-radius:8px;padding:7px 9px;color:#fff;cursor:pointer;font-family:inherit;text-align:left;min-height:clamp(58px,9.2vh,80px);display:flex;flex-direction:column;justify-content:center;gap:3px;transition:transform .07s ease,filter .12s ease}
-.pb-btn:active:not(:disabled){transform:translateY(2px);filter:brightness(1.08)}
-.pb-btn:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.45)}
-.pb-mtop{display:flex;align-items:center;justify-content:space-between;gap:4px}
-.pb-mname{font-size:clamp(13px,3.6vw,15px);font-weight:800;text-shadow:0 1px 0 rgba(0,0,0,.45)}
-.pb-badge{font-size:10px;font-weight:900;padding:1px 5px;border-radius:4px;white-space:nowrap;background:rgba(0,0,0,.38)}
-.pb-badge.super{background:#ffe066;color:#4a2600}
-.pb-badge.weak{background:#2d3442;color:#cbd5e1}
-.pb-mbot{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;opacity:.94}
-.pb-acts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.pb-act{border:2px solid rgba(255,255,255,.24);border-bottom-width:3px;border-radius:8px;padding:8px 10px;font-family:inherit;font-size:clamp(13px,3.5vw,14px);font-weight:800;color:#fff;cursor:pointer;min-height:clamp(44px,6.4vh,56px);letter-spacing:.8px}
-.pb-act.catch{background:linear-gradient(180deg,#dc453a,#9f1f26);border-color:#ffd0c8 #681016 #681016}
-.pb-act.flee{background:linear-gradient(180deg,#4c6075,#2c3b4c);border-color:#b8cbdc #1a2430 #1a2430}
-.pb-act:active:not(:disabled){transform:translateY(2px)}
-.pb-act:disabled{opacity:.42;cursor:not-allowed}
-@media (orientation:landscape) and (max-height:520px){
-.pb-hud{width:min(35vw,244px)}
-.pb-hud.enemy{left:14px;top:8px}
-.pb-hud.hero{right:14px;bottom:8px}
-.pb-dock{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-areas:'grid msg' 'grid acts';gap:5px 8px;padding:6px 10px max(7px,env(safe-area-inset-bottom))}
-.pb-grid{grid-area:grid;gap:5px}
-.pb-msg{grid-area:msg;min-height:44px;font-size:12px;padding:4px 8px}
-.pb-acts{grid-area:acts;gap:5px}
-.pb-btn{min-height:44px;padding:4px 8px;gap:1px}
-.pb-act{min-height:44px;padding:4px 8px}
-}
-.pb-flash{position:absolute;inset:0;pointer-events:none;background:#fff;opacity:0;z-index:4;transition:opacity .08s linear}
-.pb-ov.shake .pb-stage{animation:pbShake .26s ease}
-@keyframes pbShake{0%,100%{transform:translate(0,0)}22%{transform:translate(-6px,3px)}50%{transform:translate(6px,-2px)}78%{transform:translate(-3px,2px)}}
-`;
-  document.head.appendChild(style);
-}
-
-function drawEllipsePad(ctx, cx, cy, rx, ry, night) {
-  const dirt = night ? '#2e2620' : '#7a5937';
-  const rim = night ? '#1b3529' : '#2e6334';
-  const mid = night ? '#29553e' : '#58a843';
-  const top = night ? '#3c7751' : '#85cc59';
-  const hi = night ? '#579a6a' : '#b2e47c';
-  const soil = night ? '#3d332a' : '#a88c66';
-  ctx.fillStyle = 'rgba(10,20,14,0.34)';
-  ctx.beginPath(); ctx.ellipse(cx, cy + 5, rx + 5, ry + 3, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = dirt;
-  ctx.beginPath(); ctx.ellipse(cx, cy + 4, rx + 2, ry + 1.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = rim;
-  ctx.beginPath(); ctx.ellipse(cx, cy, rx + 2, ry + 1, 0, 0, Math.PI * 2); ctx.fill();
-  const g = ctx.createRadialGradient(cx - rx * 0.25, cy - ry * 0.35, 2, cx, cy, rx * 1.05);
-  g.addColorStop(0, hi); g.addColorStop(0.45, top); g.addColorStop(1, mid);
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.ellipse(cx, cy - 1, rx - 1, ry - 1, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = soil;
-  ctx.globalAlpha = night ? 0.28 : 0.42;
-  ctx.beginPath(); ctx.ellipse(cx + 1, cy - 1, rx * 0.56, ry * 0.44, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 1;
-  for (let i = -4; i <= 4; i++) {
-    const a = (i / 4.5) * Math.PI * 0.9;
-    const gx = Math.round(cx + Math.sin(a) * rx * 0.82);
-    const gy = Math.round(cy + Math.cos(a) * ry * 0.62 - 2);
-    ctx.fillStyle = rim; ctx.fillRect(gx, gy, 2, 2);
-    ctx.fillStyle = hi; ctx.fillRect(gx + 1, gy - 1, 1, 2);
+export function resolveDebugBattleHit({
+  isHero = false,
+  res = null,
+  defenderHp = 0,
+  isStatus = false,
+  invincible = false,
+  oneHit = false,
+  eligible = false,
+} = {}) {
+  const baseDmg = Number.isFinite(res?.dmg) ? res.dmg : 0;
+  if (!eligible) {
+    return { blocked: false, dmg: baseDmg, oneHitKo: false, blockStatus: false };
   }
-  for (let i = -2; i <= 2; i++) {
-    const px = Math.round(cx + i * rx * 0.26);
-    const py = Math.round(cy + ((i * i) % 3) - 1);
-    ctx.fillStyle = night ? '#594b3e' : '#cbb48a';
-    ctx.fillRect(px, py, 2, 1);
-  }
-}
-
-function drawContactShadow(ctx, x, y, size, fx) {
-  if (fx.alpha <= 0.05 || fx.scale <= 0.1) return;
-  const rx = Math.max(8, size * 0.36 * fx.scale);
-  const ry = Math.max(3, size * 0.085 * fx.scale);
-  const sx = Math.round(x + fx.ox);
-  const sy = Math.round(y - 1);
-  ctx.save();
-  ctx.globalAlpha = clamp(fx.alpha, 0, 1);
-  ctx.fillStyle = 'rgba(6,14,10,0.22)';
-  ctx.beginPath(); ctx.ellipse(sx, sy, rx * 1.2, ry * 1.25, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(6,14,10,0.42)';
-  ctx.beginPath(); ctx.ellipse(sx, sy, rx * 0.84, ry * 0.88, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-
-function drawBackdrop(ctx, w, h, t, night) {
-  if (meadowImg && meadowImg.complete && meadowImg.naturalWidth > 0) {
-    const iw = meadowImg.naturalWidth;
-    const ih = meadowImg.naturalHeight;
-    const cover = Math.max(w / iw, h / ih);
-    const dw = iw * cover;
-    const dh = ih * cover;
-    const dx = (w - dw) * 0.5;
-    const dy = (h - dh) * 0.36;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(meadowImg, Math.round(dx), Math.round(dy), Math.round(dw), Math.round(dh));
-  } else {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, night ? '#111b33' : '#7ac2e0');
-    g.addColorStop(0.36, night ? '#1e354f' : '#c8e4b8');
-    g.addColorStop(1, night ? '#193529' : '#c4c74a');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-  }
-  if (night) {
-    const ng = ctx.createLinearGradient(0, 0, 0, h);
-    ng.addColorStop(0, 'rgba(10,18,44,0.62)');
-    ng.addColorStop(0.45, 'rgba(16,32,52,0.52)');
-    ng.addColorStop(1, 'rgba(10,24,20,0.48)');
-    ctx.fillStyle = ng;
-    ctx.fillRect(0, 0, w, h);
-  } else {
-    const vg = ctx.createLinearGradient(0, 0, 0, h);
-    vg.addColorStop(0, 'rgba(20,45,70,0.08)');
-    vg.addColorStop(0.35, 'rgba(255,255,235,0.06)');
-    vg.addColorStop(1, 'rgba(28,48,20,0.16)');
-    ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, w, h);
-  }
-}
-
-function drawGroundAndAtmosphere(ctx, w, h, t, night) {
-  const gy = Math.floor(h * 0.42);
-  const count = night ? 14 : 8;
-  for (let i = 0; i < count; i++) {
-    const px = ((i * 53 + Math.sin(t * 0.6 + i) * 8) % w + w) % w;
-    const py = night
-      ? gy + Math.sin(t * 1.5 + i * 2.1) * 16 + (i % 4) * (h * 0.12)
-      : gy + ((i * 29 + t * 6) % Math.max(24, h - gy - 12));
-    if (night) {
-      const a = 0.3 + 0.55 * (0.5 + 0.5 * Math.sin(t * 3 + i * 1.9));
-      ctx.fillStyle = `rgba(255,244,150,${a.toFixed(2)})`;
-      ctx.fillRect(px | 0, py | 0, 2, 2);
-    } else {
-      ctx.fillStyle = 'rgba(255,252,215,0.42)';
-      ctx.fillRect(px | 0, py | 0, 2, 2);
+  if (isStatus) {
+    if (!isHero && invincible) {
+      return { blocked: true, dmg: 0, oneHitKo: false, blockStatus: true };
     }
+    return { blocked: false, dmg: 0, oneHitKo: false, blockStatus: false };
   }
-}
-
-function drawBall(ctx, x, y, r, rot, flash) {
-  ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-  ctx.rotate(rot);
-  ctx.fillStyle = '#18181b';
-  ctx.beginPath(); ctx.arc(0, 0, r + 1.4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = flash ? '#fff6b0' : '#e43f35';
-  ctx.beginPath(); ctx.arc(0, 0, r, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = flash ? '#fffbe0' : '#f8fafc';
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI); ctx.fill();
-  ctx.fillStyle = '#18181b';
-  ctx.fillRect(-r, -1.2, r * 2, 2.4);
-  ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = flash ? '#ffe066' : '#ffffff';
-  ctx.beginPath(); ctx.arc(0, 0, r * 0.19, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-
-function drawActor(ctx, id, x, y, size, back, t, fx) {
-  if (fx.scale <= 0.02 || fx.alpha <= 0.02) return;
-  const hitBlink = fx.hit > 0 && Math.floor(fx.hit * 24) % 2 === 0;
-  const jx = fx.shake > 0 ? Math.sin(t * 95) * fx.shake : 0;
-  ctx.save();
-  ctx.globalAlpha = clamp(fx.alpha, 0, 1);
-  if (fx.hit > 0 && hitBlink) ctx.filter = 'brightness(2.8) saturate(0.2)';
-  ctx.translate(Math.round(x + fx.ox + jx), Math.round(y + fx.oy));
-  if (fx.scale !== 1) ctx.scale(fx.scale, fx.scale);
-  drawMon(ctx, id, 0, 0, size, back, t);
-  ctx.restore();
-}
-
-function drawFx(ctx, particles, floats) {
-  for (let i = 0; i < particles.length; i++) {
-    const p = particles[i];
-    ctx.fillStyle = p.color;
-    ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
-    ctx.fillRect(Math.round(p.x - p.s / 2), Math.round(p.y - p.s / 2), p.s, p.s);
+  if (!isHero && invincible) {
+    return { blocked: true, dmg: 0, oneHitKo: false, blockStatus: true };
   }
-  ctx.globalAlpha = 1;
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 11px "PingFang SC","Microsoft YaHei",monospace';
-  for (let i = 0; i < floats.length; i++) {
-    const f = floats[i];
-    ctx.globalAlpha = clamp(f.life / f.maxLife, 0, 1);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y) + 1);
-    ctx.fillStyle = f.color;
-    ctx.fillText(f.text, Math.round(f.x), Math.round(f.y));
+  if (isHero && oneHit && !res?.missed && (res?.eff ?? 0) > 0 && defenderHp > 0) {
+    return {
+      blocked: false,
+      dmg: Math.max(baseDmg, Math.round(defenderHp)),
+      oneHitKo: true,
+      blockStatus: false,
+    };
   }
-  ctx.globalAlpha = 1;
+  return { blocked: false, dmg: baseDmg, oneHitKo: false, blockStatus: false };
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let activeCleanup = null;
 
-function createHud(role, name, level, maxHp, hp) {
-  const wrap = document.createElement('div');
-  wrap.className = `pb-hud ${role}`;
-  const card = document.createElement('div');
-  card.className = 'pb-card';
-  const row = document.createElement('div');
-  row.className = 'pb-row';
-  const nEl = document.createElement('span');
-  nEl.className = 'pb-name';
-  nEl.textContent = name;
-  const lvEl = document.createElement('span');
-  lvEl.className = 'pb-lv';
-  lvEl.textContent = `Lv.${level}`;
-  row.append(nEl, lvEl);
-  const track = document.createElement('div');
-  track.className = 'pb-hptrack';
-  const dly = document.createElement('div');
-  dly.className = 'pb-hpdly';
-  const fill = document.createElement('div');
-  fill.className = 'pb-hpfill';
+function makeEl(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+}
+
+function makeImg(src, cls, alt = '') {
+  if (!src) return null;
+  const img = document.createElement('img');
+  img.className = cls;
+  img.src = src;
+  img.alt = alt;
+  return img;
+}
+
+function makeStatusBadge(status) {
+  if (!status || status === 'none') return null;
+  const ico = STATUS_ICONS[status];
+  if (ico) return makeImg(ico, 'pb-status-ico', STATUS_INFO[status]?.label || status);
+  const info = STATUS_INFO[status];
+  if (!info) return null;
+  const span = makeEl('span', 'pb-status-pill', info.short);
+  span.style.background = info.color;
+  return span;
+}
+
+function makeTypeTag(type) {
+  const info = TYPE_INFO[type] || TYPE_INFO.normal;
+  const span = makeEl('span', 'pb-type', info.short);
+  span.style.background = info.color;
+  return span;
+}
+
+function createHud(role, extraCls = '') {
+  const wrap = makeEl('div', `pb-hud ${role}${extraCls ? ` ${extraCls}` : ''}`);
+  const card = makeEl('div', 'pb-card');
+  const row = makeEl('div', 'pb-row');
+  const nameWrap = makeEl('div', 'pb-name-wrap');
+  const nEl = makeEl('span', 'pb-name', '');
+  const stSlot = makeEl('span', 'pb-st-slot');
+  nameWrap.append(nEl, stSlot);
+  const lvEl = makeEl('span', 'pb-lv', '');
+  row.append(nameWrap, lvEl);
+  const track = makeEl('div', 'pb-hptrack');
+  const dly = makeEl('div', 'pb-hpdly');
+  const fill = makeEl('div', 'pb-hpfill');
   track.append(dly, fill);
-  const num = document.createElement('div');
-  num.className = 'pb-hpnum';
-  card.append(row, track, num);
+  const foot = makeEl('div', 'pb-hud-foot');
+  const dots = makeEl('div', 'pb-dots');
+  const num = makeEl('div', 'pb-hpnum', '');
+  foot.append(dots, num);
+  card.append(row, track, foot);
   wrap.appendChild(card);
-  const update = (cur) => {
-    const r = clamp(cur / Math.max(1, maxHp), 0, 1);
+
+  const update = (mon, teamSummary = null, activeIdx = 0) => {
+    if (!mon) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    nEl.textContent = mon.name;
+    lvEl.textContent = `Lv.${mon.level}`;
+    stSlot.innerHTML = '';
+    const sb = makeStatusBadge(mon.status);
+    if (sb) stSlot.appendChild(sb);
+    const maxHp = Math.max(1, mon.maxHp);
+    const cur = clamp(Math.round(mon.hp), 0, maxHp);
+    const r = cur / maxHp;
     fill.style.width = `${(r * 100).toFixed(1)}%`;
     fill.style.background = hpColor(r);
     dly.style.width = `${(r * 100).toFixed(1)}%`;
-    num.textContent = `${Math.max(0, Math.round(cur))}/${maxHp}`;
+    num.textContent = `${cur}/${maxHp}`;
+    dots.innerHTML = '';
+    if (Array.isArray(teamSummary) && teamSummary.length > 1) {
+      const slots = Math.max(teamSummary.length, 6);
+      for (let i = 0; i < Math.min(6, slots); i++) {
+        const d = makeEl('span', 'pb-dot');
+        if (i >= teamSummary.length) d.classList.add('empty');
+        else if (teamSummary[i].hp <= 0) d.classList.add('faint');
+        if (i === activeIdx) d.classList.add('active');
+        dots.appendChild(d);
+      }
+    }
   };
-  update(hp);
   return { wrap, update };
 }
 
-export function startBattle({ hero, enemy, night = false, onEnd } = {}) {
+function monIconSrc(mon) {
+  const meta = getMonMeta(resolveSlot(mon?.id));
+  return meta?.icon || '';
+}
+
+function enemyPrefix(em) {
+  const role = getEnemyRole(em);
+  if (role === 'alpha' || role === 'boss' || role === 'legendary') return '头目';
+  if (role === 'elite') return '精英';
+  if (role === 'rocket') return '火箭队';
+  if (role === 'trainer') return '训练家';
+  if (getEscapeMode(em) === 'locked') return '挑战者';
+  return '野生的';
+}
+
+function prewarmBattleSprites(state) {
+  for (const m of state.team) preloadMon(resolveSlot(m?.id));
+  for (const e of state.enemies) preloadMon(resolveSlot(e?.id));
+}
+
+export function startBattle({
+  hero,
+  enemy,
+  enemies,
+  night = false,
+  onEnd,
+  team,
+  bag,
+  online = false,
+  coop = false,
+  isCoop = false,
+  multiplayer = false,
+  allowDebug = true,
+} = {}) {
   if (activeCleanup) activeCleanup();
-  ensureStyle();
-  const hSlot = slotOf(hero?.id), eSlot = slotOf(enemy?.id);
-  const hMax = Math.max(1, Math.round(Number(hero?.maxHp) || 40));
-  const eMax = Math.max(1, Math.round(Number(enemy?.maxHp) || 32));
-  const H = {
-    id: hSlot, name: hero?.name || MON_SPECS[hSlot].name,
-    level: Math.max(1, Math.round(Number(hero?.level) || 5)),
-    maxHp: hMax, hp: clamp(Math.round(Number(hero?.hp ?? hMax)), 1, hMax),
-    moves: MON_SPECS[hSlot].moves.map((m) => ({ ...m, maxPp: m.pp })),
-  };
-  const E = {
-    id: eSlot, name: enemy?.name || MON_SPECS[eSlot].name,
-    level: Math.max(1, Math.round(Number(enemy?.level) || 4)),
-    maxHp: eMax, hp: clamp(Math.round(Number(enemy?.hp ?? eMax)), 1, eMax),
-    moves: MON_SPECS[eSlot].moves.map((m) => ({ ...m, maxPp: m.pp })),
-  };
-  const ov = document.createElement('div');
-  ov.className = 'pb-ov';
-  const stage = document.createElement('div');
-  stage.className = 'pb-stage';
-  const cvs = document.createElement('canvas');
-  cvs.className = 'pb-cvs';
+  ensureBattleStyle();
+
+  const S = createBattleState({ hero, enemy, enemies, team, bag, night });
+  const isMultiplayerBattle = Boolean(
+    online
+    || coop
+    || isCoop
+    || multiplayer
+    || S.enemies.some((e) => e?.isCoop || e?.multiplayer),
+  );
+  const dbgEligible = !isMultiplayerBattle && allowDebug !== false && Boolean(debug38?.active);
+  const isDbgInvincible = () => dbgEligible && Boolean(debug38?.active && debug38?.invincible);
+  const isDbgOneHit = () => dbgEligible && Boolean(debug38?.active && debug38?.oneHit);
+  prewarmBattleSprites(S);
+
+  const ov = makeEl('div', 'pb-ov');
+  const stage = makeEl('div', 'pb-stage');
+  const cvs = makeEl('canvas', 'pb-cvs');
   const ctx = cvs.getContext('2d');
-  const flash = document.createElement('div');
-  flash.className = 'pb-flash';
-  const eHud = createHud('enemy', E.name, E.level, E.maxHp, E.hp);
-  const hHud = createHud('hero', H.name, H.level, H.maxHp, H.hp);
-  stage.append(cvs, eHud.wrap, hHud.wrap, flash);
-  const dock = document.createElement('div');
-  dock.className = 'pb-dock';
-  const msg = document.createElement('div');
-  msg.className = 'pb-msg';
-  const grid = document.createElement('div');
-  grid.className = 'pb-grid';
-  const acts = document.createElement('div');
-  acts.className = 'pb-acts';
-  dock.append(msg, grid, acts);
+  const flash = makeEl('div', 'pb-flash');
+  const isMultiEnemy = S.enemies.length > 1;
+  const eHuds = S.enemies.map((_, i) =>
+    createHud('enemy', isMultiEnemy ? `multi slot-${i}` : ''),
+  );
+  const hHud = createHud('hero');
+  stage.append(cvs, ...eHuds.map((h) => h.wrap), hHud.wrap, flash);
+  if (dbgEligible) {
+    const dbgBadge = makeEl('div', 'd38-battle-badge');
+    dbgBadge.setAttribute('data-debug-battle-badge', '1');
+    dbgBadge.append(
+      makeEl('span', 'd38-badge-dot'),
+      makeEl('span', '', debug38.badgeText?.() || '调试沙盒 · 不保存 / 不联网'),
+    );
+    stage.append(dbgBadge);
+  }
+
+  const dock = makeEl('div', 'pb-dock');
+  const msg = makeEl('div', 'pb-msg');
+  const panel = makeEl('div', 'pb-panel');
+  dock.append(msg, panel);
   ov.append(stage, dock);
   document.body.appendChild(ov);
 
-  let ended = false, busy = false, rafId = 0, lastT = performance.now(), tSec = 0;
-  let W = 320, Hpx = 200;
-  const hFx = { ox: 0, oy: 0, hit: 0, shake: 0, scale: 1, alpha: 1 };
-  const eFx = { ox: 0, oy: 0, hit: 0, shake: 0, scale: 1, alpha: 1 };
+  let ended = false;
+  let busy = false;
+  let rafId = 0;
+  let lastT = performance.now();
+  let tSec = 0;
+  let W = 320;
+  let Hpx = 200;
+  let ro = null;
+  let orientTimer = 0;
+  let showMoveDetail = false;
+  let currentKeyActions = [];
+
+  const mkFx = () => ({ ox: 0, oy: 0, hit: 0, shake: 0, scale: 1, alpha: 1 });
+  const hFx = mkFx();
+  const eFxList = S.enemies.map(() => mkFx());
   const ball = { active: false, x: 0, y: 0, r: 7, rot: 0, flash: false };
-  const particles = [], floats = [];
-  const moveBtns = [];
-  const pos = () => ({
-    hx: W * 0.24, hy: Hpx * 0.85,
-    hSize: Math.max(28, Math.round(Math.min(Hpx * 0.29, W * 0.31))),
-    ex: W * 0.72, ey: Hpx * 0.50,
-    eSize: Math.max(22, Math.round(Math.min(Hpx * 0.22, W * 0.225))),
+  const particles = [];
+  const floats = [];
+
+  const syncHuds = () => {
+    hHud.update(S.active(), S.team, S.activeIdx);
+    S.enemies.forEach((em, i) => {
+      eHuds[i].update(em.hp > 0 ? em : (i === 0 && !isMultiEnemy ? em : null));
+    });
+  };
+
+  const heroPos = () => ({
+    hx: W * 0.24,
+    hy: Hpx * 0.85,
+    hSize: Math.max(28, Math.round(Math.min(Hpx * 0.30, W * 0.31))),
   });
+  const enemyPos = (idx = 0) => {
+    if (!isMultiEnemy) {
+      return {
+        ex: W * 0.72,
+        ey: Hpx * 0.50,
+        eSize: Math.max(22, Math.round(Math.min(Hpx * 0.23, W * 0.23))),
+      };
+    }
+    const count = S.enemies.length;
+    const span = count <= 2 ? [0.58, 0.82] : [0.46, 0.88];
+    const ratio = count === 1 ? 0.72 : span[0] + ((span[1] - span[0]) * idx) / (count - 1);
+    return {
+      ex: W * ratio,
+      ey: Hpx * (idx % 2 === 0 ? 0.46 : 0.56),
+      eSize: Math.max(20, Math.round(Math.min(Hpx * 0.19, W * 0.18))),
+    };
+  };
+
   const resize = () => {
     const rect = stage.getBoundingClientRect();
-    const rw = Math.max(160, rect.width || window.innerWidth);
-    const rh = Math.max(120, rect.height || window.innerHeight * 0.6);
+    const rw = Math.round(rect.width || window.innerWidth);
+    const rh = Math.round(rect.height || window.innerHeight * 0.47);
+    if (rw < 40 || rh < 40) return;
     const pxScale = rw < 520
       ? Math.max(1.25, Math.min(1.85, rw / 260))
       : Math.max(1.5, Math.min(2.4, rw / 420));
-    W = Math.max(180, Math.round(rw / pxScale));
-    Hpx = Math.max(140, Math.round(rh / pxScale));
-    cvs.width = W; cvs.height = Hpx;
+    const nW = Math.max(180, Math.round(rw / pxScale));
+    const nH = Math.max(140, Math.round(rh / pxScale));
+    if (nW !== W || nH !== Hpx || cvs.width !== nW || cvs.height !== nH) {
+      W = nW;
+      Hpx = nH;
+      cvs.width = W;
+      cvs.height = Hpx;
+    }
   };
+  const onOrient = () => {
+    // Only adjust stage canvas size; never touch menuStack or selections.
+    resize();
+    clearTimeout(orientTimer);
+    orientTimer = setTimeout(resize, 120);
+    requestAnimationFrame(resize);
+  };
+
   const burst = (x, y, color, count = 14) => {
     for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2, sp = 28 + Math.random() * 68;
+      const a = Math.random() * Math.PI * 2;
+      const sp = 28 + Math.random() * 68;
       particles.push({
         x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 16,
-        color, s: 2 + (Math.random() > 0.5 ? 2 : 1), life: 0.45 + Math.random() * 0.25, maxLife: 0.7,
+        color, s: 2 + (Math.random() > 0.5 ? 2 : 1),
+        life: 0.45 + Math.random() * 0.25, maxLife: 0.7,
       });
     }
   };
   const popText = (x, y, text, color = '#fff') => {
-    floats.push({ x, y, text, color, life: 0.9, maxLife: 0.9 });
+    floats.push({ x, y, text, color, life: 0.92, maxLife: 0.92 });
   };
   const pulseStage = (isFlash) => {
     ov.classList.remove('shake');
@@ -434,32 +338,47 @@ export function startBattle({ hero, enemy, night = false, onEnd } = {}) {
       setTimeout(() => { if (!ended) flash.style.opacity = '0'; }, 90);
     }
   };
+
   const render = (now) => {
     if (ended) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
-    lastT = now; tSec += dt;
-    hFx.hit = Math.max(0, hFx.hit - dt); eFx.hit = Math.max(0, eFx.hit - dt);
-    hFx.shake = Math.max(0, hFx.shake - dt * 22); eFx.shake = Math.max(0, eFx.shake - dt * 22);
+    lastT = now;
+    tSec += dt;
+    hFx.hit = Math.max(0, hFx.hit - dt);
+    hFx.shake = Math.max(0, hFx.shake - dt * 22);
+    for (const fx of eFxList) {
+      fx.hit = Math.max(0, fx.hit - dt);
+      fx.shake = Math.max(0, fx.shake - dt * 22);
+    }
     for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i]; p.life -= dt;
+      const p = particles[i];
+      p.life -= dt;
       if (p.life <= 0) { particles.splice(i, 1); continue; }
       p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt;
     }
     for (let i = floats.length - 1; i >= 0; i--) {
-      const f = floats[i]; f.life -= dt; f.y -= 22 * dt;
+      const f = floats[i];
+      f.life -= dt;
+      f.y -= 22 * dt;
       if (f.life <= 0) floats.splice(i, 1);
     }
     if (ctx) {
       ctx.imageSmoothingEnabled = false;
-      drawBackdrop(ctx, W, Hpx, tSec, !!night);
-      drawGroundAndAtmosphere(ctx, W, Hpx, tSec, !!night);
-      const { hx, hy, hSize, ex, ey, eSize } = pos();
-      drawEllipsePad(ctx, ex, ey + 1, Math.round(eSize * 0.62), Math.round(eSize * 0.19), !!night);
+      drawBackdrop(ctx, W, Hpx, !!night);
+      drawAtmosphere(ctx, W, Hpx, tSec, !!night);
+      const { hx, hy, hSize } = heroPos();
+      S.enemies.forEach((em, idx) => {
+        const { ex, ey, eSize } = enemyPos(idx);
+        drawEllipsePad(ctx, ex, ey + 1, Math.round(eSize * 0.62), Math.round(eSize * 0.19), !!night);
+        if (em.hp > 0 || eFxList[idx].alpha > 0.05) {
+          drawContactShadow(ctx, ex, ey, eSize, eFxList[idx]);
+          drawActor(ctx, resolveSlot(em.id), ex, ey, eSize, false, tSec + idx * 0.7, eFxList[idx]);
+        }
+      });
       drawEllipsePad(ctx, hx, hy + 2, Math.round(hSize * 0.62), Math.round(hSize * 0.2), !!night);
-      drawContactShadow(ctx, ex, ey, eSize, eFx);
       drawContactShadow(ctx, hx, hy, hSize, hFx);
-      drawActor(ctx, E.id, ex, ey, eSize, false, tSec, eFx);
-      drawActor(ctx, H.id, hx, hy, hSize, true, tSec, hFx);
+      const act = S.active();
+      if (act) drawActor(ctx, resolveSlot(act.id), hx, hy, hSize, true, tSec, hFx);
       if (ball.active) drawBall(ctx, ball.x, ball.y, ball.r, ball.rot, ball.flash);
       drawFx(ctx, particles, floats);
     }
@@ -467,116 +386,400 @@ export function startBattle({ hero, enemy, night = false, onEnd } = {}) {
   };
 
   const setMsg = (txt) => { msg.textContent = txt; };
-  let catchBtn = null, fleeBtn = null;
   const setLocked = (v) => {
     busy = v;
-    for (let i = 0; i < moveBtns.length; i++) {
-      moveBtns[i].disabled = v || H.moves[i].pp <= 0;
+    for (const el of panel.querySelectorAll('button')) {
+      if (v) el.disabled = true;
     }
-    if (catchBtn) catchBtn.disabled = v;
-    if (fleeBtn) fleeBtn.disabled = v;
+    if (!v) renderMenu();
   };
-  const onKey = (ev) => {
-    if (ended || busy) return;
-    const k = ev.key;
-    if (k >= '1' && k <= '4') onMove(Number(k) - 1);
-    else if (k === 'c' || k === 'C') onCatch();
-    else if (k === 'Escape' || k === 'f' || k === 'F') onFlee();
-  };
+
   const cleanup = () => {
     if (ended) return;
     ended = true;
     cancelAnimationFrame(rafId);
+    clearTimeout(orientTimer);
+    if (ro) { ro.disconnect(); ro = null; }
     window.removeEventListener('resize', resize);
+    window.removeEventListener('orientationchange', onOrient);
     window.removeEventListener('keydown', onKey);
     ov.remove();
     if (activeCleanup === cleanup) activeCleanup = null;
   };
   activeCleanup = cleanup;
+
   const finish = (result) => {
     if (ended) return;
-    const remHp = clamp(Math.round(H.hp), 0, H.maxHp);
+    const finalResult = S.isTeamWiped() && result !== 'lose' ? 'lose' : result;
+    const act = S.active();
+    S.syncHeroArg();
+    const remHp = act ? clamp(Math.round(act.hp), 0, act.maxHp) : 0;
     cleanup();
-    if (typeof onEnd === 'function') onEnd(result, remHp);
+    if (typeof onEnd === 'function') onEnd(finalResult, remHp, act);
   };
+
   const animateLunge = async (fx, dx, dy) => {
     const steps = 6;
     for (let i = 1; i <= steps; i++) {
       if (ended) return;
       const p = Math.sin((i / steps) * Math.PI);
-      fx.ox = dx * p; fx.oy = dy * p;
-      await sleep(24);
+      fx.ox = dx * p;
+      fx.oy = dy * p;
+      await sleep(22);
     }
-    fx.ox = 0; fx.oy = 0;
+    fx.ox = 0;
+    fx.oy = 0;
   };
-  const enemyTurn = async () => {
-    if (ended || E.hp <= 0) return;
-    const avail = E.moves.filter((m) => m.pp > 0);
-    const mv = avail.length ? avail[Math.floor(Math.random() * avail.length)] : E.moves[0];
-    if (mv.pp > 0) mv.pp--;
-    const info = TYPE_INFO[mv.type] || TYPE_INFO.normal;
-    setMsg(`野生的${E.name}使用了「${mv.name}」！`);
-    const { hx, hy, hSize } = pos();
-    await animateLunge(eFx, -18, 8);
-    if (ended) return;
-    const { dmg, eff } = calcDamage(E, H, mv);
-    H.hp = Math.max(0, H.hp - dmg);
-    hFx.hit = 0.36; hFx.shake = 5;
-    pulseStage(eff >= 2);
-    burst(hx, hy - hSize * 0.45, info.color, eff >= 2 ? 20 : 13);
-    popText(hx, hy - hSize * 0.72, `-${dmg}`, eff >= 2 ? '#ffe066' : '#ff9482');
-    hHud.update(H.hp);
-    const note = eff >= 2 ? ' 效果拔群！' : eff < 1 ? ' 效果不太理想…' : '';
-    setMsg(`${E.name}的「${mv.name}」造成 ${dmg} 点伤害！${note}`);
-    await sleep(620);
-    if (ended) return;
-    if (H.hp <= 0) {
-      hFx.oy = 16; hFx.alpha = 0.25;
-      setMsg(`${H.name}失去了战斗能力！`);
-      await sleep(750);
-      finish('lose');
+
+  const checkStatusBeforeAct = async (mon, isHero) => {
+    const st = mon.status;
+    if (!st || st === 'none') return true;
+    if (st === 'sleep') {
+      if (Math.random() < 0.35) {
+        mon.status = 'none';
+        syncHuds();
+        setMsg(`${mon.name}醒过来了！`);
+        await sleep(420);
+        return true;
+      }
+      setMsg(`${mon.name}正在呼呼大睡，无法行动！`);
+      await sleep(500);
+      return false;
+    }
+    if (st === 'freeze') {
+      if (Math.random() < 0.25) {
+        mon.status = 'none';
+        syncHuds();
+        setMsg(`${mon.name}解冻了！`);
+        await sleep(420);
+        return true;
+      }
+      setMsg(`${mon.name}冻住了，无法行动！`);
+      await sleep(500);
+      return false;
+    }
+    if (st === 'paralysis' && Math.random() < 0.25) {
+      setMsg(`${mon.name}因麻痹身体无法动弹！`);
+      await sleep(480);
+      return false;
+    }
+    return Boolean(isHero || true);
+  };
+
+  const applyEndTurnStatus = async () => {
+    const act = S.active();
+    const actors = [
+      { mon: act, fx: hFx, pos: () => { const p = heroPos(); return { x: p.hx, y: p.hy, sz: p.hSize }; }, isHero: true },
+      ...S.aliveEnemies().map(({ mon, idx }) => ({
+        mon, fx: eFxList[idx],
+        pos: () => { const p = enemyPos(idx); return { x: p.ex, y: p.ey, sz: p.eSize }; },
+        isHero: false,
+      })),
+    ];
+    for (const a of actors) {
+      if (ended || !a.mon || a.mon.hp <= 0) continue;
+      if (a.mon.status !== 'burn' && a.mon.status !== 'poison') continue;
+      const { x, y, sz } = a.pos();
+      const label = a.mon.status === 'burn' ? '灼伤' : '中毒';
+      if (a.isHero && isDbgInvincible()) {
+        popText(x, y - sz * 0.72, '无敌', '#ffe066');
+        setMsg(`无敌生效！${a.mon.name}免疫了${label}伤害！`);
+        await sleep(400);
+        continue;
+      }
+      const chip = Math.max(1, Math.round(a.mon.maxHp / 16));
+      a.mon.hp = Math.max(0, a.mon.hp - chip);
+      const col = a.mon.status === 'burn' ? '#f97316' : '#a855f7';
+      a.fx.hit = 0.25;
+      burst(x, y - sz * 0.45, col, 8);
+      popText(x, y - sz * 0.72, `-${chip}`, col);
+      syncHuds();
+      setMsg(`${a.mon.name}受到${label}伤害 -${chip}！`);
+      await sleep(440);
+      if (a.mon.hp <= 0) {
+        a.fx.oy = 14;
+        a.fx.alpha = 0.2;
+        setMsg(`${a.mon.name}失去了战斗能力！`);
+        await sleep(580);
+      }
     }
   };
 
-  const onMove = async (idx) => {
-    if (ended || busy) return;
-    const mv = H.moves[idx];
-    if (!mv || mv.pp <= 0) return;
-    setLocked(true);
-    mv.pp--;
-    const ppEl = moveBtns[idx]?.querySelector('.pb-pp');
-    if (ppEl) ppEl.textContent = `PP ${mv.pp}/${mv.maxPp}`;
-    const info = TYPE_INFO[mv.type] || TYPE_INFO.normal;
-    setMsg(`${H.name}使用了「${mv.name}」！`);
-    const { ex, ey, eSize } = pos();
-    await animateLunge(hFx, 18, -8);
-    if (ended) return;
-    const { dmg, eff } = calcDamage(H, E, mv);
-    E.hp = Math.max(0, E.hp - dmg);
-    eFx.hit = 0.36; eFx.shake = 5;
-    pulseStage(eff >= 2);
-    burst(ex, ey - eSize * 0.45, info.color, eff >= 2 ? 22 : 14);
-    popText(ex, ey - eSize * 0.76, `-${dmg}`, eff >= 2 ? '#ffe066' : '#ffffff');
-    eHud.update(E.hp);
-    const note = eff >= 2 ? ' 效果拔群！' : eff < 1 ? ' 效果不太理想…' : '';
-    setMsg(`命中！造成 ${dmg} 点伤害！${note}`);
-    await sleep(620);
-    if (ended) return;
-    if (E.hp <= 0) {
-      eFx.oy = 14; eFx.alpha = 0.2;
-      setMsg(`野生的${E.name}倒下了！胜利！`);
-      await sleep(760);
-      return finish('win');
+  const settleAfterExchange = async () => {
+    if (ended) return false;
+    S.syncHeroArg();
+    const out = S.checkOutcome();
+    if (out === 'win') {
+      setMsg('对手全部倒下了！战斗胜利！');
+      await sleep(680);
+      finish('win');
+      return true;
     }
-    await enemyTurn();
-    if (!ended) setLocked(false);
+    if (out === 'lose') {
+      setMsg('队伍已无可以战斗的宝可梦…');
+      await sleep(760);
+      finish('lose');
+      return true;
+    }
+    if (out === 'force-switch') {
+      S.forcedSwitch = true;
+      S.resetMenu('force-switch');
+      setMsg(`${S.active().name}倒下了！请选择接替出战的宝可梦！`);
+      setLocked(false);
+      return true;
+    }
+    S.turn += 1;
+    S.resetMenu('root');
+    setLocked(false);
+    return false;
   };
-  const onCatch = async () => {
-    if (ended || busy) return;
+
+  const executeSingleAttack = async (attacker, defender, mv, { isHero, eIdx = 0, skipPre = false }) => {
+    if (ended || !attacker || attacker.hp <= 0 || !defender || defender.hp <= 0) return;
+    if (!skipPre) {
+      const canAct = await checkStatusBeforeAct(attacker, isHero);
+      if (ended || !canAct) return;
+    }
+
+    const info = TYPE_INFO[mv.type] || TYPE_INFO.normal;
+    if (!skipPre) setMsg(`${isHero ? '' : '野生的'}${attacker.name}使用了「${mv.name}」！`);
+    const atkFx = isHero ? hFx : eFxList[eIdx];
+    const defFx = isHero ? eFxList[eIdx] : hFx;
+    const dPos = isHero ? enemyPos(eIdx) : heroPos();
+    const tx = isHero ? dPos.ex : dPos.hx;
+    const ty = isHero ? dPos.ey : dPos.hy;
+    const tSz = isHero ? dPos.eSize : dPos.hSize;
+
+    if (!skipPre) {
+      await animateLunge(atkFx, isHero ? 18 : -18, isHero ? -8 : 8);
+      if (ended) return;
+    }
+
+    if (mv.category === 'status') {
+      const stPolicy = resolveDebugBattleHit({
+        isHero,
+        defenderHp: defender.hp,
+        isStatus: true,
+        invincible: isDbgInvincible(),
+        eligible: dbgEligible,
+      });
+      if (stPolicy.blockStatus) {
+        popText(tx, ty - tSz * 0.72, '无敌', '#ffe066');
+        setMsg(`无敌生效！${defender.name}免疫了异常状态！`);
+        await sleep(480);
+        return;
+      }
+      if (mv.statusEffect && Math.random() * 100 <= mv.accuracy) {
+        if (defender.status && defender.status !== 'none') {
+          setMsg(`${defender.name}已经处于异常状态了！`);
+        } else {
+          defender.status = mv.statusEffect;
+          syncHuds();
+          burst(tx, ty - tSz * 0.45, STATUS_INFO[mv.statusEffect]?.color || '#fff', 14);
+          setMsg(`${defender.name}陷入了${STATUS_INFO[mv.statusEffect]?.label || ''}状态！`);
+        }
+      } else {
+        setMsg('但是没有产生效果！');
+      }
+      await sleep(560);
+      return;
+    }
+
+    const res = calcDamage(attacker, defender, mv, {
+      atkStages: isHero ? S.heroStages : S.enemyStages[eIdx],
+      defStages: isHero ? S.enemyStages[eIdx] : S.heroStages,
+    });
+    if (res.missed) {
+      popText(tx, ty - tSz * 0.72, '未命中', '#e2e8f0');
+      setMsg(`但是没有命中${defender.name}！`);
+      await sleep(500);
+      return;
+    }
+    if (res.eff === 0) {
+      popText(tx, ty - tSz * 0.72, '无效', '#cbd5e1');
+      setMsg(`对${defender.name}似乎没有效果…`);
+      await sleep(500);
+      return;
+    }
+    const hitPolicy = resolveDebugBattleHit({
+      isHero,
+      res,
+      defenderHp: defender.hp,
+      isStatus: false,
+      invincible: isDbgInvincible(),
+      oneHit: isDbgOneHit(),
+      eligible: dbgEligible,
+    });
+    if (hitPolicy.blocked) {
+      popText(tx, ty - tSz * 0.72, '无敌', '#ffe066');
+      setMsg(`无敌生效！${defender.name}免疫了此次伤害！`);
+      await sleep(480);
+      return;
+    }
+    const prevDefHp = defender.hp;
+    const appliedDmg = hitPolicy.dmg;
+    defender.hp = Math.max(0, defender.hp - appliedDmg);
+    const actualLost = Math.max(0, prevDefHp - defender.hp);
+    defFx.hit = 0.36;
+    defFx.shake = 5;
+    pulseStage(res.eff >= 2 || res.crit || hitPolicy.oneHitKo);
+    burst(tx, ty - tSz * 0.45, info.color, res.eff >= 2 || hitPolicy.oneHitKo ? 22 : 14);
+    popText(tx, ty - tSz * 0.76, `-${appliedDmg}`, res.eff >= 2 || res.crit || hitPolicy.oneHitKo ? '#ffe066' : '#ffffff');
+    syncHuds();
+
+    const notes = [];
+    if (hitPolicy.oneHitKo) notes.push('一击必杀！');
+    if (res.crit) notes.push('击中要害！');
+    if (res.eff >= 2) notes.push('效果拔群！');
+    else if (res.eff < 1) notes.push('效果不太理想…');
+    if (mv.falseSwipe && defender.hp === 1) notes.push('手下留情！');
+    setMsg(`造成 ${appliedDmg} 点伤害！${notes.join(' ')}`);
+    await sleep(560);
+    if (ended) return;
+
+    if (mv.drainRatio > 0 && actualLost > 0 && attacker.hp < attacker.maxHp) {
+      const heal = Math.max(1, Math.round(actualLost * mv.drainRatio));
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + heal);
+      const aP = isHero ? heroPos() : enemyPos(eIdx);
+      popText(isHero ? aP.hx : aP.ex, (isHero ? aP.hy : aP.ey) - (isHero ? aP.hSize : aP.eSize) * 0.7, `+${heal}`, '#6ee7b7');
+      syncHuds();
+      setMsg(`${attacker.name}吸取了 ${heal} 点体力！`);
+      await sleep(420);
+    }
+    if (mv.recoilRatio > 0 && actualLost > 0 && attacker.hp > 0) {
+      if (isHero && isDbgInvincible()) {
+        const aP = heroPos();
+        popText(aP.hx, aP.hy - aP.hSize * 0.72, '无敌', '#ffe066');
+        setMsg(`无敌生效！${attacker.name}免疫了反伤！`);
+        await sleep(400);
+      } else {
+        const recoilBase = hitPolicy.oneHitKo ? actualLost : appliedDmg;
+        const rec = Math.max(1, Math.round(recoilBase * mv.recoilRatio));
+        attacker.hp = Math.max(0, attacker.hp - rec);
+        atkFx.hit = 0.25;
+        syncHuds();
+        setMsg(`${attacker.name}受到了 ${rec} 点反伤！`);
+        await sleep(420);
+      }
+    }
+    if (defender.hp > 0 && mv.statusEffect && (!defender.status || defender.status === 'none') && Math.random() < mv.statusChance) {
+      defender.status = mv.statusEffect;
+      syncHuds();
+      setMsg(`${defender.name}陷入了${STATUS_INFO[mv.statusEffect]?.label || ''}状态！`);
+      await sleep(460);
+    }
+    if (defender.hp <= 0) {
+      defFx.oy = 14;
+      defFx.alpha = 0.2;
+      setMsg(`${isHero ? '野生的' : ''}${defender.name}倒下了！`);
+      await sleep(580);
+    }
+    if (attacker.hp <= 0) {
+      atkFx.oy = 14;
+      atkFx.alpha = 0.2;
+      setMsg(`${attacker.name}倒下了！`);
+      await sleep(560);
+    }
+  };
+
+  const executeHeroMove = async (mv, targetIndices) => {
+    const act = S.active();
+    if (mv.isAoe && targetIndices.length > 1) {
+      const canAct = await checkStatusBeforeAct(act, true);
+      if (ended || !canAct) return;
+      setMsg(`${act.name}使用了范围招式「${mv.name}」！`);
+      await animateLunge(hFx, 16, -6);
+      for (const eIdx of targetIndices) {
+        if (ended || act.hp <= 0) break;
+        const em = S.enemies[eIdx];
+        if (!em || em.hp <= 0) continue;
+        await executeSingleAttack(act, em, mv, { isHero: true, eIdx, skipPre: true });
+      }
+      return;
+    }
+    const eIdx = targetIndices[0] ?? S.primaryEnemy().idx;
+    await executeSingleAttack(act, S.enemies[eIdx], mv, { isHero: true, eIdx });
+  };
+
+  const pickEnemyMove = (em) => {
+    const moves = ensureMoves(em);
+    const avail = moves.filter((m) => m.pp > 0);
+    return avail.length ? avail[Math.floor(Math.random() * avail.length)] : getStruggleMove();
+  };
+
+  const runEnemyTurn = async () => {
+    const alive = S.aliveEnemies();
+    if (alive.length === 0 || S.active().hp <= 0) return;
+    const attackerEntry = alive[0];
+    const em = attackerEntry.mon;
+    const mv = pickEnemyMove(em);
+    if (!mv.isStruggle && mv.pp > 0) mv.pp -= 1;
+    await executeSingleAttack(em, S.active(), mv, { isHero: false, eIdx: attackerEntry.idx });
+  };
+
+  const onCommitMove = async (moveIdx, targetIndices) => {
+    if (ended || busy || S.isTeamWiped()) return;
+    const act = S.active();
+    const isStruggle = moveIdx === 'struggle';
+    const mv = isStruggle ? getStruggleMove() : ensureMoves(act)[moveIdx];
+    if (!mv || (!isStruggle && mv.pp <= 0)) {
+      setMsg('该招式 PP 已耗尽！');
+      return;
+    }
     setLocked(true);
-    setMsg(`投出了精灵球！`);
-    const { hx, hy, ex, ey, eSize } = pos();
-    ball.active = true; ball.flash = false; ball.r = 7;
+    if (!isStruggle) mv.pp -= 1;
+
+    const firstAlive = S.aliveEnemies()[0];
+    if (!firstAlive) return settleAfterExchange();
+    const eMove = pickEnemyMove(firstAlive.mon);
+    const order = getTurnOrder(act, mv, S.heroStages, firstAlive.mon, eMove, S.enemyStages[firstAlive.idx]);
+
+    if (order === 'A') {
+      await executeHeroMove(mv, targetIndices);
+      if (!ended && S.aliveEnemies().length > 0 && act.hp > 0) {
+        const nextE = S.aliveEnemies()[0];
+        if (nextE.idx === firstAlive.idx) {
+          if (!eMove.isStruggle && eMove.pp > 0) eMove.pp -= 1;
+          await executeSingleAttack(nextE.mon, act, eMove, { isHero: false, eIdx: nextE.idx });
+        } else {
+          await runEnemyTurn();
+        }
+      }
+    } else {
+      if (!eMove.isStruggle && eMove.pp > 0) eMove.pp -= 1;
+      await executeSingleAttack(firstAlive.mon, act, eMove, { isHero: false, eIdx: firstAlive.idx });
+      if (!ended && act.hp > 0 && S.aliveEnemies().length > 0) {
+        const validTargets = targetIndices.filter((idx) => S.enemies[idx]?.hp > 0);
+        const finalTargets = validTargets.length ? validTargets : [S.aliveEnemies()[0].idx];
+        await executeHeroMove(mv, finalTargets);
+      }
+    }
+    if (!ended) await applyEndTurnStatus();
+    await settleAfterExchange();
+  };
+
+  const onThrowBall = async (item, targetIdx) => {
+    if (ended || busy || S.isTeamWiped()) return;
+    const target = S.enemies[targetIdx];
+    const check = canUseItemOnTarget(item, target, { isEnemy: true, bag: S.bag, itemKey: item.key, teamWiped: S.isTeamWiped() });
+    if (!check.ok) {
+      setMsg(check.reason || '无法使用精灵球');
+      return;
+    }
+    setLocked(true);
+    if (!consumeBagItem(S.bag, item.key, item.virtual)) {
+      setMsg('精灵球库存不足！');
+      setLocked(false);
+      return;
+    }
+
+    setMsg(`投出了${item.name}！`);
+    const { hx, hy } = heroPos();
+    const { ex, ey, eSize } = enemyPos(targetIdx);
+    const eFx = eFxList[targetIdx];
+    ball.active = true;
+    ball.flash = false;
+    ball.r = 7;
     for (let i = 1; i <= 14; i++) {
       if (ended) return;
       const p = i / 14;
@@ -585,101 +788,719 @@ export function startBattle({ hero, enemy, night = false, onEnd } = {}) {
       ball.rot = p * Math.PI * 3;
       await sleep(22);
     }
-    eFx.scale = 0.08; eFx.alpha = 0; ball.flash = true;
+    eFx.scale = 0.08;
+    eFx.alpha = 0;
+    ball.flash = true;
     burst(ex, ey - eSize * 0.38, '#ffe066', 16);
     await sleep(160);
     ball.flash = false;
-    const rate = clamp(0.28 + (1 - E.hp / E.maxHp) * 0.62 + (H.level - E.level) * 0.03, 0.2, 0.92);
-    const caught = Math.random() < rate;
+
+    const rate = calcCatchRate(item, target, S.active(), S.turn);
+    const caught = item.guaranteed ? true : Math.random() < rate;
     const shakes = caught ? 3 : 1 + Math.floor(Math.random() * 2);
     for (let s = 0; s < shakes; s++) {
       if (ended) return;
       for (const ang of [-0.55, 0.55, -0.35, 0]) {
-        ball.rot = ang; await sleep(75);
+        ball.rot = ang;
+        await sleep(75);
       }
-      await sleep(240);
+      await sleep(220);
     }
     if (caught) {
       ball.flash = true;
       burst(ex, ey - eSize * 0.38, '#ffe066', 20);
-      setMsg(`太好了！成功捕获了${E.name}！`);
-      await sleep(780);
+      // Preserve residual HP on caught enemy reference (never reset or zero it out).
+      target.hp = Math.max(1, Math.round(target.hp));
+      S.syncHeroArg();
+      setMsg(`太好了！成功捕获了${target.name}（残血 ${target.hp}/${target.maxHp}）！`);
+      await sleep(740);
       return finish('caught');
     }
-    ball.active = false; eFx.scale = 1; eFx.alpha = 1;
+    ball.active = false;
+    eFx.scale = 1;
+    eFx.alpha = 1;
     burst(ex, ey - eSize * 0.38, '#ffffff', 12);
-    setMsg(`可惜！${E.name}挣脱了精灵球！`);
-    await sleep(560);
-    await enemyTurn();
-    if (!ended) setLocked(false);
+    setMsg(`可惜！${target.name}挣脱了${item.name}！`);
+    await sleep(520);
+    await runEnemyTurn();
+    if (!ended) await applyEndTurnStatus();
+    await settleAfterExchange();
+  };
+
+  const onUseAllyItem = async (item, allyIdx, moveIdx = null) => {
+    if (ended || busy || S.isTeamWiped()) return;
+    const target = S.team[allyIdx];
+    const check = canUseItemOnTarget(item, target, {
+      isEnemy: false, isActive: allyIdx === S.activeIdx, bag: S.bag, itemKey: item.key, moveIdx, teamWiped: S.isTeamWiped(),
+    });
+    if (!check.ok) {
+      setMsg(check.reason || '当前无法使用该道具');
+      return;
+    }
+    setLocked(true);
+    if (!consumeBagItem(S.bag, item.key, item.virtual)) {
+      setMsg('道具库存不足！');
+      setLocked(false);
+      return;
+    }
+    const text = applyItemToAlly(item, target, {
+      moveIdx,
+      stages: allyIdx === S.activeIdx ? S.heroStages : null,
+    });
+    syncHuds();
+    if (allyIdx === S.activeIdx) {
+      const { hx, hy, hSize } = heroPos();
+      burst(hx, hy - hSize * 0.45, '#6ee7b7', 14);
+    }
+    setMsg(text);
+    await sleep(600);
+    if (!ended) await runEnemyTurn();
+    if (!ended) await applyEndTurnStatus();
+    await settleAfterExchange();
+  };
+
+  const onUseFleeItem = async (item) => {
+    if (ended || busy || S.isTeamWiped() || S.forcedSwitch) return;
+    const check = canUseItemOnTarget(item, null, {
+      bag: S.bag,
+      itemKey: item.key,
+      teamWiped: S.isTeamWiped(),
+      enemy: S.escapeEnemies(),
+    });
+    if (!check.ok) {
+      setMsg(check.reason || '无法使用');
+      return;
+    }
+    setLocked(true);
+    if (!consumeBagItem(S.bag, item.key, item.virtual)) {
+      setMsg('道具库存不足！');
+      setLocked(false);
+      return;
+    }
+    setMsg(`使用了${item.name}！成功脱离战斗！`);
+    for (let i = 1; i <= 8; i++) {
+      if (ended) return;
+      hFx.ox = -i * 6;
+      hFx.alpha = 1 - i * 0.1;
+      await sleep(26);
+    }
+    await sleep(200);
+    return finish('flee');
   };
 
   const onFlee = async () => {
-    if (ended || busy) return;
+    if (ended || busy || S.forcedSwitch || S.isTeamWiped()) return;
+    const mode = S.escapeMode();
+    if (mode === 'locked') {
+      setMsg(S.fleeBlockReason() || '主动挑战锁定，禁止逃跑、投降、捕获或任何道具脱战！');
+      return;
+    }
+    if (S.isFleeBlocked()) {
+      const reason = S.fleeBlockReason() || '当前战斗不可常规逃跑，请使用烟雾弹或逃脱按键！';
+      const escItems = S.getEscapeItems();
+      setMsg(reason);
+      if (escItems.length > 0 && S.topMenu().layer !== 'bag-items') {
+        S.pushMenu({ layer: 'bag-items', groupId: 'tactical', groupLabel: '战术' });
+        renderMenu();
+      }
+      return;
+    }
     setLocked(true);
-    const rate = clamp(0.76 + (H.level - E.level) * 0.06, 0.52, 0.95);
+    S.fleeAttempts += 1;
+    const rate = calcFleeRate(S.active(), S.primaryEnemy().mon, S.fleeAttempts);
     if (Math.random() < rate) {
       setMsg('成功逃脱了！');
       for (let i = 1; i <= 8; i++) {
         if (ended) return;
-        hFx.ox = -i * 6; hFx.alpha = 1 - i * 0.1;
-        await sleep(28);
+        hFx.ox = -i * 6;
+        hFx.alpha = 1 - i * 0.1;
+        await sleep(26);
       }
-      await sleep(260);
+      await sleep(220);
       return finish('flee');
     }
     setMsg('没能逃掉！');
-    await sleep(520);
-    await enemyTurn();
-    if (!ended) setLocked(false);
+    await sleep(500);
+    await runEnemyTurn();
+    if (!ended) await applyEndTurnStatus();
+    await settleAfterExchange();
   };
-  H.moves.forEach((mv, idx) => {
-    const info = TYPE_INFO[mv.type] || TYPE_INFO.normal;
-    const eff = effLabel(getEff(mv.type, E.id));
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'pb-btn';
-    btn.style.background = `linear-gradient(180deg, ${info.color}, ${info.dark})`;
-    btn.style.borderColor = `rgba(255,255,255,.32) rgba(0,0,0,.35) ${info.dark}`;
-    const top = document.createElement('div');
-    top.className = 'pb-mtop';
-    const nm = document.createElement('span');
-    nm.className = 'pb-mname';
-    nm.textContent = mv.name;
-    top.appendChild(nm);
-    if (eff) {
-      const bd = document.createElement('span');
-      bd.className = `pb-badge ${eff.cls}`;
-      bd.textContent = eff.text;
-      top.appendChild(bd);
+
+  const onSwitchMon = async (idx, forced = false) => {
+    if (ended || busy || S.isTeamWiped()) return;
+    const prevName = S.active().name;
+    const res = S.switchTo(idx, { forced });
+    if (!res.ok) {
+      setMsg(res.reason || '无法替换');
+      return;
     }
-    const bot = document.createElement('div');
-    bot.className = 'pb-mbot';
-    const tp = document.createElement('span');
-    tp.textContent = `${info.label}系 · 威${mv.power}`;
-    const pp = document.createElement('span');
-    pp.className = 'pb-pp';
-    pp.textContent = `PP ${mv.pp}/${mv.maxPp}`;
-    bot.append(tp, pp);
-    btn.append(top, bot);
-    btn.addEventListener('click', () => onMove(idx));
-    moveBtns.push(btn);
-    grid.appendChild(btn);
-  });
-  catchBtn = document.createElement('button');
-  catchBtn.type = 'button';
-  catchBtn.className = 'pb-act catch';
-  catchBtn.textContent = '捕获 · 精灵球';
-  catchBtn.addEventListener('click', onCatch);
-  fleeBtn = document.createElement('button');
-  fleeBtn.type = 'button';
-  fleeBtn.className = 'pb-act flee';
-  fleeBtn.textContent = '逃跑';
-  fleeBtn.addEventListener('click', onFlee);
-  acts.append(catchBtn, fleeBtn);
-  setMsg(`野生的 ${E.name}（Lv.${E.level}）出现了！`);
+    hFx.ox = 0;
+    hFx.oy = 0;
+    hFx.alpha = 1;
+    hFx.scale = 1;
+    syncHuds();
+    if (forced) {
+      setMsg(`去吧！${res.mon.name}接替出战！`);
+      renderMenu();
+      return;
+    }
+    setLocked(true);
+    setMsg(`回来吧${prevName}！去吧，${res.mon.name}！`);
+    await sleep(560);
+    if (!ended) await runEnemyTurn();
+    if (!ended) await applyEndTurnStatus();
+    await settleAfterExchange();
+  };
+
+  const addBackBtn = (label = '返回', extra = null) => {
+    const nav = makeEl('div', 'pb-nav');
+    if (extra) nav.appendChild(extra);
+    if (!S.forcedSwitch) {
+      const back = makeEl('button', 'pb-nav-btn compact', label);
+      back.type = 'button';
+      back.addEventListener('click', () => {
+        if (busy) return;
+        if (S.popMenu()) renderMenu();
+      });
+      nav.appendChild(back);
+    }
+    panel.appendChild(nav);
+  };
+
+  const renderRoot = () => {
+    const grid = makeEl('div', 'pb-grid pb-root-grid');
+    const mode = S.escapeMode();
+    const escItems = S.getEscapeItems();
+    const fleeSub = mode === 'locked'
+      ? '锁定挑战 · 禁逃禁投降'
+      : mode === 'smoke_only'
+        ? (escItems.length ? '禁逃 · 可用烟雾弹' : '禁逃 · 需烟雾弹')
+        : mode === 'no_flee'
+          ? (escItems.length ? `禁逃 · 可用${escItems[0].name}` : '常规禁逃 · 需烟雾弹')
+          : '尝试脱离战斗';
+    const items = [
+      { cls: 'fight', label: '战斗', sub: '四招 / PP / 目标', ico: BATTLE_UI_ICONS.fight, fn: () => { S.pushMenu({ layer: 'moves' }); renderMenu(); } },
+      { cls: 'bag', label: '背包', sub: '球 / 药 / 战术', ico: BATTLE_UI_ICONS.bag, fn: () => { S.pushMenu({ layer: 'bag-cats' }); renderMenu(); } },
+      { cls: 'team', label: '宝可梦', sub: `队伍 ${S.team.filter((m) => m.hp > 0).length}/${S.team.length}`, ico: BATTLE_UI_ICONS.team, fn: () => { S.pushMenu({ layer: 'team' }); renderMenu(); } },
+      { cls: 'flee', label: '逃跑', sub: fleeSub, ico: BATTLE_UI_ICONS.flee, fn: onFlee },
+    ];
+    items.forEach((it) => {
+      const btn = makeEl('button', `pb-root-btn ${it.cls}`);
+      btn.type = 'button';
+      btn.disabled = busy;
+      const ico = makeImg(it.ico, 'pb-ico');
+      if (ico) btn.appendChild(ico);
+      const tx = makeEl('span', '', it.label);
+      const sm = makeEl('small', '', it.sub);
+      btn.append(tx, sm);
+      btn.addEventListener('click', () => { if (!busy) it.fn(); });
+      grid.appendChild(btn);
+      currentKeyActions.push(it.fn);
+    });
+    panel.appendChild(grid);
+  };
+
+  const renderMoves = () => {
+    const act = S.active();
+    const moves = ensureMoves(act);
+    const aliveEnemies = S.aliveEnemies();
+    const primary = aliveEnemies[0]?.mon || S.enemies[0];
+    const anyPp = hasAnyPp(act);
+    const grid = makeEl('div', 'pb-grid');
+
+    const pickMove = (idx) => {
+      const mv = idx === 'struggle' ? getStruggleMove() : moves[idx];
+      if (!mv || (idx !== 'struggle' && mv.pp <= 0)) {
+        setMsg('该招式 PP 已耗尽！');
+        return;
+      }
+      if (showMoveDetail && idx !== 'struggle' && S.moveDetailIdx !== idx) {
+        S.moveDetailIdx = idx;
+        renderMenu();
+        return;
+      }
+      const mode = resolveMoveTargetMode(mv, aliveEnemies.map((e) => e.mon), []);
+      if (!mode.needsSelect) {
+        const targetIdx = aliveEnemies[0]?.idx ?? 0;
+        onCommitMove(idx, [targetIdx]);
+      } else {
+        S.pushMenu({ layer: 'target', moveIdx: idx, mode });
+        renderMenu();
+      }
+    };
+
+    if (!anyPp) {
+      const btn = makeEl('button', 'pb-btn is-struggle');
+      btn.type = 'button';
+      btn.style.gridColumn = 'span 2';
+      btn.disabled = busy;
+      btn.append(
+        makeEl('div', 'pb-mname', '挣扎（全部 PP 已耗尽）'),
+        makeEl('div', 'pb-mbot', '威力 45 · 自身承受少量反伤'),
+      );
+      btn.addEventListener('click', () => pickMove('struggle'));
+      grid.appendChild(btn);
+      currentKeyActions.push(() => pickMove('struggle'));
+    } else {
+      for (let i = 0; i < 4; i++) {
+        const mv = moves[i];
+        if (!mv) {
+          const empty = makeEl('button', 'pb-btn is-empty', '—');
+          empty.type = 'button';
+          empty.disabled = true;
+          grid.appendChild(empty);
+          currentKeyActions.push(null);
+          continue;
+        }
+        const eff = !isMultiEnemy ? effBadge(getTypeEff(mv.type, primary)) : null;
+        const cat = CATEGORY_INFO[mv.category] || CATEGORY_INFO.physical;
+        const btn = makeEl('button', `pb-btn${showMoveDetail && S.moveDetailIdx === i ? ' is-selected' : ''}`);
+        btn.type = 'button';
+        btn.disabled = busy || mv.pp <= 0;
+        const top = makeEl('div', 'pb-mtop');
+        top.appendChild(makeEl('span', 'pb-mname', mv.name));
+        if (eff) top.appendChild(makeEl('span', `pb-badge ${eff.cls}`, eff.text));
+        else if (mv.isAoe) top.appendChild(makeEl('span', 'pb-badge warn', '群攻'));
+        const bot = makeEl('div', 'pb-mbot');
+        const meta = makeEl('span', 'pb-mmeta');
+        meta.append(makeTypeTag(mv.type), makeEl('span', '', `${cat.short}·${mv.power || '变化'}`));
+        const ppCls = mv.pp <= 0 ? 'pb-pp zero' : mv.pp / mv.maxPp <= 0.25 ? 'pb-pp low' : 'pb-pp';
+        bot.append(meta, makeEl('span', ppCls, `PP ${mv.pp}/${mv.maxPp}`));
+        btn.append(top, bot);
+        btn.addEventListener('click', () => { if (!busy) pickMove(i); });
+        grid.appendChild(btn);
+        currentKeyActions.push(() => pickMove(i));
+      }
+    }
+    panel.appendChild(grid);
+
+    if (showMoveDetail && anyPp) {
+      const idx = S.moveDetailIdx != null && moves[S.moveDetailIdx] ? S.moveDetailIdx : 0;
+      const mv = moves[idx];
+      if (mv) {
+        const cat = CATEGORY_INFO[mv.category] || CATEGORY_INFO.physical;
+        const box = makeEl('div', 'pb-detail-box');
+        const top = makeEl('div', 'pb-detail-top');
+        top.append(
+          makeEl('span', '', `${mv.name} · ${cat.label} · 命中 ${mv.accuracy}% · 优先度 ${mv.priority >= 0 ? `+${mv.priority}` : mv.priority}`),
+          makeEl('span', 'pb-badge ok', getMoveTargetHint(mv)),
+        );
+        const go = makeEl('button', 'pb-nav-btn primary compact', '出招');
+        go.type = 'button';
+        go.disabled = busy || mv.pp <= 0;
+        go.addEventListener('click', () => {
+          if (busy || mv.pp <= 0) return;
+          const prev = showMoveDetail;
+          showMoveDetail = false;
+          pickMove(idx);
+          if (!busy && prev) showMoveDetail = true;
+        });
+        top.appendChild(go);
+        box.append(top, makeEl('div', 'pb-detail-desc', mv.desc || '无额外效果。'));
+        panel.appendChild(box);
+      }
+    }
+
+    const detailBtn = makeEl('button', `pb-nav-btn${showMoveDetail ? ' is-on' : ''}`, showMoveDetail ? '关闭详情' : '招式详情');
+    detailBtn.type = 'button';
+    detailBtn.disabled = busy || !anyPp;
+    detailBtn.addEventListener('click', () => {
+      showMoveDetail = !showMoveDetail;
+      if (showMoveDetail && S.moveDetailIdx == null) S.moveDetailIdx = 0;
+      renderMenu();
+    });
+    addBackBtn('返回', detailBtn);
+  };
+
+  const renderTarget = (top) => {
+    const act = S.active();
+    const mv = top.moveIdx === 'struggle' ? getStruggleMove() : ensureMoves(act)[top.moveIdx];
+    const alive = S.aliveEnemies();
+    const head = makeEl('div', `pb-subhead${top.mode?.friendlyFire ? ' warn' : ''}`);
+    head.appendChild(makeEl('strong', '', top.mode?.mode === 'aoe' ? `范围确认：${mv.name}` : `选择目标：${mv.name}`));
+    if (top.mode?.friendlyFire) head.appendChild(makeEl('span', 'pb-badge warn', '可能误伤队友'));
+    panel.appendChild(head);
+
+    const scroll = makeEl('div', 'pb-scroll');
+    if (top.mode?.mode === 'aoe') {
+      const names = alive.map((e) => `${e.mon.name}(Lv.${e.mon.level})`).join('、');
+      const card = makeEl('button', `pb-rowbtn${top.mode.friendlyFire ? ' aoe-warn' : ''}`);
+      card.type = 'button';
+      card.disabled = busy;
+      const info = makeEl('div', 'pb-row-info');
+      info.append(
+        makeEl('div', 'pb-row-title', `覆盖目标：${names}`),
+        makeEl('div', 'pb-row-sub', top.mode.friendlyFire ? '注意：此范围招式会波及同场队友' : '覆盖敌方全体目标'),
+      );
+      card.append(info, makeEl('span', 'pb-badge super', '确认释放'));
+      card.addEventListener('click', () => onCommitMove(top.moveIdx, alive.map((e) => e.idx)));
+      scroll.appendChild(card);
+      currentKeyActions.push(() => onCommitMove(top.moveIdx, alive.map((e) => e.idx)));
+    } else {
+      alive.forEach((entry) => {
+        const em = entry.mon;
+        const eff = effBadge(getTypeEff(mv.type, em));
+        const btn = makeEl('button', 'pb-rowbtn');
+        btn.type = 'button';
+        btn.disabled = busy;
+        const left = makeEl('div', 'pb-row-left');
+        const ico = makeImg(monIconSrc(em), 'pb-mon-ico');
+        if (ico) left.appendChild(ico);
+        const info = makeEl('div', 'pb-row-info');
+        const t = makeEl('div', 'pb-row-title', `${em.name} Lv.${em.level}`);
+        if (eff) t.appendChild(makeEl('span', `pb-badge ${eff.cls}`, eff.text));
+        const bar = makeEl('div', 'pb-mini-hp');
+        const barFill = makeEl('i');
+        barFill.style.width = `${clamp((em.hp / em.maxHp) * 100, 0, 100)}%`;
+        barFill.style.background = hpColor(em.hp / em.maxHp);
+        bar.appendChild(barFill);
+        info.append(t, bar);
+        left.appendChild(info);
+        btn.append(left, makeEl('div', 'pb-row-right', `${em.hp}/${em.maxHp}`));
+        btn.addEventListener('click', () => onCommitMove(top.moveIdx, [entry.idx]));
+        scroll.appendChild(btn);
+        currentKeyActions.push(() => onCommitMove(top.moveIdx, [entry.idx]));
+      });
+    }
+    panel.appendChild(scroll);
+    addBackBtn('返回');
+  };
+
+  const renderBagCats = () => {
+    const groups = getAvailableBagGroups(S.bag, { legacyBallFallback: S.legacyBallFallback });
+    const captureBlocked = S.isCaptureBlocked();
+    const grid = makeEl('div', 'pb-cat-grid');
+    groups.forEach((g) => {
+      const total = g.items.reduce((s, it) => s + (Number.isFinite(it.qty) ? it.qty : 1), 0);
+      const isCapBlocked = g.id === 'capture' && captureBlocked;
+      const btn = makeEl('button', 'pb-cat-btn');
+      btn.type = 'button';
+      btn.disabled = busy || g.items.length === 0 || isCapBlocked;
+      const ico = makeImg(BATTLE_UI_ICONS[g.id], 'pb-ico sm');
+      if (ico) btn.appendChild(ico);
+      const countText = isCapBlocked ? '禁捕' : (g.items.some((it) => it.virtual) ? '备用' : `${total} 件`);
+      btn.append(makeEl('strong', '', g.label), makeEl('small', '', g.items.length || isCapBlocked ? countText : '空'));
+      const open = () => {
+        if (isCapBlocked) { setMsg(S.captureBlockReason() || '当前战斗不可捕获！'); return; }
+        if (g.items.length === 0) return;
+        S.pushMenu({ layer: 'bag-items', groupId: g.id, groupLabel: g.label });
+        renderMenu();
+      };
+      btn.addEventListener('click', () => { if (!busy) open(); });
+      grid.appendChild(btn);
+      currentKeyActions.push(g.items.length && !isCapBlocked ? open : null);
+    });
+    panel.appendChild(grid);
+    addBackBtn('返回');
+  };
+
+  const renderBagItems = (top) => {
+    const groups = getAvailableBagGroups(S.bag, { legacyBallFallback: S.legacyBallFallback });
+    const grp = groups.find((g) => g.id === top.groupId);
+    const items = grp ? grp.items : [];
+    const head = makeEl('div', 'pb-subhead');
+    head.appendChild(makeEl('strong', '', `背包 · ${top.groupLabel}`));
+    head.appendChild(makeEl('span', '', S.bag ? '真实库存' : '演示模式'));
+    panel.appendChild(head);
+
+    const scroll = makeEl('div', 'pb-scroll');
+    if (items.length === 0) {
+      scroll.appendChild(makeEl('div', 'pb-empty', '该分组暂无可用道具'));
+    } else {
+      const escEnemies = S.escapeEnemies();
+      items.forEach((item) => {
+        let blockReason = '';
+        if (item.usableInBattle === false) {
+          blockReason = '不可在战斗中使用';
+        } else if (item.group === 'capture') {
+          const capCheck = canUseItemOnTarget(item, S.primaryEnemy().mon, {
+            isEnemy: true, bag: S.bag, itemKey: item.key, teamWiped: S.isTeamWiped(),
+          });
+          if (!capCheck.ok) blockReason = capCheck.reason || '当前不可捕获';
+        } else if (item.forceFlee) {
+          const escCheck = canUseItemOnTarget(item, null, {
+            bag: S.bag, itemKey: item.key, teamWiped: S.isTeamWiped(), enemy: escEnemies,
+          });
+          if (!escCheck.ok) blockReason = escCheck.reason || '当前不可脱战';
+        }
+        const usableFlag = !blockReason;
+        const btn = makeEl('button', 'pb-rowbtn');
+        btn.type = 'button';
+        btn.disabled = busy || !usableFlag;
+        const left = makeEl('div', 'pb-row-left');
+        const ico = makeImg(battleItemIconUrl(item.iconKey), 'pb-ico');
+        if (ico) left.appendChild(ico);
+        const info = makeEl('div', 'pb-row-info');
+        const subDesc = blockReason ? `${item.desc ? `${item.desc} · ` : ''}${blockReason}` : (item.desc || '');
+        info.append(makeEl('div', 'pb-row-title', item.name), makeEl('div', 'pb-row-sub', subDesc));
+        left.appendChild(info);
+        const right = makeEl('div', 'pb-row-right', item.virtual ? '备用' : `×${item.qty}`);
+        btn.append(left, right);
+        const onPick = () => {
+          if (!usableFlag) { setMsg(blockReason || '该道具不可在战斗中使用'); return; }
+          if (item.group === 'capture') {
+            const alive = S.aliveEnemies();
+            if (alive.length === 1) onThrowBall(item, alive[0].idx);
+            else { S.pushMenu({ layer: 'bag-target', mode: 'enemy', item }); renderMenu(); }
+          } else if (item.forceFlee) {
+            onUseFleeItem(item);
+          } else if (item.buff) {
+            onUseAllyItem(item, S.activeIdx);
+          } else if (item.target === 'ally-move') {
+            if (S.team.length === 1) S.pushMenu({ layer: 'bag-move', allyIdx: S.activeIdx, item });
+            else S.pushMenu({ layer: 'bag-target', mode: 'ally-move', item });
+            renderMenu();
+          } else if (S.team.length === 1) {
+            onUseAllyItem(item, S.activeIdx);
+          } else {
+            S.pushMenu({ layer: 'bag-target', mode: 'ally', item });
+            renderMenu();
+          }
+        };
+        btn.addEventListener('click', () => { if (!busy) onPick(); });
+        scroll.appendChild(btn);
+        currentKeyActions.push(usableFlag ? onPick : null);
+      });
+    }
+    panel.appendChild(scroll);
+    addBackBtn('返回');
+  };
+
+  const renderBagTarget = (top) => {
+    const item = top.item;
+    const head = makeEl('div', 'pb-subhead');
+    head.appendChild(makeEl('strong', '', `选择对象：${item.name}`));
+    panel.appendChild(head);
+    const scroll = makeEl('div', 'pb-scroll');
+
+    if (top.mode === 'enemy') {
+      S.aliveEnemies().forEach((entry) => {
+        const em = entry.mon;
+        const btn = makeEl('button', 'pb-rowbtn');
+        btn.type = 'button';
+        btn.disabled = busy;
+        const left = makeEl('div', 'pb-row-left');
+        const ico = makeImg(monIconSrc(em), 'pb-mon-ico');
+        if (ico) left.appendChild(ico);
+        const info = makeEl('div', 'pb-row-info');
+        info.append(makeEl('div', 'pb-row-title', `${em.name} Lv.${em.level}`), makeEl('div', 'pb-row-sub', `HP ${em.hp}/${em.maxHp}`));
+        left.appendChild(info);
+        btn.append(left, makeEl('span', 'pb-badge super', '投球'));
+        btn.addEventListener('click', () => onThrowBall(item, entry.idx));
+        scroll.appendChild(btn);
+        currentKeyActions.push(() => onThrowBall(item, entry.idx));
+      });
+    } else {
+      S.team.forEach((m, idx) => {
+        const check = canUseItemOnTarget(item, m, {
+          isEnemy: false, isActive: idx === S.activeIdx, bag: S.bag, itemKey: item.key,
+        });
+        const btn = makeEl('button', `pb-rowbtn${m.hp <= 0 ? ' is-faint' : idx === S.activeIdx ? ' is-active' : ''}`);
+        btn.type = 'button';
+        btn.disabled = busy || !check.ok;
+        const left = makeEl('div', 'pb-row-left');
+        const ico = makeImg(monIconSrc(m), 'pb-mon-ico');
+        if (ico) left.appendChild(ico);
+        const info = makeEl('div', 'pb-row-info');
+        const t = makeEl('div', 'pb-row-title', `${m.name} Lv.${m.level}`);
+        const sb = makeStatusBadge(m.status);
+        if (sb) t.appendChild(sb);
+        info.append(t, makeEl('div', 'pb-row-sub', `HP ${m.hp}/${m.maxHp}${check.ok ? '' : ` · ${check.reason}`}`));
+        left.appendChild(info);
+        btn.append(left, makeEl('span', `pb-badge ${check.ok ? 'ok' : 'weak'}`, check.ok ? '使用' : '不可'));
+        const onPick = () => {
+          if (top.mode === 'ally-move') {
+            S.pushMenu({ layer: 'bag-move', allyIdx: idx, item });
+            renderMenu();
+          } else {
+            onUseAllyItem(item, idx);
+          }
+        };
+        btn.addEventListener('click', () => { if (!busy && check.ok) onPick(); });
+        scroll.appendChild(btn);
+        currentKeyActions.push(check.ok ? onPick : null);
+      });
+    }
+    panel.appendChild(scroll);
+    addBackBtn('返回');
+  };
+
+  const renderBagMove = (top) => {
+    const mon = S.team[top.allyIdx];
+    const moves = ensureMoves(mon);
+    const head = makeEl('div', 'pb-subhead');
+    head.appendChild(makeEl('strong', '', `选择恢复招式：${mon.name}`));
+    panel.appendChild(head);
+    const scroll = makeEl('div', 'pb-scroll');
+    moves.forEach((mv, idx) => {
+      const ok = mv.pp < mv.maxPp;
+      const btn = makeEl('button', 'pb-rowbtn');
+      btn.type = 'button';
+      btn.disabled = busy || !ok;
+      const info = makeEl('div', 'pb-row-info');
+      info.append(makeEl('div', 'pb-row-title', mv.name), makeEl('div', 'pb-row-sub', `PP ${mv.pp}/${mv.maxPp}${ok ? '' : ' · 已满'}`));
+      btn.append(info, makeTypeTag(mv.type));
+      btn.addEventListener('click', () => { if (!busy && ok) onUseAllyItem(top.item, top.allyIdx, idx); });
+      scroll.appendChild(btn);
+      currentKeyActions.push(ok ? () => onUseAllyItem(top.item, top.allyIdx, idx) : null);
+    });
+    panel.appendChild(scroll);
+    addBackBtn('返回');
+  };
+
+  const renderTeam = (forced = false) => {
+    const head = makeEl('div', `pb-subhead${forced ? ' warn' : ''}`);
+    head.appendChild(makeEl('strong', '', forced ? '强制换人：请选择接替出战的宝可梦' : `选择宝可梦（${S.team.length}/6）`));
+    panel.appendChild(head);
+    const scroll = makeEl('div', 'pb-scroll');
+    const grid = makeEl('div', 'pb-team-grid');
+
+    S.team.forEach((m, idx) => {
+      const isActive = idx === S.activeIdx;
+      const fainted = m.hp <= 0;
+      const row = makeEl('button', `pb-rowbtn${fainted ? ' is-faint' : isActive ? ' is-active' : ''}`);
+      row.type = 'button';
+      row.disabled = busy || (forced && (isActive || fainted));
+      const left = makeEl('div', 'pb-row-left');
+      const ico = makeImg(monIconSrc(m), 'pb-mon-ico');
+      if (ico) left.appendChild(ico);
+      const info = makeEl('div', 'pb-row-info');
+      const title = makeEl('div', 'pb-row-title', `${m.name} Lv.${m.level}`);
+      if (isActive) title.appendChild(makeEl('span', 'pb-badge ok', '出战'));
+      else if (fainted) title.appendChild(makeEl('span', 'pb-badge immune', '濒死'));
+      const sb = makeStatusBadge(m.status);
+      if (sb) title.appendChild(sb);
+      const bar = makeEl('div', 'pb-mini-hp');
+      const bf = makeEl('i');
+      bf.style.width = `${clamp((m.hp / m.maxHp) * 100, 0, 100)}%`;
+      bf.style.background = hpColor(m.hp / m.maxHp);
+      bar.appendChild(bf);
+      info.append(title, bar);
+      left.appendChild(info);
+      const right = makeEl('div', 'pb-row-right', `${m.hp}/${m.maxHp}`);
+      row.append(left, right);
+      const onTap = () => {
+        if (forced) {
+          onSwitchMon(idx, true);
+        } else {
+          S.pushMenu({ layer: 'team-detail', memberIdx: idx });
+          renderMenu();
+        }
+      };
+      row.addEventListener('click', () => { if (!busy) onTap(); });
+      grid.appendChild(row);
+      currentKeyActions.push(row.disabled ? null : onTap);
+    });
+    scroll.appendChild(grid);
+    panel.appendChild(scroll);
+    if (!forced) addBackBtn('返回');
+  };
+
+  const renderTeamDetail = (top) => {
+    const idx = top.memberIdx;
+    const m = S.team[idx];
+    if (!m) { S.popMenu(); return renderMenu(); }
+    const isActive = idx === S.activeIdx;
+    const fainted = m.hp <= 0;
+    const stats = getMonStats(m);
+    const types = getMonTypes(m);
+    const scroll = makeEl('div', 'pb-scroll');
+    const card = makeEl('div', 'pb-detail-box');
+    const head = makeEl('div', 'pb-detail-top');
+    const nameGrp = makeEl('span', '', `${m.name} Lv.${m.level} · HP ${m.hp}/${m.maxHp}`);
+    const typeGrp = makeEl('span', 'pb-mmeta');
+    types.forEach((t) => typeGrp.appendChild(makeTypeTag(t)));
+    const sb = makeStatusBadge(m.status);
+    if (sb) typeGrp.appendChild(sb);
+    head.append(nameGrp, typeGrp);
+
+    const statGrid = makeEl('div', 'pb-detail-stats');
+    [
+      ['物攻', stats.atk], ['物防', stats.def], ['速度', stats.spe],
+      ['特攻', stats.spa], ['特防', stats.spd], ['体力', stats.hp],
+    ].forEach(([lbl, val]) => {
+      const ch = makeEl('div', 'pb-stat-chip');
+      ch.append(makeEl('span', '', lbl), document.createTextNode(String(val)));
+      statGrid.appendChild(ch);
+    });
+
+    const mGrid = makeEl('div', 'pb-detail-moves');
+    ensureMoves(m).forEach((mv) => {
+      const d = makeEl('div', 'pb-dmove');
+      const mt = makeEl('div', 'pb-mtop');
+      mt.append(makeEl('span', '', mv.name), makeTypeTag(mv.type));
+      d.append(mt, makeEl('span', '', `PP ${mv.pp}/${mv.maxPp} · 威${mv.power || '-'}`));
+      mGrid.appendChild(d);
+    });
+    card.append(head, statGrid, mGrid);
+    scroll.appendChild(card);
+    panel.appendChild(scroll);
+
+    const swBtn = makeEl('button', 'pb-nav-btn danger', isActive ? '已在场上' : fainted ? '无法出战' : '换上出战');
+    swBtn.type = 'button';
+    swBtn.disabled = busy || isActive || fainted;
+    swBtn.addEventListener('click', () => {
+      if (!busy && !isActive && !fainted) onSwitchMon(idx, false);
+    });
+    addBackBtn('返回', swBtn);
+  };
+
+  const renderMenu = () => {
+    panel.innerHTML = '';
+    currentKeyActions = [];
+    const top = S.topMenu();
+    if (top.layer === 'root') renderRoot();
+    else if (top.layer === 'moves') renderMoves();
+    else if (top.layer === 'target') renderTarget(top);
+    else if (top.layer === 'bag-cats') renderBagCats();
+    else if (top.layer === 'bag-items') renderBagItems(top);
+    else if (top.layer === 'bag-target') renderBagTarget(top);
+    else if (top.layer === 'bag-move') renderBagMove(top);
+    else if (top.layer === 'team') renderTeam(false);
+    else if (top.layer === 'team-detail') renderTeamDetail(top);
+    else if (top.layer === 'force-switch') renderTeam(true);
+    else renderRoot();
+  };
+
+  const onKey = (ev) => {
+    if (ended || busy || S.isTeamWiped()) return;
+    const k = ev.key;
+    if (k >= '1' && k <= '4') {
+      const fn = currentKeyActions[Number(k) - 1];
+      if (typeof fn === 'function') fn();
+    } else if (k === 'Escape' || k === 'Backspace') {
+      if (S.popMenu()) renderMenu();
+    } else if ((k === 'i' || k === 'I') && S.topMenu().layer === 'moves') {
+      showMoveDetail = !showMoveDetail;
+      if (showMoveDetail && S.moveDetailIdx == null) S.moveDetailIdx = 0;
+      renderMenu();
+    } else if ((k === 'f' || k === 'F') && S.topMenu().layer === 'root') {
+      onFlee();
+    }
+  };
+
+  syncHuds();
+  const initialWiped = S.checkOutcome() === 'lose';
+  if (initialWiped) {
+    busy = true;
+    setMsg('队伍已无可以战斗的宝可梦！');
+    setTimeout(() => finish('lose'), 350);
+  } else {
+    const firstE = S.primaryEnemy().mon;
+    const intro = isMultiEnemy
+      ? `遭遇了 ${S.enemies.map((e) => `${enemyPrefix(e)}${e.name}(Lv.${e.level})`).join('、')}！`
+      : `${enemyPrefix(firstE)}${firstE.name}（Lv.${firstE.level}）出现了！`;
+    setMsg(intro);
+    renderMenu();
+  }
+
   resize();
+  if (typeof ResizeObserver === 'function') {
+    ro = new ResizeObserver(resize);
+    ro.observe(stage);
+  }
   window.addEventListener('resize', resize);
-  window.addEventListener('keydown', onKey);
+  window.addEventListener('orientationchange', onOrient);
+  if (!initialWiped) window.addEventListener('keydown', onKey);
   rafId = requestAnimationFrame(render);
 }

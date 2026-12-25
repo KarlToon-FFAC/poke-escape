@@ -1,52 +1,114 @@
-import { drawWorld } from './land.js';
-import { drawMon, drawWalk, getMonMeta, names } from './mon.js';
-import { startBattle } from './battle.js';
-import { drawTile } from './open/index.js';
+import { getMonMeta, names } from './mon.js';
 import { itemUrl, playCue, playScene } from './media.js';
+import { isRaid28Active, isRaid28InProgress, openRaid28Map } from './raid28.js';
+import { TIERS, canEnter, getTier, teamAverage } from './tiers33.js';
+import {
+  bootOnline,
+  configureOnline,
+  copyRoomCode,
+  createRoom,
+  enterOfflineMode,
+  flushCloudSaveIfNeeded,
+  getLocalRoomReady,
+  getOnlineSnapshot,
+  getRoomTierRank,
+  isRoomHost,
+  joinRoom,
+  leaveRoom,
+  normalizeRoomCode,
+  online,
+  pullCloudSaveAfterTrade,
+  queueCloudSave,
+  refreshCloudSave,
+  requestRoomTrade,
+  resolveSaveConflict,
+  retryOnlineConnect,
+  setLocalRoomPhase,
+  setRoomReady,
+  setRoomTierRank,
+  submitNickname,
+  syncRoomAvgLevel,
+  validateNickname,
+} from './online29.js';
+import { createTradeController, renderTradeDrawer } from './trade36.js';
 
-const W = 960;
-const H = 540;
-const SAVE_KEY = 'poke-escape-aurora-v1';
-const RUN_SECONDS = 180;
-const PLAYER_MIN_X = 28;
-const PLAYER_MAX_X = W - 28;
-const PLAYER_MIN_Y = 92;
-const PLAYER_MAX_Y = H - 46;
-const CAMP_SPAWN_X = 480;
-const CAMP_SPAWN_Y = 242;
-const BUILDING_HALF_W = 50;
-const BUILDING_H = 104;
-const PLAYER_FOOT_RX = 9;
-const PLAYER_FOOT_RY = 5;
-const PMD_DIRS = ['down', 'down-right', 'right', 'up-right', 'up', 'up-left', 'left', 'down-left'];
+const home32Modules = import.meta.glob('./home32.js', { eager: true });
+const home32Mod = home32Modules['./home32.js'] || null;
+const openHomeFn = typeof home32Mod?.openHome === 'function' ? home32Mod.openHome : null;
+
+const debug38Modules = import.meta.glob('./debug38.js', { eager: true });
+const debug38Mod = debug38Modules['./debug38.js'] || null;
+const debug38Obj = debug38Mod?.debug38 || null;
+const setupDebugFn = typeof debug38Mod?.setupDebug === 'function' ? debug38Mod.setupDebug : null;
+
+function isDebugActive() {
+  return Boolean(debug38Obj?.active);
+}
+
+function isDebugModalOpen() {
+  if (debug38Obj?.isOpen) return true;
+  if (typeof document === 'undefined') return false;
+  return Boolean(document.querySelector('#d38-mask:not([hidden]), .d38-mask:not([hidden]), [data-debug-modal]:not([hidden])'));
+}
+import icoCoin from './latest/ui-icons/ui/coin.png';
+import icoHeal from './latest/ui-icons/ui/heal.png';
+import icoShop from './latest/ui-icons/ui/money-bag.png';
+import icoStash from './latest/ui-icons/ui/chest.png';
+import icoTeam from './latest/ui-icons/ui/star.png';
+import icoCraft from './latest/ui-icons/ui/key.png';
+import icoTime from './latest/ui-icons/ui/hourglass.png';
+import icoDeploy from './latest/ui-icons/ui/compass.png';
+import icoCredits from './latest/ui-icons/ui/shield.png';
+import icoBag from './latest/ui-icons/ui/backpack.png';
+
+const UI_ICONS = Object.freeze({
+  coin: icoCoin,
+  heal: icoHeal,
+  shop: icoShop,
+  stash: icoStash,
+  team: icoTeam,
+  sell: icoCoin,
+  craft: icoCraft,
+  time: icoTime,
+  deploy: icoDeploy,
+  credits: icoCredits,
+  bag: icoBag,
+});
+
+function uiIconHtml(key, size = 14) {
+  const url = UI_ICONS[key];
+  if (!url) return '';
+  return `<img class="ui-ico" src="${url}" alt="" width="${size}" height="${size}" />`;
+}
+
+function hydrateUiIcons() {
+  for (const img of document.querySelectorAll('img[data-ui-ico]')) {
+    const url = UI_ICONS[img.dataset.uiIco];
+    if (url) img.src = url;
+  }
+}
+
+const LEGACY_SAVE_KEY = 'poke-escape-aurora-v1';
+const LEGACY_BACKUP_KEY = 'poke-escape-aurora-v1-backup';
+const SAVE_KEY = 'poke-escape-aurora-r28-v1';
+const RAID_GUARD_KEY = 'poke-escape-aurora-r28-guard-v1';
+const RESCUE_COOLDOWN_MS = 30 * 60 * 1000;
+const RESCUE_SPECIES = Object.freeze([
+  { slot: 10, dexId: 19, name: '小拉达' },
+  { slot: 3, dexId: 16, name: '波波' },
+  { slot: 5, dexId: 10, name: '绿毛虫' },
+]);
+let interruptedRaidNotice = false;
 
 const ITEMS = {
-  ball: { name: '精灵球', icon: '⚪', price: 25, sell: 10, desc: '战斗捕获野怪' },
-  great: { name: '超级球', icon: '🔵', price: 55, sell: 24, desc: '更高捕获率' },
-  potion: { name: '伤药', icon: '🧪', price: 20, sell: 8, desc: '回复 24 HP', heal: 24 },
-  herb: { name: '草药', icon: '🌿', price: 32, sell: 14, desc: '回复 40 HP', heal: 40 },
-  berry: { name: '树果', icon: '🍓', price: 0, sell: 18, desc: '回复 14 HP', heal: 14 },
-  gem: { name: '星辉矿', icon: '💎', price: 0, sell: 45, desc: '高价战利品' },
-  relic: { name: '林湾遗物', icon: '🏺', price: 0, sell: 80, desc: '稀有战利品' },
-  scroll: { name: '回城卷', icon: '📜', price: 40, sell: 15, desc: '立刻安全撤离' },
+  ball: { name: '精灵球', price: 25, sell: 10, desc: '战斗捕获野怪' },
+  great: { name: '超级球', price: 55, sell: 24, desc: '更高捕获率' },
+  potion: { name: '伤药', price: 20, sell: 8, desc: '回复 24 HP', heal: 24 },
+  herb: { name: '草药', price: 32, sell: 14, desc: '回复 40 HP', heal: 40 },
+  berry: { name: '树果', price: 0, sell: 18, desc: '回复 14 HP', heal: 14 },
+  gem: { name: '星辉矿', price: 0, sell: 45, desc: '高价战利品' },
+  relic: { name: '林湾遗物', price: 0, sell: 80, desc: '稀有战利品' },
 };
-
-const FACILITIES = [
-  { id: 'heal', label: '恢复站', icon: '➕', x: 180, y: 195 },
-  { id: 'shop', label: '道具店', icon: '🛒', x: 380, y: 195 },
-  { id: 'stash', label: '仓库', icon: '📦', x: 580, y: 195 },
-  { id: 'team', label: '队伍', icon: '👥', x: 780, y: 195 },
-  { id: 'sell', label: '收购铺', icon: '💰', x: 180, y: 385 },
-  { id: 'craft', label: '合成台', icon: '⚒', x: 380, y: 385 },
-  { id: 'time', label: '昼夜钟', icon: '☀', x: 580, y: 385 },
-  { id: 'deploy', label: '探险门', icon: '🚪', x: 780, y: 385 },
-];
-
-const DROPS = [
-  { id: 'east', name: '翠叶东口', x: 150, y: 360, risk: '低', tier: 'low', note: '草药与宝箱较多' },
-  { id: 'north', name: '林雾北坡', x: 240, y: 170, risk: '中', tier: 'mid', note: '常见妙蛙与波波' },
-  { id: 'west', name: '溪湾西岸', x: 640, y: 335, risk: '高', tier: 'high', note: '夜出稀有遗物' },
-];
 
 function makeMon(id, level = 5) {
   const maxHp = 28 + level * 4 + (id === 0 ? 4 : id === 2 ? 6 : 2);
@@ -57,116 +119,292 @@ function defaultState() {
   return {
     gold: 120,
     night: false,
-    stash: { ball: 6, great: 2, potion: 4, herb: 1, berry: 2, gem: 0, relic: 0, scroll: 1 },
-    bag: { ball: 4, great: 1, potion: 2, herb: 0, berry: 0, gem: 0, relic: 0, scroll: 1 },
+    stash: { ball: 6, great: 2, potion: 4, herb: 1, berry: 2, gem: 0, relic: 0 },
+    bag: { ball: 4, great: 1, potion: 2, herb: 0, berry: 0, gem: 0, relic: 0 },
     team: [makeMon(0, 5), makeMon(2, 4)],
+    box: [],
     activeIdx: 0,
-    stats: { runs: 0, wins: 0, caught: 0, extracted: 0 },
+    lastRescueAt: 0,
+    lastRescueGiftAt: 0,
+    stats: { runs: 0, wins: 0, caught: 0, extracted: 0, validExtracts: 0, advExtracts: 0, masterExtracts: 0, rescues: 0 },
   };
 }
 
-function loadState() {
+function backupLegacySave() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const legacy = localStorage.getItem(LEGACY_SAVE_KEY);
+    if (legacy && !localStorage.getItem(LEGACY_BACKUP_KEY)) {
+      localStorage.setItem(LEGACY_BACKUP_KEY, legacy);
+    }
+    return legacy;
+  } catch {
+    return null;
+  }
+}
+
+function cloneJsonValue(v) {
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map(cloneJsonValue);
+  const out = {};
+  for (const [k, val] of Object.entries(v)) {
+    if (val === undefined) continue;
+    out[k] = cloneJsonValue(val);
+  }
+  return out;
+}
+
+function stripRemovedItemsFromMap(map) {
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return map;
+  if (!Object.prototype.hasOwnProperty.call(map, 'scroll')) return map;
+  const copy = { ...map };
+  delete copy.scroll;
+  return copy;
+}
+
+function stripRemovedItemsFromSave(saveObj) {
+  if (!saveObj || typeof saveObj !== 'object' || Array.isArray(saveObj)) return saveObj;
+  const bag = stripRemovedItemsFromMap(saveObj.bag);
+  const stash = stripRemovedItemsFromMap(saveObj.stash);
+  if (bag === saveObj.bag && stash === saveObj.stash) return saveObj;
+  return { ...saveObj, bag, stash };
+}
+
+function normalizeItemMap(raw, fallback) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    const out = { ...fallback };
+    delete out.scroll;
+    return out;
+  }
+  const out = {};
+  for (const k of Object.keys(fallback)) {
+    if (k === 'scroll') continue;
+    out[k] = 0;
+  }
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === 'scroll') continue;
+    if (Number.isFinite(v)) out[k] = Math.max(0, Math.floor(v));
+  }
+  return out;
+}
+
+function normalizeMonEntry(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const mon = cloneJsonValue(raw);
+  const level = Number.isFinite(mon.level) ? Math.max(1, Math.floor(mon.level)) : 5;
+  const id = Number.isFinite(mon.id) ? Math.max(0, Math.floor(mon.id)) : 0;
+  const maxHp = Number.isFinite(mon.maxHp) && mon.maxHp > 0 ? Math.round(mon.maxHp) : (28 + level * 4);
+  const hp = Number.isFinite(mon.hp) ? Math.max(0, Math.min(maxHp, Math.round(mon.hp))) : maxHp;
+  mon.id = id;
+  mon.level = level;
+  mon.maxHp = maxHp;
+  mon.hp = hp;
+  if (!mon.name || typeof mon.name !== 'string') mon.name = names[id] || `精灵${id}`;
+  if (mon.isRescuePokemon || mon.rescued) {
+    mon.isRescuePokemon = true;
+    mon.rescued = true;
+    mon.unsellable = true;
+    mon.noTrade = true;
+    mon.noBreed = true;
+    mon.fertility = 0;
+  }
+  return mon;
+}
+
+function normalizeMonList(rawList, fallbackList) {
+  if (!Array.isArray(rawList)) return fallbackList.map((m) => cloneJsonValue(m));
+  return rawList.map(normalizeMonEntry).filter(Boolean);
+}
+
+function normalizeStats(raw, fallback) {
+  const out = { ...fallback };
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [k, v] of Object.entries(raw)) {
+      if (Number.isFinite(v)) out[k] = Math.max(0, Math.floor(v));
+    }
+  }
+  return out;
+}
+
+function normalizeStateObj(s) {
+  const d = defaultState();
+  if (!s || typeof s !== 'object') return d;
+  const team = normalizeMonList(s.team, d.team);
+  const box = normalizeMonList(s.box, []);
+  const rawIdx = Number.isInteger(s.activeIdx) ? Math.max(0, s.activeIdx) : 0;
+  const out = {
+    gold: Number.isFinite(s.gold) ? Math.max(0, Math.floor(s.gold)) : d.gold,
+    night: Boolean(s.night),
+    stash: normalizeItemMap(s.stash, d.stash),
+    bag: normalizeItemMap(s.bag, d.bag),
+    team,
+    box,
+    activeIdx: team.length > 0 && rawIdx < team.length ? rawIdx : 0,
+    lastRescueAt: Number.isFinite(s.lastRescueAt) ? Math.max(0, s.lastRescueAt) : 0,
+    lastRescueGiftAt: Number.isFinite(s.lastRescueGiftAt) ? Math.max(0, s.lastRescueGiftAt) : 0,
+    stats: normalizeStats(s.stats, d.stats),
+  };
+  if (s.home32 !== undefined && s.home32 !== null && typeof s.home32 === 'object' && !Array.isArray(s.home32)) {
+    out.home32 = cloneJsonValue(s.home32);
+  }
+  if (Array.isArray(s.badges)) {
+    out.badges = cloneJsonValue(s.badges);
+  }
+  if (Array.isArray(s.badgeRecords)) {
+    out.badgeRecords = cloneJsonValue(s.badgeRecords);
+  }
+  return out;
+}
+
+function loadState() {
+  const legacyRaw = backupLegacySave();
+  try {
+    const guardRaw = localStorage.getItem(RAID_GUARD_KEY);
+    if (guardRaw) {
+      const guard = JSON.parse(guardRaw);
+      localStorage.removeItem(RAID_GUARD_KEY);
+      if (guard && guard.active && guard.preCamp) {
+        const restored = normalizeStateObj(guard.preCamp);
+        localStorage.setItem(SAVE_KEY, JSON.stringify(restored));
+        interruptedRaidNotice = true;
+        return restored;
+      }
+    }
+    const raw = localStorage.getItem(SAVE_KEY) || legacyRaw;
     if (!raw) return defaultState();
-    const s = JSON.parse(raw);
-    const d = defaultState();
-    return {
-      gold: Number.isFinite(s.gold) ? Math.max(0, Math.floor(s.gold)) : d.gold,
-      night: Boolean(s.night),
-      stash: { ...d.stash, ...(s.stash || {}) },
-      bag: { ...d.bag, ...(s.bag || {}) },
-      team: Array.isArray(s.team) && s.team.length ? s.team : d.team,
-      activeIdx: Number.isInteger(s.activeIdx) ? Math.max(0, s.activeIdx) : 0,
-      stats: { ...d.stats, ...(s.stats || {}) },
-    };
+    return normalizeStateObj(JSON.parse(raw));
   } catch {
     return defaultState();
   }
 }
 
 const state = loadState();
-if (state.activeIdx >= state.team.length) state.activeIdx = 0;
+if (state.team.length > 0 && state.activeIdx >= state.team.length) state.activeIdx = 0;
 
-function saveState() {
+function getLocalCampSaveRaw() {
+  try {
+    return localStorage.getItem(SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function applyServerCampSave(serverSave) {
+  if (isDebugActive() || isRaid28InProgress()) return state;
+  const normalized = normalizeStateObj(serverSave);
+  if (normalized.team.length > 0 && normalized.activeIdx >= normalized.team.length) {
+    normalized.activeIdx = 0;
+  }
+  let prevJson = '';
+  let nextJson = '';
+  try {
+    prevJson = JSON.stringify(state);
+    nextJson = JSON.stringify(normalized);
+  } catch {
+    prevJson = 'a';
+    nextJson = 'b';
+  }
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, normalized);
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(state));
   } catch {
     // ignore storage quota errors
   }
+  syncCampAvgLevel();
+  syncHud();
+  if (!isRaid28Active() && !isRaid28InProgress() && !inBattle) {
+    if (prevJson !== nextJson) reopenPrimaryHome();
+    else ensurePrimaryHome();
+  }
+  if (drawerOpen && drawerOpen !== 'online') renderDrawer();
+  else if (drawerOpen === 'online') updateOnlineDrawerInPlace();
+  return state;
+}
+
+function commitCampSave(snapshot = state, cloudOpts = undefined) {
+  if (isDebugActive()) return;
+  let toSave = snapshot;
+  if (snapshot && typeof snapshot === 'object' && snapshot !== state) {
+    const patch = {};
+    if (
+      !Object.prototype.hasOwnProperty.call(snapshot, 'home32') &&
+      state.home32 !== undefined &&
+      state.home32 !== null &&
+      typeof state.home32 === 'object' &&
+      !Array.isArray(state.home32)
+    ) {
+      patch.home32 = cloneJsonValue(state.home32);
+    }
+    if (!Object.prototype.hasOwnProperty.call(snapshot, 'badges') && Array.isArray(state.badges)) {
+      patch.badges = cloneJsonValue(state.badges);
+    }
+    if (!Object.prototype.hasOwnProperty.call(snapshot, 'badgeRecords') && Array.isArray(state.badgeRecords)) {
+      patch.badgeRecords = cloneJsonValue(state.badgeRecords);
+    }
+    if (Object.keys(patch).length > 0) {
+      toSave = { ...snapshot, ...patch };
+    }
+  }
+  toSave = stripRemovedItemsFromSave(toSave);
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(toSave));
+  } catch {
+    // ignore storage quota errors
+  }
+  if (!isRaid28InProgress()) {
+    syncCampAvgLevel();
+    queueCloudSave(toSave, cloudOpts);
+  }
+}
+
+function saveState() {
+  // Never overwrite formal save in debug sandbox or mid-raid!
+  if (isDebugActive() || isRaid28InProgress()) return;
+  commitCampSave(state);
 }
 
 const $ = (id) => document.getElementById(id);
-const gameBox = $('game-box');
-const canvas = $('world-canvas');
-const ctx = canvas.getContext('2d');
-const miniCanvas = $('minimap');
-const mctx = miniCanvas.getContext('2d');
-const campPinsEl = $('camp-pins');
-const hudCamp = $('hud-camp');
-const hudField = $('hud-field');
-const campUtilRow = $('camp-util-row');
-const fieldUtilRow = $('field-util-row');
-const touchPad = $('touch-pad');
-const joystickEl = $('joystick');
-const joyKnobEl = $('joy-knob');
+const stageEl = $('stage');
+const homeFallbackEl = $('home-fallback');
+const homeFbDescEl = $('home-fb-desc');
+const homeFbRescueEl = $('home-fb-rescue');
+const cloudChipEl = $('cloud-status-chip');
+const debugBannerEl = $('debug-mode-banner');
+const debugBannerTxtEl = $('debug-banner-txt');
+const drawerMaskEl = $('drawer-mask');
 const toastEl = $('toast');
 const drawerEl = $('drawer');
-const itemBeltEl = $('item-belt');
-const dropMapEl = $('drop-map');
-const dropMapViewport = $('drop-map-viewport');
-const dropMapCanvas = $('drop-map-canvas');
-const dmCtx = dropMapCanvas.getContext('2d');
-const dropMapPinsEl = $('drop-map-pins');
-const dropMapQuickEl = $('drop-map-quick');
 
 let musicOn = false;
-
 let mode = 'camp';
 let drawerOpen = null;
 let inBattle = false;
 let toastTimer = null;
-let worldTime = 0;
-let lastFrame = 0;
-let runTimer = RUN_SECONDS;
-let runGold = 0;
-let runLoot = {};
-let encounterCd = 1.5;
-
-const player = { x: CAMP_SPAWN_X, y: CAMP_SPAWN_Y, dir: 1, walkDir: 'down', walkTime: 0, moving: false };
-const extractZone = { x: 845, y: 120, r: 42 };
-let pickups = [];
-let wildMons = [];
-
-const cam = { x: 0, y: 0, scale: 1, viewW: W, viewH: H, boxW: W, boxH: H };
-const joyVec = { x: 0, y: 0 };
-let joyPointerId = null;
-let moveTarget = null;
-let dropMapOpen = false;
-let lastAvatarKey = '';
-const terrainCache = new Map();
-const dropMapState = {
-  selected: DROPS[0],
-  scale: 1,
-  panX: 0,
-  panY: 0,
-  fitMode: false,
-  pointerId: null,
-  startX: 0,
-  startY: 0,
-  startPanX: 0,
-  startPanY: 0,
-  moved: false,
-  lastDraw: 0,
-};
-
-const keys = new Set();
+let homeSession = null;
+let isMountingHome = false;
+let pendingHomeMountSave = false;
+let lastDebugActive = isDebugActive();
 
 function hero() {
   return state.team[state.activeIdx] || state.team[0];
 }
 
+function isHomeBuildingPlaced(buildingId) {
+  const placements = state.home32?.placements;
+  if (!Array.isArray(placements)) return false;
+  return placements.some((p) => p && p.buildingId === buildingId);
+}
+
+function isHomeInputBlocked() {
+  if (inBattle || isRaid28Active() || isRaid28InProgress()) return true;
+  if (drawerOpen) return true;
+  if (isOnlineModalOpen()) return true;
+  if (isDebugModalOpen()) return true;
+  return false;
+}
+
 function showToast(msg, ms = 1800) {
+  if (!toastEl) return;
   toastEl.textContent = msg;
   toastEl.hidden = false;
   clearTimeout(toastTimer);
@@ -178,7 +416,7 @@ function showToast(msg, ms = 1800) {
 function currentSceneMode() {
   if (!musicOn) return 'off';
   if (inBattle) return 'battle';
-  return mode === 'field' ? 'field' : 'camp';
+  return 'camp';
 }
 
 function syncSceneAudio() {
@@ -195,9 +433,9 @@ function itemIconHtml(key, size = 20) {
   const info = ITEMS[key];
   const name = info?.name || key;
   if (url) {
-    return `<img class="item-icon" src="${url}" alt="${name}" width="${size}" height="${size}" style="display:inline-block;width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle;image-rendering:pixelated;" />`;
+    return `<img class="item-icon" src="${url}" alt="${name}" width="${size}" height="${size}" />`;
   }
-  return info?.icon || '';
+  return '';
 }
 
 function toggleMusic() {
@@ -210,6 +448,7 @@ function toggleDayNight() {
   state.night = !state.night;
   saveState();
   syncHud();
+  refreshPrimaryHome();
   showToast(state.night ? '已切换至夜晚' : '已切换至白天');
 }
 
@@ -217,186 +456,312 @@ function addItem(target, key, delta) {
   target[key] = Math.max(0, (target[key] || 0) + delta);
 }
 
-function buildCampPins() {
-  campPinsEl.innerHTML = '';
-  for (const f of FACILITIES) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `camp-pin${f.id === 'deploy' ? ' is-deploy' : ''}`;
-    btn.dataset.fac = f.id;
-    btn.innerHTML = `<span class="pin-ico">${f.icon}</span><span>${f.label}</span>`;
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      handleFacility(f.id);
-    });
-    campPinsEl.appendChild(btn);
-  }
-  syncCampPins();
-}
-
-function updateCamera() {
-  const boxW = gameBox.clientWidth || W;
-  const boxH = gameBox.clientHeight || H;
-  const scale = Math.max(boxW / W, boxH / H);
-  const viewW = Math.min(W, boxW / scale);
-  const viewH = Math.min(H, boxH / scale);
-  const maxCamX = Math.max(0, W - viewW);
-  const maxCamY = Math.max(0, H - viewH);
-  cam.boxW = boxW;
-  cam.boxH = boxH;
-  cam.scale = scale;
-  cam.viewW = viewW;
-  cam.viewH = viewH;
-  cam.x = Math.max(0, Math.min(maxCamX, player.x - viewW / 2));
-  cam.y = Math.max(0, Math.min(maxCamY, player.y - viewH / 2));
-  canvas.style.width = `${W * scale}px`;
-  canvas.style.height = `${H * scale}px`;
-  canvas.style.transform = `translate3d(${-cam.x * scale}px, ${-cam.y * scale}px, 0)`;
-}
-
-function screenToWorld(clientX, clientY) {
-  const rect = gameBox.getBoundingClientRect();
-  const sx = clientX - rect.left - gameBox.clientLeft;
-  const sy = clientY - rect.top - gameBox.clientTop;
-  return { x: cam.x + sx / cam.scale, y: cam.y + sy / cam.scale };
-}
-
-function syncCampPins() {
-  if (mode !== 'camp') return;
-  for (const btn of campPinsEl.children) {
-    const f = FACILITIES.find((it) => it.id === btn.dataset.fac);
-    if (!f) continue;
-    const ico = f.id === 'time' ? (state.night ? '🌙' : '☀') : f.icon;
-    const icoEl = btn.firstElementChild;
-    if (icoEl && icoEl.textContent !== ico) icoEl.textContent = ico;
-    btn.style.left = `${(f.x - cam.x) * cam.scale}px`;
-    btn.style.top = `${(f.y + 8 - cam.y) * cam.scale}px`;
+function syncDebugBanner() {
+  if (!debugBannerEl) return;
+  const active = isDebugActive();
+  const hasExternalBadge = typeof document !== 'undefined' && Boolean(document.getElementById('d38-badge'));
+  debugBannerEl.hidden = !active || hasExternalBadge;
+  if (!active || hasExternalBadge) return;
+  const flags = [];
+  if (debug38Obj?.invincible) flags.push('无敌');
+  if (debug38Obj?.oneHit) flags.push('一击必杀');
+  if (debugBannerTxtEl) {
+    debugBannerTxtEl.textContent = `调试沙盒 · 不保存 / 不联网${flags.length ? ` · ${flags.join('/')}` : ''}`;
   }
 }
 
-function hitsCampBuilding(x, y) {
-  for (const f of FACILITIES) {
-    const minX = f.x - BUILDING_HALF_W - PLAYER_FOOT_RX;
-    const maxX = f.x + BUILDING_HALF_W + PLAYER_FOOT_RX;
-    const minY = f.y - BUILDING_H - PLAYER_FOOT_RY;
-    const maxY = f.y + PLAYER_FOOT_RY;
-    if (x > minX && x < maxX && y > minY && y < maxY) return true;
+function syncFallbackUI() {
+  if (!homeFallbackEl) return;
+  const showFallback = !openHomeFn && !isRaid28Active() && !isRaid28InProgress() && !inBattle;
+  homeFallbackEl.hidden = !showFallback;
+  if (!showFallback) return;
+  const h = hero();
+  const teamAlive = hasAliveTeamMon();
+  if (homeFbDescEl) {
+    homeFbDescEl.textContent = '家园画布模块暂未就绪，已禁用旧版固定大厅；仍可直达以下功能。';
   }
-  return false;
-}
-
-function resolveCampMove(ox, oy, nx, ny) {
-  const cx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, nx));
-  const cy = Math.max(PLAYER_MIN_Y, Math.min(PLAYER_MAX_Y, ny));
-  const x = hitsCampBuilding(cx, oy) ? ox : cx;
-  const y = hitsCampBuilding(x, cy) ? oy : cy;
-  return { x, y };
-}
-
-function safeCapture(el, pointerId) {
-  try {
-    el?.setPointerCapture?.(pointerId);
-  } catch {
-    // ignore synthetic or inactive pointer ids
+  if (homeFbRescueEl) {
+    homeFbRescueEl.hidden = teamAlive;
+    homeFbRescueEl.textContent = !h
+      ? '当前无可用精灵（0/0）· 点击进入紧急救助台'
+      : `出战队伍全部濒死（${h.name} 0/${h.maxHp}）· 点击免费恢复或救助`;
   }
 }
 
-function nearestFacility(maxDist = 66) {
-  let best = null;
-  let bestD = maxDist;
-  for (const f of FACILITIES) {
-    const d = Math.hypot(player.x - f.x, player.y - (f.y + 18));
-    if (d < bestD) {
-      bestD = d;
-      best = f;
+function closePrimaryHome() {
+  if (homeSession) {
+    const prev = homeSession;
+    homeSession = null;
+    try {
+      prev.close?.(false);
+    } catch {
+      // ignore close errors
     }
   }
-  return best;
+  if (homeFallbackEl) homeFallbackEl.hidden = true;
 }
 
-function handleFacility(id) {
-  if (inBattle) return;
-  if (id === 'time') return toggleDayNight();
-  if (id === 'deploy') return openDrawer('map');
-  if (id === 'heal') {
-    for (const m of state.team) m.hp = m.maxHp;
-    saveState();
-    syncHud();
-    showToast('全队精灵已恢复满血');
-    return openDrawer('heal');
+function refreshPrimaryHome() {
+  syncDebugBanner();
+  if (isRaid28Active() || isRaid28InProgress() || inBattle) return;
+  if (homeSession && typeof homeSession.refresh === 'function') {
+    try {
+      homeSession.refresh();
+    } catch {
+      // ignore refresh error
+    }
   }
-  openDrawer(id);
+  syncFallbackUI();
 }
 
-function syncAvatar(el, id) {
-  if (!el) return;
-  const meta = getMonMeta(id);
-  const src = meta?.icon || '';
-  if (el.getAttribute('src') !== src) el.setAttribute('src', src);
+function handleHomeSave() {
+  if (isDebugActive()) {
+    syncHud();
+    return;
+  }
+  if (isRaid28InProgress()) return;
+  if (isMountingHome) {
+    pendingHomeMountSave = true;
+    return;
+  }
+  commitCampSave(state);
+  syncHud();
 }
+
+function ensurePrimaryHome({ forceReopen = false } = {}) {
+  if (isRaid28Active() || isRaid28InProgress() || inBattle) return null;
+  if (isMountingHome) return homeSession;
+  if (homeSession && !forceReopen) {
+    refreshPrimaryHome();
+    return homeSession;
+  }
+  if (forceReopen && homeSession) {
+    closePrimaryHome();
+  }
+  if (typeof openHomeFn !== 'function') {
+    syncFallbackUI();
+    return null;
+  }
+  if (homeFallbackEl) homeFallbackEl.hidden = true;
+  isMountingHome = true;
+  pendingHomeMountSave = false;
+  let beforeJson = '';
+  try {
+    beforeJson = JSON.stringify(state);
+  } catch {
+    beforeJson = '';
+  }
+  try {
+    const session = openHomeFn({
+      state,
+      save: handleHomeSave,
+      toast: (msg, ms) => showToast(msg, ms),
+      primary: true,
+      onAction: (id) => handleHomeAction(id),
+      isBlocked: () => isHomeInputBlocked(),
+    });
+    homeSession = session || null;
+  } finally {
+    isMountingHome = false;
+  }
+  if (pendingHomeMountSave && !isDebugActive() && !isRaid28InProgress()) {
+    pendingHomeMountSave = false;
+    let afterJson = '';
+    try {
+      afterJson = JSON.stringify(state);
+    } catch {
+      afterJson = beforeJson;
+    }
+    if (afterJson !== beforeJson) {
+      queueMicrotask(() => {
+        if (!isDebugActive() && !isRaid28InProgress()) {
+          commitCampSave(state);
+          syncHud();
+        }
+      });
+    }
+  }
+  syncDebugBanner();
+  return homeSession;
+}
+
+function reopenPrimaryHome() {
+  return ensurePrimaryHome({ forceReopen: true });
+}
+
+function handleHomeAction(id) {
+  if (inBattle || isRaid28Active() || isRaid28InProgress()) return;
+  if (id === 'go' || id === 'deploy' || id === 'map') {
+    launchRaid28();
+    return;
+  }
+  if (id === 'online') {
+    if (isDebugActive()) {
+      showToast('调试沙盒为纯单机模式，已隔离联机与交易（退出调试后恢复）', 2600);
+      return;
+    }
+    openDrawer('online');
+    return;
+  }
+  if (id === 'trade') {
+    if (isDebugActive()) {
+      showToast('调试沙盒为纯单机模式，已隔离队友交易', 2600);
+      return;
+    }
+    openTradeWith('');
+    return;
+  }
+  if (id === 'team') {
+    openDrawer('team');
+    return;
+  }
+  if (id === 'stash') {
+    openDrawer('stash');
+    return;
+  }
+  if (id === 'bag') {
+    openDrawer('bag');
+    return;
+  }
+  if (id === 'options') {
+    openDrawer('options');
+    return;
+  }
+  if (id === 'rescue') {
+    if (!hasAliveTeamMon()) openDrawer('rescue');
+    else openDrawer('team');
+    return;
+  }
+  if (id === 'debug') {
+    openDebugMenu();
+    return;
+  }
+  if (id === 'time') {
+    toggleDayNight();
+    return;
+  }
+  if (id === 'music') {
+    toggleMusic();
+    return;
+  }
+  if (id === 'credits') {
+    openDrawer('credits');
+    return;
+  }
+  if (id === 'shop') {
+    if (!isHomeBuildingPlaced('merchant_akai')) {
+      showToast('请先在家园建造「护林员·阿凯（补给棚）」后再使用商店', 2600);
+      return;
+    }
+    openDrawer('shop');
+    return;
+  }
+  if (id === 'sell') {
+    if (!isHomeBuildingPlaced('merchant_mei')) {
+      showToast('请先在家园建造「古董收藏家·梅姨」后再使用收购', 2600);
+      return;
+    }
+    openDrawer('sell');
+    return;
+  }
+  if (id === 'craft') {
+    if (!isHomeBuildingPlaced('workshop')) {
+      showToast('请先在家园建造「精灵球与战术工坊」后再使用合成', 2600);
+      return;
+    }
+    openDrawer('craft');
+    return;
+  }
+  if (id === 'heal') {
+    const rs = getRescueStatus();
+    if (!isHomeBuildingPlaced('pokemon_center')) {
+      if (rs.teamAlive === 0) {
+        showToast('治疗站尚未建造，已为你打开紧急救助台');
+        openDrawer('rescue');
+      } else {
+        showToast('请先在家园建造「宝可梦治疗站」后再使用治疗服务', 2600);
+      }
+      return;
+    }
+    if (rs.needsFreeRescueMon) {
+      showToast('当前无可出战精灵（派驻宠已受保护），已打开紧急救助台');
+      openDrawer('rescue');
+      return;
+    }
+    const res = recoverOrHealRoster();
+    if (res.ok) {
+      if (res.retrievedMon) {
+        showToast(`已取回备用精灵「${res.retrievedMon.name}」并恢复全员满血（派驻宠受保护）`);
+      } else {
+        showToast(res.stationedCount > 0 ? '全队与待命箱已恢复满血（派驻宠已受保护）' : '全队与待命箱精灵已恢复满血');
+      }
+      openDrawer('heal', res);
+      return;
+    }
+    openDrawer('rescue');
+  }
+}
+
+function openDebugMenu() {
+  if (!setupDebugFn || !debug38Obj || typeof debug38Obj.open !== 'function') {
+    showToast('调试模块（debug38.js）尚未就绪', 2400);
+    return;
+  }
+  if (!isDebugActive() && online.code) {
+    showToast('请先退出联机房间后再开启调试沙盒', 2600);
+    return;
+  }
+  if (!isDebugActive() && isTradeLocked()) {
+    showToast('请先完成或取消当前交易后再开启调试沙盒', 2600);
+    return;
+  }
+  closeDrawer();
+  debug38Obj.open();
+}
+
+function handleDebugChange() {
+  const active = isDebugActive();
+  const toggled = active !== lastDebugActive;
+  lastDebugActive = active;
+  if (active && (drawerOpen === 'online' || drawerOpen === 'trade')) {
+    closeDrawer();
+  }
+  syncDebugBanner();
+  syncOnlineChrome();
+  syncHud();
+  if (toggled) {
+    if (!isRaid28Active() && !isRaid28InProgress() && !inBattle) {
+      reopenPrimaryHome();
+    }
+  } else {
+    refreshPrimaryHome();
+  }
+  if (drawerOpen === 'options') renderDrawer();
+}
+
+let rescueInFlight = false;
 
 function syncHud() {
-  const isCamp = mode === 'camp';
-  gameBox.dataset.mode = mode;
-  hudCamp.hidden = !isCamp || dropMapOpen;
-  campPinsEl.hidden = !isCamp || dropMapOpen;
-  hudField.hidden = isCamp || dropMapOpen;
-  campUtilRow.hidden = !isCamp || dropMapOpen;
-  fieldUtilRow.hidden = isCamp || dropMapOpen;
-  $('top-minimap-wrap').hidden = inBattle || dropMapOpen;
-  touchPad.hidden = inBattle || dropMapOpen || Boolean(drawerOpen);
-
-  $('camp-gold').textContent = `💰 ${state.gold}`;
-  $('btn-camp-time').textContent = state.night ? '🌙' : '☀';
-  $('q-time-ico').textContent = state.night ? '🌙' : '☀';
-  $('btn-camp-music').textContent = musicOn ? '♫' : '♪';
-  $('btn-field-time').textContent = state.night ? '🌙' : '☀';
-  $('btn-field-music').textContent = musicOn ? '♫' : '♪';
-
-  const h = hero();
-  if (h) {
-    const pct = Math.max(0, Math.min(100, (h.hp / h.maxHp) * 100));
-    const col = pct > 50 ? '#42b855' : pct > 25 ? '#e59b22' : '#de3a31';
-    for (const prefix of ['camp-', '']) {
-      $(`${prefix}hero-name`).textContent = h.name;
-      $(`${prefix}hero-lv`).textContent = `Lv.${h.level}`;
-      const fill = $(`${prefix}hero-hp-fill`);
-      fill.style.width = `${pct}%`;
-      fill.style.background = col;
-      $(`${prefix}hero-hp-text`).textContent = `${h.hp}/${h.maxHp}`;
-      syncAvatar($(`${prefix}hero-avatar`), h.id);
+  if (stageEl) stageEl.dataset.mode = 'home';
+  syncDebugBanner();
+  syncFallbackUI();
+  if (homeSession && typeof homeSession.refresh === 'function' && !isMountingHome && !isRaid28Active() && !isRaid28InProgress() && !inBattle) {
+    // Only lightweight refresh when HUD state changes
+    try {
+      homeSession.refresh();
+    } catch {
+      // ignore
     }
-  }
-  $('field-gold').textContent = `💰 ${runGold}`;
-  const mm = String(Math.floor(Math.max(0, runTimer) / 60)).padStart(2, '0');
-  const ss = String(Math.floor(Math.max(0, runTimer) % 60)).padStart(2, '0');
-  $('field-timer').textContent = `${mm}:${ss}`;
-  renderBelt();
-}
-
-function renderBelt() {
-  const slots = ['potion', 'herb', 'ball', 'great', 'scroll'];
-  itemBeltEl.innerHTML = '';
-  for (const key of slots) {
-    const info = ITEMS[key];
-    const cnt = state.bag[key] || 0;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'belt-btn';
-    btn.disabled = cnt <= 0 || key === 'ball' || key === 'great';
-    btn.title = key === 'ball' || key === 'great' ? `${info.name}（战斗中使用）` : `${info.name}：${info.desc}`;
-    btn.setAttribute('aria-label', `${info.name} 数量 ${cnt}`);
-    btn.innerHTML = `<span class="belt-top"><span class="belt-ico">${itemIconHtml(key, 18)}</span><span class="belt-cnt">×${cnt}</span></span><span class="belt-name">${info.name}</span>`;
-    btn.addEventListener('click', () => useBagItem(key));
-    itemBeltEl.appendChild(btn);
   }
 }
 
 function useBagItem(key) {
   if ((state.bag[key] || 0) <= 0) return;
   const info = ITEMS[key];
+  if (!info) return;
   if (info.heal) {
     const h = hero();
+    if (!h) return showToast('当前无可用精灵');
     if (h.hp >= h.maxHp) return showToast('当前体力已满');
     addItem(state.bag, key, -1);
     h.hp = Math.min(h.maxHp, h.hp + info.heal);
@@ -405,175 +770,376 @@ function useBagItem(key) {
     syncHud();
     showToast(`${h.name} 回复了 ${info.heal} HP`);
     if (drawerOpen === 'bag') renderDrawer();
-  } else if (key === 'scroll' && mode === 'field') {
-    addItem(state.bag, key, -1);
-    extractNow('使用回城卷撤离');
   }
 }
 
-function spawnField(drop) {
-  player.x = drop.x;
-  player.y = drop.y;
-  runTimer = RUN_SECONDS;
-  runGold = 0;
-  runLoot = {};
-  encounterCd = 2.0;
+function enterField() {
+  launchRaid28();
+}
 
-  pickups = [
-    { x: 260, y: 185, key: 'chest', opened: false, gold: 35, loot: 'berry' },
-    { x: 480, y: 245, key: 'chest', opened: false, gold: 45, loot: 'gem' },
-    { x: 690, y: 390, key: 'chest', opened: false, gold: 55, loot: state.night ? 'relic' : 'gem' },
-    { x: 340, y: 365, key: 'potion', opened: false, gold: 0, loot: 'potion' },
-    { x: 610, y: 180, key: 'potion', opened: false, gold: 0, loot: 'herb' },
-    { x: 760, y: 270, key: 'chest', opened: false, gold: 65, loot: state.night ? 'relic' : 'ball' },
-  ];
+function getMonKeySafe(mon) {
+  if (!mon || typeof mon !== 'object') return '';
+  return mon.instanceId || mon.uid || '';
+}
 
-  const baseLv = drop.id === 'west' ? 6 : drop.id === 'north' ? 5 : 4;
-  const lvBonus = state.night ? 2 : 0;
-  const mkWild = (id, x, y, lv, phase) => {
-    const maxHp = 22 + lv * 4;
-    return { id, x, y, homeX: x, homeY: y, level: lv, hp: maxHp, maxHp, alive: true, phase, vx: 0, vy: 0 };
+function getStationedWorkerKeys(s = state) {
+  const keys = new Set();
+  const fw = s?.home32?.facilityWorkers;
+  if (!fw || typeof fw !== 'object' || Array.isArray(fw)) return keys;
+  for (const list of Object.values(fw)) {
+    if (!Array.isArray(list)) continue;
+    for (const k of list) {
+      if (typeof k === 'string' && k) keys.add(k);
+    }
+  }
+  return keys;
+}
+
+function isMonStationed(mon, workerKeys = getStationedWorkerKeys()) {
+  const key = getMonKeySafe(mon);
+  return Boolean(key && workerKeys.has(key));
+}
+
+function getFreeBoxIndices(s = state) {
+  const workerKeys = getStationedWorkerKeys(s);
+  const free = [];
+  for (let i = 0; i < s.box.length; i++) {
+    const m = s.box[i];
+    if (m && !isMonStationed(m, workerKeys)) free.push(i);
+  }
+  return free;
+}
+
+function hasAliveTeamMon(s = state) {
+  return s.team.some((m) => m && m.hp > 0);
+}
+
+function totalAliveMons() {
+  return state.team.filter((m) => m && m.hp > 0).length + state.box.filter((m) => m && m.hp > 0).length;
+}
+
+function healMonToFull(m) {
+  if (!m || typeof m !== 'object') return;
+  const lv = Number.isFinite(m.level) ? Math.max(1, Math.floor(m.level)) : 5;
+  if (!Number.isFinite(m.maxHp) || m.maxHp <= 0) m.maxHp = 28 + lv * 4;
+  m.hp = Math.round(m.maxHp);
+}
+
+function getRescueStatus() {
+  const alive = totalAliveMons();
+  const teamCount = state.team.length;
+  const teamAlive = state.team.filter((m) => m && m.hp > 0).length;
+  const freeBoxIndices = getFreeBoxIndices(state);
+  const stationedBoxCount = Math.max(0, state.box.length - freeBoxIndices.length);
+  const lastGiftAt = Math.max(state.lastRescueGiftAt || 0, state.lastRescueAt || 0);
+  const cooldownLeftMs = Math.max(0, RESCUE_COOLDOWN_MS - (Date.now() - lastGiftAt));
+  const goldOk = (state.gold || 0) < 500;
+  const giftEligible = goldOk && cooldownLeftMs <= 0;
+  const canRecover = teamCount > 0 || freeBoxIndices.length > 0;
+  const needsFreeRescueMon = teamCount === 0 && freeBoxIndices.length === 0;
+  // 新救助宠可反复免费保底，不受 30 分钟冷却、金币、剩余物资限制；赠物单独保留原冷却与金币限制
+  const exemptLimits = teamCount === 0 || teamAlive === 0;
+  return {
+    alive,
+    teamCount,
+    teamAlive,
+    freeBoxIndices,
+    stationedBoxCount,
+    canRecover,
+    needsFreeRescueMon,
+    exemptLimits,
+    goldOk,
+    cooldownLeftMs,
+    cooldownMin: Math.ceil(cooldownLeftMs / 60000),
+    giftGoldOk: goldOk,
+    giftCooldownLeftMs: cooldownLeftMs,
+    giftCooldownMin: Math.ceil(cooldownLeftMs / 60000),
+    giftEligible,
+    eligible: teamAlive === 0 && (canRecover || needsFreeRescueMon),
   };
-  wildMons = [
-    mkWild(3, 300, 295, baseLv + lvBonus, 0.4),
-    mkWild(2, 525, 165, baseLv + lvBonus + 1, 1.7),
-    mkWild(1, 640, 335, baseLv + lvBonus, 2.9),
-    mkWild(0, 760, 395, baseLv + lvBonus + 1, 4.1),
-  ];
 }
 
-function enterField(drop) {
-  if (hero().hp <= 0) {
-    for (const m of state.team) m.hp = Math.max(1, Math.floor(m.maxHp * 0.5));
+function forceCloudSaveAfterRescue(reason = 'rescue') {
+  if (isDebugActive()) {
+    showToast('调试沙盒模式：已在沙盒内完成恢复/救助（不会写入正式存档或云端）', 2600);
+    return;
   }
-  mode = 'field';
-  moveTarget = null;
-  state.stats.runs += 1;
-  closeDrawer();
-  spawnField(drop);
-  syncSceneAudio();
-  saveState();
-  syncHud();
-  showToast(`已空降至${drop.name}，收集物资后前往右上撤离点`);
-}
-
-function extractNow(reason = '成功撤离') {
-  mode = 'camp';
-  state.gold += runGold;
-  state.stats.extracted += 1;
-  for (const [k, v] of Object.entries(runLoot)) {
-    if (v > 0) addItem(state.stash, k, v);
+  commitCampSave(state, { force: true, reason });
+  if (isRaid28InProgress()) return;
+  const snap = getOnlineSnapshot();
+  if (!snap || snap.offlineMode || snap.cloudStatus === 'needs-nick') return;
+  if (snap.conflictLocked) {
+    showToast('已在本机完成救助，但云存档存在冲突，请处理后再同步', 3400);
+    return;
   }
-  player.x = CAMP_SPAWN_X;
-  player.y = CAMP_SPAWN_Y;
-  moveTarget = null;
-  const summary = { ok: true, reason, gold: runGold, loot: { ...runLoot } };
-  runGold = 0;
-  runLoot = {};
-  syncSceneAudio();
-  playCue('win');
-  saveState();
-  syncHud();
-  openDrawer('settle', summary);
-}
-
-function failRun(reason = '探险失利') {
-  mode = 'camp';
-  const kept = Math.floor(runGold * 0.25);
-  state.gold += kept;
-  for (const m of state.team) m.hp = Math.max(1, Math.floor(m.maxHp * 0.4));
-  player.x = CAMP_SPAWN_X;
-  player.y = CAMP_SPAWN_Y;
-  moveTarget = null;
-  const summary = { ok: false, reason, gold: kept, lost: runGold - kept, loot: {} };
-  runGold = 0;
-  runLoot = {};
-  syncSceneAudio();
-  saveState();
-  syncHud();
-  openDrawer('settle', summary);
-}
-
-function triggerEncounter(mon) {
-  if (inBattle || !mon.alive) return;
-  inBattle = true;
-  keys.clear();
-  resetJoystick();
-  moveTarget = null;
-  closeDrawer();
-  syncSceneAudio();
-  syncHud();
-
-  const h = hero();
-  const enemy = { id: mon.id, name: names[mon.id] || `野怪${mon.id}`, hp: mon.hp, maxHp: mon.maxHp, level: mon.level };
-  let done = false;
-
-  startBattle({
-    hero: { id: h.id, name: h.name, hp: Math.max(1, h.hp), maxHp: h.maxHp, level: h.level },
-    enemy,
-    night: state.night,
-    onEnd(result, hp) {
-      if (done) return;
-      done = true;
-      inBattle = false;
-      h.hp = Math.max(0, Math.min(h.maxHp, Number.isFinite(hp) ? Math.round(hp) : h.hp));
-      encounterCd = 2.0;
-
-      if (result === 'win') {
-        mon.alive = false;
-        state.stats.wins += 1;
-        const reward = 20 + mon.level * 6;
-        runGold += reward;
-        addItem(runLoot, state.night ? 'gem' : 'berry', 1);
-        syncSceneAudio();
-        playCue('win');
-        showToast(`战胜${enemy.name}！+${reward} 金币`);
-      } else if (result === 'caught') {
-        mon.alive = false;
-        state.stats.caught += 1;
-        const caught = makeMon(mon.id, mon.level);
-        if (state.team.length < 6) {
-          state.team.push(caught);
-          showToast(`成功捕获 ${caught.name}！已加入队伍`);
-        } else {
-          runGold += 45;
-          showToast(`队伍已满，捕获奖励 +45 金币`);
-        }
-        syncSceneAudio();
-        playCue('win');
-      } else if (result === 'flee') {
-        syncSceneAudio();
-        showToast('成功脱离战斗');
-      } else if (result === 'lose') {
-        saveState();
-        syncHud();
-        return failRun('精灵失去战斗能力');
-      }
-      saveState();
-      syncHud();
-    },
+  flushCloudSaveIfNeeded().then((res) => {
+    if (res && !res.ok && !isRaid28InProgress()) {
+      showToast(`已在本机保存救助结果，云同步待重试（${res.error || '网络异常'}）`, 3000);
+    }
+  }).catch(() => {
+    if (!isRaid28InProgress()) {
+      showToast('已在本机保存救助结果，云同步待重试', 2800);
+    }
   });
+}
+
+function recoverOrHealRoster() {
+  if (rescueInFlight || isRaid28InProgress()) return { ok: false, reason: 'busy' };
+  const freeBoxIndices = getFreeBoxIndices(state);
+  const stationedBoxCount = Math.max(0, state.box.length - freeBoxIndices.length);
+  if (state.team.length === 0 && freeBoxIndices.length === 0) {
+    return { ok: false, reason: 'no-mon', stationedCount: stationedBoxCount };
+  }
+  rescueInFlight = true;
+  try {
+    let retrievedMon = null;
+    if (state.team.length === 0 && freeBoxIndices.length > 0) {
+      const aliveFreeIdx = freeBoxIndices.find((idx) => state.box[idx] && state.box[idx].hp > 0);
+      const pickIdx = aliveFreeIdx !== undefined ? aliveFreeIdx : freeBoxIndices[0];
+      const [moved] = state.box.splice(pickIdx, 1);
+      if (moved) {
+        healMonToFull(moved);
+        state.team.push(moved);
+        state.activeIdx = 0;
+        retrievedMon = moved;
+      }
+    }
+    for (const m of state.team) healMonToFull(m);
+    for (const m of state.box) healMonToFull(m);
+    if (state.team.length > 0) {
+      const cur = state.team[state.activeIdx];
+      if (!cur || cur.hp <= 0) {
+        const ai = state.team.findIndex((m) => m && m.hp > 0);
+        state.activeIdx = ai >= 0 ? ai : 0;
+      }
+    } else {
+      state.activeIdx = 0;
+    }
+    syncHud();
+    forceCloudSaveAfterRescue(retrievedMon ? 'rescue-retrieve' : 'rescue-heal');
+    return { ok: true, retrievedMon, stationedCount: stationedBoxCount };
+  } finally {
+    rescueInFlight = false;
+  }
+}
+
+function claimFreeRescueMon(sp) {
+  if (!sp || rescueInFlight || isRaid28InProgress()) return { ok: false, reason: 'busy' };
+  const freeBoxIndices = getFreeBoxIndices(state);
+  // 严格幂等防双领：一旦已有出战宠或未派驻备用宠，绝不再发放救助宠
+  if (state.team.length > 0) {
+    showToast('队伍中已有宝可梦，无需重复领取救助宠');
+    syncHud();
+    if (drawerOpen === 'rescue') renderDrawer();
+    return { ok: false, reason: 'already-has-team' };
+  }
+  if (freeBoxIndices.length > 0) {
+    showToast('待命箱中有可取回的备用精灵，请先点击取回并恢复');
+    if (drawerOpen === 'rescue') renderDrawer();
+    return { ok: false, reason: 'has-backup' };
+  }
+  rescueInFlight = true;
+  try {
+    const mon = makeMon(sp.slot, 5);
+    mon.uid = `rescue_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    mon.dexId = sp.dexId;
+    mon.name = sp.name;
+    mon.ivs = { hp: 8, atk: 8, def: 8, spa: 8, spd: 8, spe: 8 };
+    mon.fertility = 0;
+    mon.isRescuePokemon = true;
+    mon.rescued = true;
+    mon.unsellable = true;
+    mon.noTrade = true;
+    mon.noBreed = true;
+    state.team.push(mon);
+    state.activeIdx = 0;
+    state.stats.rescues = (state.stats.rescues || 0) + 1;
+    // 赠物（球×5 + 伤药×3）单独保留原 30 分钟冷却与金币 < 500 限制，防止重复刷物；不改动金币
+    const now = Date.now();
+    const lastGiftAt = Math.max(state.lastRescueGiftAt || 0, state.lastRescueAt || 0);
+    const giftCooldownLeftMs = Math.max(0, RESCUE_COOLDOWN_MS - (now - lastGiftAt));
+    const giftGoldOk = (state.gold || 0) < 500;
+    const giftGranted = giftGoldOk && giftCooldownLeftMs <= 0;
+    if (giftGranted) {
+      addItem(state.bag, 'ball', 5);
+      addItem(state.bag, 'potion', 3);
+      state.lastRescueGiftAt = now;
+      state.lastRescueAt = now;
+    }
+    syncHud();
+    forceCloudSaveAfterRescue('rescue-claim');
+    showToast(
+      giftGranted
+        ? `已免费领取基础救助伙伴「${sp.name}」（禁售/禁繁育）并附赠应急包（球×5、伤药×3），已保存并可再次出发`
+        : `已免费领取基础救助伙伴「${sp.name}」（禁售/禁繁育；应急赠物冷却中或金币≥500未发放），已保存并可再次出发`,
+      3000,
+    );
+    return { ok: true, mon, giftGranted };
+  } finally {
+    rescueInFlight = false;
+  }
 }
 
 let drawerData = null;
 
+function buildRaid28Host(rankOverride = undefined) {
+  const rank = strictTierRank(rankOverride) ?? strictTierRank(selectedRaidRank) ?? 1;
+  const debugRun = isDebugActive();
+  return {
+    rank,
+    isDebug: debugRun,
+    state,
+    items: ITEMS,
+    makeMon,
+    saveState,
+    commitCampSave,
+    hideCamp() {
+      closeDrawer();
+      closePrimaryHome();
+    },
+    showCamp() {
+      mode = 'camp';
+      if (!isDebugActive()) syncCampAvgLevel();
+      ensurePrimaryHome();
+      syncHud();
+      syncSceneAudio();
+      syncOnlineChrome();
+      if (!isDebugActive()) tradeCtrl?.onReturnToCamp?.();
+    },
+    onNoAliveTeam() {
+      if (!hasAliveTeamMon()) openDrawer('rescue');
+      else {
+        showToast('出战队伍无存活精灵，请先恢复或调整队伍');
+        openDrawer('team');
+      }
+    },
+    onReturnCamp(summary) {
+      if (state.team.length > 0 && state.activeIdx >= state.team.length) state.activeIdx = 0;
+      if (!isDebugActive()) {
+        commitCampSave(state);
+        syncCampAvgLevel();
+        if (online.code) {
+          setLocalRoomPhase('camp', { ready: false, avgLevel: getMyAvgLevel() });
+        }
+      }
+      ensurePrimaryHome();
+      syncHud();
+      syncSceneAudio();
+      syncOnlineChrome();
+      openDrawer('settle', summary);
+      if (!isDebugActive()) tradeCtrl?.onReturnToCamp?.();
+    },
+    toggleNight: toggleDayNight,
+    toggleMusic,
+    getMusicOn: () => musicOn,
+    getCreditsHtml: () => {
+      const tmp = document.createElement('div');
+      renderCredits(tmp);
+      return tmp.innerHTML;
+    },
+  };
+}
+
+function proceedToRaid28Map(rawRank) {
+  const debugRun = isDebugActive();
+  if (!debugRun && isTradeLocked()) {
+    closeTierSelectModal();
+    showToast('当前有待处理或交割中的交易，请先处理交易后再出发', 2800);
+    openDrawer('trade');
+    return false;
+  }
+  const rank = strictTierRank(rawRank);
+  if (rank === null) {
+    showToast('请选择有效难度档位（1/2/3）');
+    return false;
+  }
+  const tier = getTier(rank);
+  const myAvg = getMyAvgLevel();
+  if (!canEnter(state.team, rank)) {
+    if (!debugRun) syncCampAvgLevel({ force: true });
+    showToast(`我方真实均级 Lv.${formatAvgLevel(myAvg)} 无法进入「${tier.name}」（上限 Lv.${tier.maxLevel}）`, 2800);
+    return false;
+  }
+  if (!debugRun && online.code) {
+    if (!isRoomHost()) {
+      showToast('当前在联机房间中，请由房主选择档位并发起出发', 2600);
+      return false;
+    }
+    const roomCheck = evaluateTierForRoom(rank);
+    if (!roomCheck.ok) {
+      const msg = roomCheck.missing.length
+        ? `队友 ${roomCheck.missing.map((p) => p.name).join('、')} 均级未同步，暂无法校验「${tier.name}」`
+        : `队友 ${roomCheck.blocked.map((p) => `${p.name}(Lv.${formatAvgLevel(p.avg)})`).join('、')} 超出「${tier.name}」上限 Lv.${tier.maxLevel}`;
+      showToast(msg, 3200);
+      return false;
+    }
+  }
+  selectedRaidRank = rank;
+  if (!debugRun) {
+    setRoomTierRank(rank);
+    syncCampAvgLevel();
+  }
+  closeTierSelectModal();
+  closeDrawer();
+  openRaid28Map(buildRaid28Host(rank));
+  return true;
+}
+
+function launchRaid28() {
+  if (!isDebugActive() && isTradeLocked()) {
+    showToast('当前有待处理或交割中的交易，请先处理交易后再出发', 2800);
+    return openDrawer('trade');
+  }
+  if (!hasAliveTeamMon()) {
+    showToast(
+      state.team.length === 0
+        ? '当前队伍为空，请先取回备用宠或免费领取救助宠'
+        : '出战队伍无存活精灵，请先免费恢复队伍',
+    );
+    return openDrawer('rescue');
+  }
+  if (!isDebugActive()) syncCampAvgLevel();
+  openTierSelectModal();
+}
+
 function openDrawer(type, data = null) {
   if (type === 'map') {
-    drawerOpen = null;
-    drawerData = null;
-    drawerEl.hidden = true;
-    playCue('open');
-    openDropMap();
+    launchRaid28();
     return;
   }
-  dropMapOpen = false;
-  dropMapEl.hidden = true;
+  if (isDebugActive() && (type === 'online' || type === 'trade')) {
+    showToast('调试沙盒为纯单机模式，已隔离联机与交易（退出调试后恢复）', 2600);
+    return;
+  }
+  if (type === 'trade' && !canTradeNow()) {
+    showToast('仅限在家园内进行队友交易');
+    return;
+  }
+  if (type === 'shop' && !isHomeBuildingPlaced('merchant_akai')) {
+    showToast('请先在家园建造「护林员·阿凯（补给棚）」后再使用商店', 2600);
+    return;
+  }
+  if (type === 'sell' && !isHomeBuildingPlaced('merchant_mei')) {
+    showToast('请先在家园建造「古董收藏家·梅姨」后再使用收购', 2600);
+    return;
+  }
+  if (type === 'craft' && !isHomeBuildingPlaced('workshop')) {
+    showToast('请先在家园建造「精灵球与战术工坊」后再使用合成', 2600);
+    return;
+  }
+  if (type === 'heal' && !data?.fromRescue && !isHomeBuildingPlaced('pokemon_center')) {
+    if (!hasAliveTeamMon()) {
+      showToast('治疗站尚未建造，已为你打开紧急救助台');
+      return openDrawer('rescue');
+    }
+    showToast('请先在家园建造「宝可梦治疗站」后再使用治疗服务', 2600);
+    return;
+  }
   drawerOpen = type;
   drawerData = data;
-  drawerEl.hidden = false;
+  if (drawerMaskEl) drawerMaskEl.hidden = false;
+  if (drawerEl) drawerEl.hidden = false;
   if (type !== 'settle') playCue('open');
-  resetJoystick();
-  moveTarget = null;
   renderDrawer();
   syncHud();
 }
@@ -581,34 +1147,36 @@ function openDrawer(type, data = null) {
 function closeDrawer() {
   drawerOpen = null;
   drawerData = null;
-  drawerEl.hidden = true;
-  if (dropMapOpen) {
-    dropMapOpen = false;
-    dropMapEl.hidden = true;
-  }
+  if (drawerEl) drawerEl.hidden = true;
+  if (drawerMaskEl) drawerMaskEl.hidden = true;
   syncHud();
 }
 
 function renderDrawer() {
-  if (!drawerOpen) return;
+  if (!drawerOpen || !drawerEl) return;
   const titles = {
     bag: '随身背包',
-    stash: '营地仓库',
+    stash: '家园仓库',
     shop: '道具商店',
     sell: '物资收购',
     craft: '便携合成',
     team: '队伍管理',
     heal: '恢复中心',
+    rescue: '护林员紧急救助',
     map: '选择探险落点',
     settle: '探险结算',
     credits: '素材署名与免责声明',
+    options: '选项与快捷操作',
+    online: '联机房间与云存档',
+    trade: '同房队友交易',
   };
   let html = `<div class="drawer-head"><span>${titles[drawerOpen] || '菜单'}</span>`;
-  html += `<button type="button" class="drawer-close" id="btn-drawer-close">×</button></div>`;
+  html += `<button type="button" class="drawer-close" id="btn-drawer-close" aria-label="关闭">×</button></div>`;
   html += `<div class="drawer-body" id="drawer-body"></div>`;
   drawerEl.innerHTML = html;
-  $('btn-drawer-close').addEventListener('click', closeDrawer);
+  $('btn-drawer-close')?.addEventListener('click', closeDrawer);
   const body = $('drawer-body');
+  if (!body) return;
 
   if (drawerOpen === 'bag') renderBag(body);
   else if (drawerOpen === 'stash') renderStash(body);
@@ -617,24 +1185,69 @@ function renderDrawer() {
   else if (drawerOpen === 'craft') renderCraft(body);
   else if (drawerOpen === 'team') renderTeam(body);
   else if (drawerOpen === 'heal') renderHeal(body);
-  else if (drawerOpen === 'map') renderMap(body);
+  else if (drawerOpen === 'rescue') renderRescue(body);
   else if (drawerOpen === 'settle') renderSettle(body);
   else if (drawerOpen === 'credits') renderCredits(body);
+  else if (drawerOpen === 'options') renderOptions(body);
+  else if (drawerOpen === 'online') renderOnline(body);
+  else if (drawerOpen === 'trade') renderTrade(body);
+}
+
+function renderOptions(body) {
+  const mk = (title, desc, btnText, cls, fn, disabled = false) => {
+    const row = document.createElement('div');
+    row.className = 'row-card';
+    row.innerHTML = `<div><strong>${title}</strong><small>${desc}</small></div>`;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `row-btn ${cls || ''}`.trim();
+    b.textContent = btnText;
+    b.disabled = Boolean(disabled);
+    b.addEventListener('click', fn);
+    row.appendChild(b);
+    body.appendChild(row);
+  };
+  const dbgActive = isDebugActive();
+  const dbgReady = Boolean(setupDebugFn && debug38Obj && typeof debug38Obj.open === 'function');
+  mk('昼夜切换', `当前：${state.night ? '夜晚（野怪+2）' : '白天'}`, '切换', '', () => {
+    toggleDayNight();
+    renderDrawer();
+  });
+  mk('背景音乐', `当前：${musicOn ? '开启' : '关闭'}`, musicOn ? '关闭' : '开启', '', () => {
+    toggleMusic();
+    renderDrawer();
+  });
+  mk('寻找探险', '选择难度档位并打开大地图选择出发点', '出发', 'danger', () => launchRaid28());
+  if (dbgActive) {
+    mk('联机 / 云存档', '调试沙盒模式已隔离联机、云同步与交易', '已隔离', '', () => {}, true);
+  } else {
+    mk('联机 / 云存档', '查看昵称、云存档同步状态或多人房间', '打开', 'ok', () => openDrawer('online'));
+  }
+  const dbgDesc = !dbgReady
+    ? '调试模块（debug38.js）尚未就绪'
+    : dbgActive
+      ? '已开启单机沙盒（无敌/一击必杀/全恢复），不保存不联网'
+      : (online.code
+        ? '请先退出联机房间后再开启调试沙盒'
+        : '默认关闭 · 基于当前进度深拷贝的单机沙盒（不影响正式存档）');
+  const dbgBtn = !dbgReady ? '待接入' : (dbgActive ? '管理调试' : '打开调试');
+  const dbgDisabled = !dbgReady || (!dbgActive && (Boolean(online.code) || isTradeLocked()));
+  mk('调试菜单（沙盒）', dbgDesc, dbgBtn, dbgActive ? 'danger' : '', () => openDebugMenu(), dbgDisabled);
+  mk('素材署名', '查看开源/同人素材署名与免责声明', '查看', '', () => openDrawer('credits'));
 }
 
 function renderBag(body) {
-  body.innerHTML = `<div class="note-box">点击伤药/草药/树果可治疗队长，点击回城卷立刻撤离。当前战利品金币：${runGold}</div>`;
+  body.innerHTML = `<div class="note-box">点击伤药/草药/树果可治疗队长，须前往撤离点读条撤离。</div>`;
   const grid = document.createElement('div');
   grid.className = 'inv-grid';
   for (const [k, info] of Object.entries(ITEMS)) {
     const cnt = state.bag[k] || 0;
-    const lootCnt = runLoot[k] || 0;
-    if (cnt === 0 && lootCnt === 0 && k !== 'ball' && k !== 'potion') continue;
+    if (cnt === 0 && k !== 'ball' && k !== 'potion') continue;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'inv-slot';
-    btn.innerHTML = `<span class="ico">${itemIconHtml(k, 24)}</span><span>${info.name}</span><span class="cnt">×${cnt + lootCnt}</span>`;
-    btn.addEventListener('click', () => (cnt > 0 ? useBagItem(k) : showToast('战利品需撤离后入库')));
+    btn.innerHTML = `<span class="ico">${itemIconHtml(k, 24)}</span><span>${info.name}</span><span class="cnt">×${cnt}</span>`;
+    btn.addEventListener('click', () => useBagItem(k));
     grid.appendChild(btn);
   }
   body.appendChild(grid);
@@ -746,7 +1359,6 @@ function renderCraft(body) {
   const recipes = [
     { name: '草药 ×1', cost: { berry: 2 }, gain: 'herb', text: '消耗 树果×2' },
     { name: '超级球 ×1', cost: { gem: 1 }, gain: 'great', text: '消耗 星辉矿×1' },
-    { name: '回城卷 ×1', cost: { gem: 1, berry: 1 }, gain: 'scroll', text: '消耗 星辉矿×1 + 树果×1' },
   ];
   for (const r of recipes) {
     const ok = Object.entries(r.cost).every(([k, n]) => (state.stash[k] || 0) >= n);
@@ -773,15 +1385,28 @@ function renderCraft(body) {
 }
 
 function renderTeam(body) {
-  body.innerHTML = `<div class="note-box">当前出战队伍（${state.team.length}/6），点击设为队长。</div>`;
+  const rs = getRescueStatus();
+  body.innerHTML = `<div class="note-box">当前出战队伍（${state.team.length}/6）。未出征宠放入家园待命，团灭时保留。</div>`;
+  if (rs.teamAlive === 0) {
+    const rbtn = document.createElement('button');
+    rbtn.type = 'button';
+    rbtn.className = 'row-btn danger';
+    rbtn.textContent = rs.needsFreeRescueMon
+      ? '免费领取基础救助宠'
+      : (rs.teamCount === 0 ? '取回备用宠并恢复' : '免费恢复全队');
+    rbtn.addEventListener('click', () => openDrawer('rescue'));
+    body.appendChild(rbtn);
+  }
   state.team.forEach((m, idx) => {
+    const isActive = idx === state.activeIdx;
     const row = document.createElement('div');
-    row.className = 'row-card';
-    row.innerHTML = `<div><strong>${idx === state.activeIdx ? '★ ' : ''}${m.name} Lv.${m.level}</strong><small>HP ${m.hp}/${m.maxHp}</small></div>`;
+    row.className = `row-card${isActive ? ' is-selected' : ''}`;
+    const tag = m.isRescuePokemon || m.rescued || m.noBreed ? ' · 救助/禁繁育/禁售' : (m.caughtInCurrentRun ? ' · 局内捕获' : '');
+    row.innerHTML = `<div><strong>${isActive ? `${uiIconHtml('team', 13)} ` : ''}${m.name} Lv.${m.level}${tag}</strong><small>HP ${m.hp}/${m.maxHp}</small></div>`;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `row-btn${idx === state.activeIdx ? ' ok' : ''}`;
-    btn.textContent = idx === state.activeIdx ? '队长' : '设为队长';
+    btn.className = `row-btn${isActive ? ' selected' : ''}`;
+    btn.textContent = isActive ? '队长' : '设为队长';
     btn.addEventListener('click', () => {
       state.activeIdx = idx;
       saveState();
@@ -789,68 +1414,234 @@ function renderTeam(body) {
       renderDrawer();
     });
     row.appendChild(btn);
+    if (state.team.length > 1) {
+      const boxBtn = document.createElement('button');
+      boxBtn.type = 'button';
+      boxBtn.className = 'row-btn';
+      boxBtn.textContent = '待命';
+      boxBtn.addEventListener('click', () => {
+        const [moved] = state.team.splice(idx, 1);
+        state.box.push(moved);
+        if (state.activeIdx >= state.team.length) state.activeIdx = 0;
+        saveState();
+        syncHud();
+        renderDrawer();
+      });
+      row.appendChild(boxBtn);
+    }
     body.appendChild(row);
   });
+  if (state.box.length) {
+    const label = document.createElement('div');
+    label.className = 'note-box';
+    label.textContent = `家园待命 / 未出征精灵（${state.box.length} 只，团灭保留）`;
+    body.appendChild(label);
+    state.box.forEach((m, idx) => {
+      const row = document.createElement('div');
+      row.className = 'row-card';
+      row.innerHTML = `<div><strong>${m.name} Lv.${m.level}</strong><small>HP ${m.hp}/${m.maxHp}</small></div>`;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'row-btn ok';
+      b.disabled = state.team.length >= 6;
+      b.textContent = state.team.length >= 6 ? '已满' : '出战';
+      b.addEventListener('click', () => {
+        if (state.team.length >= 6) return;
+        const [moved] = state.box.splice(idx, 1);
+        state.team.push(moved);
+        saveState();
+        syncHud();
+        renderDrawer();
+      });
+      row.appendChild(b);
+      body.appendChild(row);
+    });
+  }
+}
+
+function renderRescue(body) {
+  const rs = getRescueStatus();
+  if (rs.teamAlive > 0) {
+    body.innerHTML = `<div class="settle-big ok">当前已有 ${rs.teamAlive} 只可出战宝可梦</div>`;
+    const lead = hero();
+    if (lead) {
+      const tag = lead.isRescuePokemon || lead.rescued || lead.noBreed ? '（救助 · 禁售/禁繁育）' : '';
+      body.innerHTML += `<div class="row-card"><strong>${lead.name} Lv.${lead.level} ${tag}</strong><span>HP ${lead.hp}/${lead.maxHp}</span></div>`;
+    }
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'row-btn danger';
+    go.textContent = '立即出发';
+    go.addEventListener('click', () => openDrawer('map'));
+    body.appendChild(go);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'row-btn ok';
+    b.textContent = '返回家园';
+    b.addEventListener('click', closeDrawer);
+    body.appendChild(b);
+    return;
+  }
+
+  if (rs.canRecover) {
+    const msg = rs.teamCount === 0
+      ? `队伍为空，待命箱中有 ${rs.freeBoxIndices.length} 只可取回的备用精灵。点击下方按钮将取回 1 只并恢复全员满血，并强制保存至云端。`
+      : `当前出战队伍全部濒死。点击下方按钮可免费恢复全队与待命箱至满血，并强制保存至云端。`;
+    body.innerHTML = `<div class="note-box">${msg}</div>`;
+    if (rs.stationedBoxCount > 0) {
+      body.innerHTML += `<div class="note-box">已保护家园派驻精灵 ${rs.stationedBoxCount} 只（不会被拉回出战队伍）。</div>`;
+    }
+    body.innerHTML += `<div class="note-box">空队/全濒死恢复不受 30 分钟冷却、金币与剩余物资限制，且不会改动金币与背包物资。</div>`;
+    const recBtn = document.createElement('button');
+    recBtn.type = 'button';
+    recBtn.className = 'row-btn ok';
+    recBtn.textContent = rs.teamCount === 0 ? '取回备用宠并恢复' : '一键免费恢复全队';
+    recBtn.addEventListener('click', () => {
+      if (recBtn.disabled) return;
+      recBtn.disabled = true;
+      const res = recoverOrHealRoster();
+      if (res.ok) {
+        showToast(res.retrievedMon ? `已取回「${res.retrievedMon.name}」并恢复满血，可以出发` : '全队已恢复满血，可以出发');
+        openDrawer('heal', { ...res, fromRescue: true });
+      } else if (res.reason === 'no-mon') {
+        renderDrawer();
+      } else {
+        recBtn.disabled = false;
+      }
+    });
+    body.appendChild(recBtn);
+    return;
+  }
+
+  const giftNote = rs.giftEligible
+    ? '应急赠物（精灵球×5 + 伤药×3）：当前符合条件（金币 &lt; 500 且冷却已满），本次将一并发放并进入 30 分钟冷却。'
+    : (!rs.giftGoldOk
+      ? `应急赠物（精灵球×5 + 伤药×3）：当前金币 ${state.gold} ≥ 500，本次仅发放救助宠，不发赠物。`
+      : `应急赠物（精灵球×5 + 伤药×3）：冷却中（剩余约 ${rs.giftCooldownMin} 分钟），本次仅发放救助宠，不重复发赠物。`);
+  body.innerHTML = `
+    <div class="note-box">空队紧急救助协议：新救助宠可反复免费保底领取，不受 30 分钟冷却、金币或剩余物资限制。</div>
+    <div class="note-box">救助宠固定 Lv.5、全项 IV=8、生育=0（禁繁育）、禁售/禁交易；不会重置存档或扣除金币。</div>
+    <div class="note-box">${giftNote}</div>
+  `;
+  if (rs.stationedBoxCount > 0) {
+    body.innerHTML += `<div class="note-box">家园派驻精灵 ${rs.stationedBoxCount} 只已受保护，保持原岗位不变。</div>`;
+  }
+  const claimBtns = [];
+  for (const sp of RESCUE_SPECIES) {
+    const row = document.createElement('div');
+    row.className = 'row-card';
+    row.innerHTML = `<div><strong>#${String(sp.dexId).padStart(3, '0')} ${sp.name} Lv.5</strong><small>IV 全8 · 禁繁育 · 禁售</small></div>`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'row-btn ok rescue-claim-btn';
+    btn.textContent = '免费领取';
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      for (const cb of claimBtns) cb.disabled = true;
+      const res = claimFreeRescueMon(sp);
+      if (res.ok) {
+        renderDrawer();
+      } else if (res.reason === 'busy') {
+        for (const cb of claimBtns) cb.disabled = false;
+      }
+    });
+    claimBtns.push(btn);
+    row.appendChild(btn);
+    body.appendChild(row);
+  }
 }
 
 function renderHeal(body) {
-  body.innerHTML = `<div class="settle-big ok">✓ 全队已恢复满血</div>`;
+  const info = drawerData && typeof drawerData === 'object' ? drawerData : null;
+  const heading = info?.retrievedMon
+    ? `已取回「${info.retrievedMon.name}」并恢复满血`
+    : '全队已恢复满血';
+  body.innerHTML = `<div class="settle-big ok">${heading}</div>`;
+  if (info?.stationedCount > 0) {
+    body.innerHTML += `<div class="note-box">家园派驻精灵 ${info.stationedCount} 只已保留原岗位。</div>`;
+  }
   for (const m of state.team) {
     body.innerHTML += `<div class="row-card"><strong>${m.name} Lv.${m.level}</strong><span>HP ${m.hp}/${m.maxHp}</span></div>`;
+  }
+  if (hasAliveTeamMon()) {
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'row-btn danger';
+    go.textContent = '立即出发';
+    go.addEventListener('click', () => openDrawer('map'));
+    body.appendChild(go);
   }
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'row-btn ok';
-  btn.textContent = '返回营地';
+  btn.textContent = '返回家园';
   btn.addEventListener('click', closeDrawer);
   body.appendChild(btn);
 }
 
-function renderMap(body) {
-  const row = document.createElement('div');
-  row.className = 'row-card';
-  row.innerHTML = `<div><strong>当前时段：${state.night ? '🌙 夜晚' : '☀ 白天'}</strong><small>夜间稀有战利品更高，野怪等级 +2</small></div>`;
-  const tbtn = document.createElement('button');
-  tbtn.type = 'button';
-  tbtn.className = 'row-btn';
-  tbtn.textContent = '切换昼夜';
-  tbtn.addEventListener('click', () => {
-    toggleDayNight();
-    renderDrawer();
-  });
-  row.appendChild(tbtn);
-  body.appendChild(row);
-  for (const d of DROPS) {
-    const card = document.createElement('div');
-    card.className = 'row-card';
-    card.innerHTML = `<div><strong>${d.name}（风险：${d.risk}）</strong><small>${d.note}</small></div>`;
-    const go = document.createElement('button');
-    go.type = 'button';
-    go.className = 'row-btn danger';
-    go.textContent = '出发';
-    go.addEventListener('click', () => enterField(d));
-    card.appendChild(go);
-    body.appendChild(card);
-  }
-}
-
 function renderSettle(body) {
   const s = drawerData || { ok: true, reason: '撤离', gold: 0, loot: {} };
-  body.innerHTML = `<div class="settle-big ${s.ok ? 'ok' : 'fail'}">${s.ok ? '✓ ' : '✗ '}${s.reason}</div>`;
-  body.innerHTML += `<div class="row-card"><strong>${s.ok ? '带回金币' : '保底金币'}</strong><span>+${s.gold}</span></div>`;
-  if (!s.ok && s.lost) {
-    body.innerHTML += `<div class="row-card"><strong>遗失金币</strong><span>-${s.lost}</span></div>`;
+  body.innerHTML = `<div class="settle-big ${s.ok ? 'ok' : 'fail'}">${s.reason}</div>`;
+  if (isDebugActive()) {
+    body.innerHTML += `<div class="note-box">调试沙盒结算：本局结果仅保留在当前沙盒内，未写入正式本地或云端存档。</div>`;
   }
-  const lootEntries = Object.entries(s.loot || {}).filter(([, v]) => v > 0);
-  if (lootEntries.length) {
-    const txt = lootEntries.map(([k, v]) => `${ITEMS[k]?.name || k}×${v}`).join('，');
-    body.innerHTML += `<div class="note-box">入库战利品：${txt}</div>`;
+  if (s.mode === 'r28') {
+    const mm = String(Math.floor((s.elapsed || 0) / 60)).padStart(2, '0');
+    const ss = String(Math.floor((s.elapsed || 0) % 60)).padStart(2, '0');
+    body.innerHTML += `<div class="row-card"><strong>搜打撤积分 / 评级</strong><span>${s.score || 0} 分 · ${s.tierLabel || ''}</span></div>`;
+    body.innerHTML += `<div class="row-card"><strong>停留时长 / 危险阶段</strong><span>${mm}:${ss} · ${s.phaseName || '平静期'}</span></div>`;
+    if (s.ok) {
+      const lootEntries = Object.entries(s.loot || {}).filter(([, v]) => v > 0);
+      if (lootEntries.length) {
+        const txt = lootEntries.map(([k, v]) => `${ITEMS[k]?.name || k}×${v}`).join('，');
+        body.innerHTML += `<div class="note-box">带出新增物资：${txt}</div>`;
+      }
+      if (s.captured?.length) {
+        body.innerHTML += `<div class="note-box">新捕获伙伴：${s.captured.join('、')}</div>`;
+      }
+      const pNote = s.tier === 'run' ? '未满 300 分（匆匆撤离）：物资与新宠已带出，不推进进阶计数。' : '达标有效撤离：已计入有效撤离进度！';
+      body.innerHTML += `<div class="note-box">${pNote}</div>`;
+    } else {
+      const recEntries = Object.entries(s.recovered || {}).filter(([, v]) => v > 0);
+      const lostEntries = Object.entries(s.lostItems || {}).filter(([, v]) => v > 0);
+      body.innerHTML += `<div class="note-box">安全口袋保住：${recEntries.length ? recEntries.map(([k, v]) => `${ITEMS[k]?.name || k}×${v}`).join('，') : '无'}</div>`;
+      if (lostEntries.length) {
+        body.innerHTML += `<div class="note-box">遗失非安全物资：${lostEntries.map(([k, v]) => `${ITEMS[k]?.name || k}×${v}`).join('，')}</div>`;
+      }
+      if (s.lostTeam?.length) {
+        body.innerHTML += `<div class="note-box">失散出战宠：${s.lostTeam.join('、')}</div>`;
+      }
+      if (s.keptBoxCount) {
+        body.innerHTML += `<div class="note-box">保留未出征宠：${s.keptBoxCount} 只${s.promotedName ? `（${s.promotedName} 已自动顶上队长）` : ''}</div>`;
+      }
+      if (s.needsRescue || !hasAliveTeamMon()) {
+        const msg = '已无可用出战精灵，不受冷却/金币/物资限制，点击下方即可立即恢复或免费领取 1 只基础救助宠';
+        body.innerHTML += `<div class="settle-big ok">${msg}</div>`;
+        const rb = document.createElement('button');
+        rb.type = 'button';
+        rb.className = 'row-btn danger';
+        rb.textContent = '前往紧急救助台';
+        rb.addEventListener('click', () => openDrawer('rescue'));
+        body.appendChild(rb);
+      }
+    }
+    body.innerHTML += `<div class="note-box">累计：探险 ${state.stats.runs} · 撤离 ${state.stats.extracted}（有效 ${state.stats.validExtracts || 0} / 进阶 ${state.stats.advExtracts || 0} / 大师 ${state.stats.masterExtracts || 0}）· 胜利 ${state.stats.wins} · 捕获 ${state.stats.caught}</div>`;
+  } else {
+    body.innerHTML += `<div class="row-card"><strong>${s.ok ? '带回金币' : '保底金币'}</strong><span>+${s.gold}</span></div>`;
+    if (!s.ok && s.lost) {
+      body.innerHTML += `<div class="row-card"><strong>遗失金币</strong><span>-${s.lost}</span></div>`;
+    }
+    const lootEntries = Object.entries(s.loot || {}).filter(([, v]) => v > 0);
+    if (lootEntries.length) {
+      const txt = lootEntries.map(([k, v]) => `${ITEMS[k]?.name || k}×${v}`).join('，');
+      body.innerHTML += `<div class="note-box">入库战利品：${txt}</div>`;
+    }
+    body.innerHTML += `<div class="note-box">累计：探险 ${state.stats.runs} · 撤离 ${state.stats.extracted} · 胜利 ${state.stats.wins} · 捕获 ${state.stats.caught}</div>`;
   }
-  body.innerHTML += `<div class="note-box">累计：探险 ${state.stats.runs} · 撤离 ${state.stats.extracted} · 胜利 ${state.stats.wins} · 捕获 ${state.stats.caught}</div>`;
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'row-btn ok';
-  btn.textContent = '回到营地';
+  btn.textContent = '回到家园';
   btn.addEventListener('click', closeDrawer);
   body.appendChild(btn);
 }
@@ -897,7 +1688,7 @@ function renderCredits(body) {
     <div class="credits-card">
       <strong>Ninja Adventure Asset Pack（音频与 UI 图标）</strong>
       <div class="credits-meta">作者：Pixel-boy &amp; AAA · 许可：CC0 1.0 Universal（Public Domain）</div>
-      <div class="credits-meta">说明：aurora/latest/audio/bgm/ 与 sfx/ 收录的营地/野外/战斗背景音乐、拾取提示与胜利短曲，以及 ui-icons/status/status.png（回城卷图标）；开门音效等部分 SFX 来自 Kenney（CC0 1.0）。</div>
+      <div class="credits-meta">说明：aurora/latest/audio/bgm/ 与 sfx/ 收录的家园/野外/战斗背景音乐、拾取提示与胜利短曲，以及 ui-icons/status/status.png；开门音效等部分 SFX 来自 Kenney（CC0 1.0）。</div>
       <div class="credits-links">
         <a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack" target="_blank" rel="noopener noreferrer">Ninja Adventure</a>
         <a href="https://kenney.nl/assets/rpg-audio" target="_blank" rel="noopener noreferrer">Kenney RPG Audio</a>
@@ -934,662 +1725,1301 @@ function renderCredits(body) {
   body.appendChild(btn);
 }
 
-function getTerrainSnapshot(kind, night) {
-  const key = `${kind}-${night ? 1 : 0}`;
-  let entry = terrainCache.get(key);
-  if (!entry) {
-    const off = document.createElement('canvas');
-    off.width = W;
-    off.height = H;
-    entry = { canvas: off, ctx: off.getContext('2d'), last: -1 };
-    terrainCache.set(key, entry);
+function bindEvents() {
+  drawerMaskEl?.addEventListener("click", () => {
+    if (drawerOpen) closeDrawer();
+  });
+  cloudChipEl?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    handleOnlineShortcutClick();
+  });
+  homeFbRescueEl?.addEventListener("click", () => handleHomeAction("rescue"));
+  for (const btn of document.querySelectorAll("[data-fb-act]")) {
+    btn.addEventListener("click", () => handleHomeAction(btn.dataset.fbAct));
   }
-  if (entry.last < 0 || (worldTime < 4 && worldTime - entry.last > 0.35)) {
-    entry.ctx.clearRect(0, 0, W, H);
-    drawWorld(entry.ctx, kind, 0, night);
-    entry.last = worldTime;
-  }
-  return entry.canvas;
-}
-
-function dropTierFromPos(x, y) {
-  if (x > 560 && y > 240) return { id: 'west', risk: '高', tier: 'high', note: '稀有遗物区 · 高级野怪' };
-  if (y < 210) return { id: 'north', risk: '中', tier: 'mid', note: '林雾坡地 · 进阶战利品' };
-  return { id: 'east', risk: '低', tier: 'low', note: '翠叶平地 · 适合收集补给' };
-}
-
-function updateDropMapFooter() {
-  const d = dropMapState.selected || DROPS[0];
-  $('drop-sel-dot').className = `dot ${d.tier || 'low'}`;
-  $('drop-sel-name').textContent = d.name;
-  $('drop-sel-meta').textContent = `${d.risk}风险 · ${d.note}${state.night ? ' · 夜间等级+2' : ''}`;
-  $('btn-map-time').textContent = state.night ? '🌙 夜晚' : '☀ 白天';
-  for (const b of dropMapQuickEl.children) {
-    b.classList.toggle('is-selected', !d.custom && b.dataset.drop === d.id);
-  }
-}
-
-function getDropMapViewportSize() {
-  const rect = dropMapViewport.getBoundingClientRect();
-  const vpW = rect.width || dropMapViewport.clientWidth || gameBox.clientWidth || 390;
-  const vpH = rect.height || dropMapViewport.clientHeight || Math.max(260, (gameBox.clientHeight || 844) - 180);
-  return { vpW, vpH };
-}
-
-function clampDropPan() {
-  const { vpW, vpH } = getDropMapViewportSize();
-  const mapW = W * dropMapState.scale;
-  const mapH = H * dropMapState.scale;
-  if (mapW <= vpW) dropMapState.panX = (vpW - mapW) / 2;
-  else dropMapState.panX = Math.max(vpW - mapW, Math.min(0, dropMapState.panX));
-  if (mapH <= vpH) dropMapState.panY = (vpH - mapH) / 2;
-  else dropMapState.panY = Math.max(vpH - mapH, Math.min(0, dropMapState.panY));
-}
-
-function focusDropOnMap(d) {
-  const { vpW, vpH } = getDropMapViewportSize();
-  dropMapState.panX = vpW / 2 - d.x * dropMapState.scale;
-  dropMapState.panY = vpH / 2 - d.y * dropMapState.scale;
-  clampDropPan();
-}
-
-function syncDropMapView() {
-  clampDropPan();
-  dropMapCanvas.style.width = `${W * dropMapState.scale}px`;
-  dropMapCanvas.style.height = `${H * dropMapState.scale}px`;
-  dropMapCanvas.style.transform = `translate3d(${dropMapState.panX}px, ${dropMapState.panY}px, 0)`;
-  const sel = dropMapState.selected || DROPS[0];
-  for (const el of dropMapPinsEl.children) {
-    const wx = Number(el.dataset.x);
-    const wy = Number(el.dataset.y);
-    el.style.left = `${wx * dropMapState.scale + dropMapState.panX}px`;
-    el.style.top = `${(wy - 6) * dropMapState.scale + dropMapState.panY}px`;
-    if (el.dataset.drop) {
-      el.classList.toggle('is-selected', sel.id === el.dataset.drop && !sel.custom);
+  window.addEventListener("keydown", (e) => {
+    if (isRaid28Active()) return;
+    if (tierMaskEl && !tierMaskEl.hidden) {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        closeTierSelectModal();
+      } else if (e.code === "Enter") {
+        const confirmBtn = tierMaskEl.querySelector("#r33-tier-confirm");
+        if (confirmBtn && !confirmBtn.disabled) {
+          e.preventDefault();
+          confirmBtn.click();
+        }
+      }
+      return;
     }
-  }
-  updateDropMapFooter();
-}
-
-function buildDropMapUI() {
-  dropMapPinsEl.innerHTML = '';
-  dropMapQuickEl.innerHTML = '';
-  for (const d of DROPS) {
-    const pin = document.createElement('button');
-    pin.type = 'button';
-    pin.className = 'dm-pin';
-    pin.dataset.drop = d.id;
-    pin.dataset.x = String(d.x);
-    pin.dataset.y = String(d.y);
-    pin.innerHTML = `<i class="dot ${d.tier}"></i><span>${d.name}</span>`;
-    pin.addEventListener('click', (e) => {
-      e.stopPropagation();
-      dropMapState.selected = d;
-      focusDropOnMap(d);
-      syncDropMapView();
-      renderDropMapCanvas(true);
-    });
-    dropMapPinsEl.appendChild(pin);
-
-    const qb = document.createElement('button');
-    qb.type = 'button';
-    qb.className = 'dm-quick-btn';
-    qb.dataset.drop = d.id;
-    qb.innerHTML = `<i class="dot ${d.tier}"></i><span>${d.name}</span>`;
-    qb.addEventListener('click', () => {
-      dropMapState.selected = d;
-      focusDropOnMap(d);
-      syncDropMapView();
-      renderDropMapCanvas(true);
-    });
-    dropMapQuickEl.appendChild(qb);
-  }
-  const ext = document.createElement('div');
-  ext.className = 'dm-pin is-extract';
-  ext.dataset.x = String(extractZone.x);
-  ext.dataset.y = String(extractZone.y);
-  ext.textContent = '★ 撤离点';
-  dropMapPinsEl.appendChild(ext);
-}
-
-function renderDropMapCanvas(force = false) {
-  if (!dropMapOpen && !force) return;
-  dmCtx.imageSmoothingEnabled = false;
-  drawWorld(dmCtx, 'field', worldTime, state.night);
-  dmCtx.save();
-  dmCtx.strokeStyle = '#ffe052';
-  dmCtx.fillStyle = 'rgba(255,224,82,0.22)';
-  dmCtx.lineWidth = 4;
-  dmCtx.beginPath();
-  dmCtx.arc(extractZone.x, extractZone.y, extractZone.r, 0, Math.PI * 2);
-  dmCtx.fill();
-  dmCtx.stroke();
-  const sel = dropMapState.selected || DROPS[0];
-  const pulse = 18 + Math.sin(worldTime * 5) * 4;
-  dmCtx.strokeStyle = '#fffdf8';
-  dmCtx.lineWidth = 5;
-  dmCtx.beginPath();
-  dmCtx.arc(sel.x, sel.y, pulse, 0, Math.PI * 2);
-  dmCtx.stroke();
-  dmCtx.strokeStyle = '#de3a31';
-  dmCtx.lineWidth = 2.5;
-  dmCtx.beginPath();
-  dmCtx.arc(sel.x, sel.y, pulse, 0, Math.PI * 2);
-  dmCtx.stroke();
-  dmCtx.fillStyle = '#de3a31';
-  dmCtx.beginPath();
-  dmCtx.arc(sel.x, sel.y, 6, 0, Math.PI * 2);
-  dmCtx.fill();
-  dmCtx.restore();
-  dropMapState.lastDraw = worldTime;
-}
-
-function setDropMapFit() {
-  const { vpW, vpH } = getDropMapViewportSize();
-  dropMapState.fitMode = true;
-  dropMapState.scale = Math.min(vpW / W, vpH / H);
-  dropMapState.panX = (vpW - W * dropMapState.scale) / 2;
-  dropMapState.panY = (vpH - H * dropMapState.scale) / 2;
-  syncDropMapView();
-}
-
-function setDropMapZoom(factor) {
-  const { vpW, vpH } = getDropMapViewportSize();
-  const minS = Math.min(vpW / W, vpH / H);
-  const cover = Math.max(vpW / W, vpH / H);
-  const maxS = Math.max(2.6, cover * 2.2);
-  const cx = (vpW / 2 - dropMapState.panX) / dropMapState.scale;
-  const cy = (vpH / 2 - dropMapState.panY) / dropMapState.scale;
-  dropMapState.fitMode = false;
-  dropMapState.scale = Math.max(minS, Math.min(maxS, dropMapState.scale * factor));
-  dropMapState.panX = vpW / 2 - cx * dropMapState.scale;
-  dropMapState.panY = vpH / 2 - cy * dropMapState.scale;
-  syncDropMapView();
-}
-
-function applyDropMapCover() {
-  const { vpW, vpH } = getDropMapViewportSize();
-  const cover = Math.max(vpW / W, vpH / H);
-  dropMapState.fitMode = false;
-  dropMapState.scale = cover;
-  dropMapState.selected = dropMapState.selected || DROPS[0];
-  focusDropOnMap(dropMapState.selected);
-  syncDropMapView();
-  renderDropMapCanvas(true);
-}
-
-function openDropMap() {
-  dropMapOpen = true;
-  dropMapEl.hidden = false;
-  resetJoystick();
-  moveTarget = null;
-  if (!dropMapPinsEl.children.length) buildDropMapUI();
-  void dropMapViewport.offsetHeight;
-  applyDropMapCover();
-  syncHud();
-  requestAnimationFrame(() => {
-    if (dropMapOpen && !dropMapState.fitMode) applyDropMapCover();
+    if (isOnlineModalOpen() || isDebugModalOpen()) return;
+    if (e.target?.closest?.("input,textarea,select")) return;
+    // R39: 仅保留 Escape 关闭顶层抽屉，严禁旧营地移动/互动/设施快捷键绕过
+    if (e.code === "Escape" && drawerOpen) {
+      e.preventDefault();
+      closeDrawer();
+    }
   });
 }
 
-function selectDropAtClient(clientX, clientY) {
-  const rect = dropMapViewport.getBoundingClientRect();
-  const wx = (clientX - rect.left - dropMapState.panX) / dropMapState.scale;
-  const wy = (clientY - rect.top - dropMapState.panY) / dropMapState.scale;
-  let near = null;
-  let best = 62;
-  for (const d of DROPS) {
-    const dist = Math.hypot(wx - d.x, wy - d.y);
-    if (dist < best) {
-      best = dist;
-      near = d;
-    }
-  }
-  if (near) {
-    dropMapState.selected = near;
-  } else {
-    const x = Math.round(Math.max(58, Math.min(W - 58, wx)));
-    const y = Math.round(Math.max(92, Math.min(410, wy)));
-    const meta = dropTierFromPos(x, y);
-    dropMapState.selected = { ...meta, name: '选定落点', x, y, custom: true };
-  }
-  syncDropMapView();
-  renderDropMapCanvas(true);
+// === R29 昵称、云存档状态、R33 三档远征与 PE-045 调试隔离 UI ===
+let nickMaskEl = null;
+let nickMode = 'first'; // 'first' | 'rename' | 'connect-fail'
+let nickShowOffline = false;
+let nickBusy = false;
+let conflictMaskEl = null;
+let conflictBusy = false;
+let joinCodeDraft = '';
+let onlineDrawerRefs = null;
+let tradeCtrl = null;
+let tradeDrawerBodyEl = null;
+let lastTradeViewSig = '';
+const handledStartKeys = new Set();
+
+function canTradeNow() {
+  return !isDebugActive() && mode === 'camp' && !isRaid28Active() && !isRaid28InProgress() && !inBattle;
 }
 
-function resetJoystick() {
-  joyPointerId = null;
-  joyVec.x = 0;
-  joyVec.y = 0;
-  joystickEl.classList.remove('is-active');
-  joyKnobEl.style.transform = 'translate(0px, 0px)';
+function isTradeLocked() {
+  if (!tradeCtrl) return false;
+  const ts = tradeCtrl.getState?.();
+  if (!ts) return false;
+  return Boolean(ts.busy || (ts.activeTrade && ts.activeTrade.status === 'pending'));
 }
 
-function vecToDir(vx, vy) {
-  const oct = Math.round((Math.atan2(vx, vy) * 4) / Math.PI);
-  return PMD_DIRS[((oct % 8) + 8) % 8];
+function tradeViewSig() {
+  const snap = getOnlineSnapshot();
+  const mates = (snap.players || []).map((p) => `${p.pid}:${p.name}`).join(',');
+  return `${snap.code || ''}|${snap.offlineMode ? 1 : 0}|${snap.conflictLocked ? 1 : 0}|${canTradeNow() ? 1 : 0}|${mates}`;
 }
 
-function moveVector() {
-  let vx = joyVec.x;
-  let vy = joyVec.y;
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) vx -= 1;
-  if (keys.has('KeyD') || keys.has('ArrowRight')) vx += 1;
-  if (keys.has('KeyW') || keys.has('ArrowUp')) vy -= 1;
-  if (keys.has('KeyS') || keys.has('ArrowDown')) vy += 1;
-  const len = Math.hypot(vx, vy);
-  return len > 0.08 ? { vx: vx / Math.max(1, len), vy: vy / Math.max(1, len), manual: true } : { vx: 0, vy: 0, manual: false };
-}
-
-function update(dt) {
-  worldTime += dt;
-  if (inBattle || dropMapOpen) {
-    if (dropMapOpen && worldTime - dropMapState.lastDraw > 0.35) renderDropMapCanvas();
+function renderTrade(body) {
+  tradeDrawerBodyEl = body;
+  lastTradeViewSig = tradeViewSig();
+  if (!tradeCtrl) {
+    body.innerHTML = `<div class="r29-err-box">交易模块尚未就绪，请稍候重试。</div>`;
     return;
   }
+  const prevScroll = body.scrollTop;
+  renderTradeDrawer(body, {
+    controller: tradeCtrl,
+    online,
+    items: ITEMS,
+    itemIconHtml,
+    getStash: () => state.stash,
+    escapeHtml,
+    onBackToRoom: () => openDrawer('online'),
+  });
+  body.scrollTop = prevScroll;
+}
 
-  let { vx, vy, manual } = moveVector();
-  if (manual) {
-    moveTarget = null;
-  } else if (moveTarget) {
-    const dx = moveTarget.x - player.x;
-    const dy = moveTarget.y - player.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist <= 6) {
-      player.x = moveTarget.x;
-      player.y = moveTarget.y;
-      moveTarget = null;
+function openTradeWith(targetPid = '') {
+  if (isDebugActive()) {
+    showToast('调试沙盒为纯单机模式，已隔离队友交易', 2600);
+    return;
+  }
+  if (!canTradeNow()) {
+    showToast('仅限在家园内进行队友交易');
+    return;
+  }
+  if (!online.code) {
+    showToast('请先加入联机房间');
+    openDrawer('online');
+    return;
+  }
+  if (targetPid && tradeCtrl) tradeCtrl.setDraftTo(targetPid);
+  openDrawer('trade');
+  tradeCtrl?.refreshStatus?.();
+}
+
+let selectedRaidRank = 1;
+let tierMaskEl = null;
+let tierModalRank = 1;
+
+function strictTierRank(raw) {
+  if (raw === 1 || raw === 2 || raw === 3) return raw;
+  return null;
+}
+
+function getMyAvgLevel() {
+  return teamAverage(state.team);
+}
+
+function syncCampAvgLevel(opts = undefined) {
+  if (isDebugActive() || isRaid28InProgress()) return false;
+  return syncRoomAvgLevel(getMyAvgLevel(), opts);
+}
+
+function formatAvgLevel(avg) {
+  if (typeof avg !== 'number' || !Number.isFinite(avg) || avg < 0) return '--';
+  if (Number.isInteger(avg)) return String(avg);
+  const s2 = avg.toFixed(2);
+  const n2 = Number(s2);
+  for (const t of TIERS) {
+    if ((avg > t.maxLevel && n2 <= t.maxLevel) || (avg <= t.maxLevel && n2 > t.maxLevel)) {
+      const s4 = avg.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+      if (Number(s4) > t.maxLevel === avg > t.maxLevel) return s4;
+      return String(avg);
+    }
+  }
+  return s2.replace(/\.?0+$/, '');
+}
+
+function formatPct(rate) {
+  if (typeof rate !== 'number' || !Number.isFinite(rate)) return '--';
+  const pct = rate * 100;
+  if (pct >= 1) return `${Number(pct.toFixed(2)).toString()}%`;
+  return `${Number(pct.toFixed(3)).toString()}%`;
+}
+
+function formatShinyRate(rate) {
+  if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0) return '--';
+  const denom = Math.round(1 / rate);
+  return `1/${denom}（${formatPct(rate)}）`;
+}
+
+function evaluateTierForRoom(rank) {
+  const tier = getTier(rank);
+  const myAvg = getMyAvgLevel();
+  const selfOk = canEnter(state.team, rank);
+  const snap = getOnlineSnapshot();
+  const list = snap.code && Array.isArray(snap.players) && snap.players.length > 0
+    ? snap.players
+    : [{ pid: snap.pid || 'self', name: snap.name || '我方', state: { avgLevel: myAvg } }];
+
+  const players = [];
+  const blocked = [];
+  const missing = [];
+  for (const p of list) {
+    const isMe = Boolean((snap.pid && p.pid === snap.pid) || (!snap.code && p.pid === 'self'));
+    if (isMe) {
+      const entry = {
+        pid: p.pid,
+        name: p.name || snap.name || '我方',
+        isMe: true,
+        avg: myAvg,
+        ok: selfOk,
+        missing: myAvg <= 0,
+      };
+      players.push(entry);
+      if (!selfOk) {
+        if (myAvg <= 0) missing.push(entry);
+        else blocked.push(entry);
+      }
+      continue;
+    }
+    const rawAvg = p.state?.avgLevel;
+    const valid = typeof rawAvg === 'number' && Number.isFinite(rawAvg) && rawAvg > 0;
+    const ok = valid && rawAvg <= tier.maxLevel;
+    const entry = {
+      pid: p.pid,
+      name: p.name || '训练家',
+      isMe: false,
+      avg: valid ? rawAvg : null,
+      ok,
+      missing: !valid,
+    };
+    players.push(entry);
+    if (!valid) missing.push(entry);
+    else if (!ok) blocked.push(entry);
+  }
+  return {
+    ok: selfOk && blocked.length === 0 && missing.length === 0,
+    selfOk,
+    tier,
+    players,
+    blocked,
+    missing,
+  };
+}
+
+function pickDefaultEligibleRank() {
+  const inRoom = Boolean(online.code);
+  const amHost = isRoomHost();
+  const check = (r) => (inRoom && amHost ? evaluateTierForRoom(r).ok : canEnter(state.team, r));
+  const preferred = strictTierRank(inRoom && !amHost ? getRoomTierRank() : selectedRaidRank) ?? 1;
+  if (check(preferred)) return preferred;
+  for (const t of TIERS) {
+    if (check(t.rank)) return t.rank;
+  }
+  return preferred;
+}
+
+function openCampHome() {
+  if (inBattle || isRaid28Active() || isRaid28InProgress()) return;
+  closeDrawer();
+  closeTierSelectModal();
+  ensurePrimaryHome();
+}
+
+function ensureTierModal() {
+  if (tierMaskEl) return;
+  tierMaskEl = document.createElement('div');
+  tierMaskEl.id = 'r33-tier-mask';
+  tierMaskEl.className = 'r29-modal-mask';
+  tierMaskEl.hidden = true;
+  tierMaskEl.innerHTML = `
+    <div class="r29-modal-card r33-tier-card" role="dialog" aria-modal="true" aria-labelledby="r33-tier-title">
+      <h2 class="r29-modal-title" id="r33-tier-title">选择远征难度（选落点前）</h2>
+      <div class="r33-avg-bar">
+        <div>
+          <span>我方真实均级：</span>
+          <span class="r33-avg-val" id="r33-my-avg">Lv.--</span>
+        </div>
+        <span class="r33-avg-sub" id="r33-avg-note">按出战队伍精确均值判定（不取整）</span>
+      </div>
+      <div class="r33-room-box" id="r33-room-box" hidden>
+        <div class="r33-room-head">
+          <span id="r33-room-title">联机队伍校验</span>
+          <span class="r29-badge" id="r33-room-role">房主</span>
+        </div>
+        <div class="r33-room-members" id="r33-room-members"></div>
+      </div>
+      <div class="r33-tier-grid" id="r33-tier-grid"></div>
+      <div class="r29-err-box" id="r33-tier-err" hidden></div>
+      <div class="r29-modal-actions">
+        <button type="button" class="r29-btn subtle" id="r33-tier-cancel">返回家园</button>
+        <button type="button" class="r29-btn danger" id="r33-tier-confirm">进入选落点</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(tierMaskEl);
+
+  tierMaskEl.addEventListener('click', (e) => {
+    if (e.target === tierMaskEl) closeTierSelectModal();
+  });
+  tierMaskEl.querySelector('#r33-tier-cancel').addEventListener('click', closeTierSelectModal);
+  tierMaskEl.querySelector('#r33-tier-confirm').addEventListener('click', () => {
+    proceedToRaid28Map(tierModalRank);
+  });
+}
+
+function updateTierSelectModal() {
+  if (!tierMaskEl || tierMaskEl.hidden) return;
+  const myAvg = getMyAvgLevel();
+  const snap = getOnlineSnapshot();
+  const debugRun = isDebugActive();
+  const inRoom = !debugRun && Boolean(snap.code);
+  const amHost = isRoomHost();
+  const hostRank = getRoomTierRank();
+
+  tierMaskEl.querySelector('#r33-my-avg').textContent = myAvg > 0 ? `Lv.${formatAvgLevel(myAvg)}` : '无出战宠';
+  const roomBox = tierMaskEl.querySelector('#r33-room-box');
+  roomBox.hidden = !inRoom;
+
+  const evals = new Map();
+  for (const t of TIERS) {
+    evals.set(t.rank, inRoom && amHost ? evaluateTierForRoom(t.rank) : {
+      ok: canEnter(state.team, t.rank),
+      selfOk: canEnter(state.team, t.rank),
+      tier: t,
+      players: [],
+      blocked: myAvg > t.maxLevel ? [{ name: '我方', avg: myAvg, isMe: true }] : [],
+      missing: myAvg <= 0 ? [{ name: '我方', isMe: true }] : [],
+    });
+  }
+
+  if (inRoom && !amHost) {
+    tierModalRank = strictTierRank(hostRank) ?? 1;
+  } else {
+    const curOk = evals.get(tierModalRank)?.ok;
+    if (!curOk) {
+      const fallback = TIERS.find((t) => evals.get(t.rank)?.ok);
+      if (fallback) tierModalRank = fallback.rank;
+    }
+  }
+
+  if (inRoom) {
+    const roleBadge = tierMaskEl.querySelector('#r33-room-role');
+    tierMaskEl.querySelector('#r33-room-title').textContent = `房间 ${snap.code} · 成员均级校验（${snap.players.length}/4）`;
+    roleBadge.textContent = amHost ? '房主定档' : '等待房主';
+    roleBadge.className = `r29-badge ${amHost ? 'host' : 'warn'}`;
+    const membersEl = tierMaskEl.querySelector('#r33-room-members');
+    membersEl.innerHTML = '';
+    const refEval = evaluateTierForRoom(tierModalRank);
+    for (const m of refEval.players) {
+      const chip = document.createElement('span');
+      const cls = m.missing ? 'is-missing' : (m.ok ? 'is-ok' : 'is-over');
+      chip.className = `r33-member-chip ${cls}`;
+      const avgTxt = m.missing ? '待同步' : `Lv.${formatAvgLevel(m.avg)}`;
+      chip.textContent = `${m.isMe ? `${m.name}(我)` : m.name} · ${avgTxt}`;
+      membersEl.appendChild(chip);
+    }
+  }
+
+  const gridEl = tierMaskEl.querySelector('#r33-tier-grid');
+  gridEl.innerHTML = '';
+  for (const t of TIERS) {
+    const ev = evals.get(t.rank);
+    const isSelected = tierModalRank === t.rank;
+    const isMemberView = inRoom && !amHost;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `r33-tier-item${isSelected ? ' is-selected' : ''}`;
+    card.dataset.rank = String(t.rank);
+    const disabledByCap = !ev.ok;
+    card.disabled = disabledByCap;
+
+    let badgeHtml = `<span class="r29-badge ok">可进入</span>`;
+    let reasonText = `允许越级 · 上限 Lv.${t.maxLevel}`;
+    if (!ev.selfOk) {
+      if (myAvg <= 0) {
+        badgeHtml = `<span class="r29-badge err">不可进入</span>`;
+        reasonText = '当前无可出战宝可梦';
+      } else {
+        badgeHtml = `<span class="r29-badge err">超上限 · 禁用</span>`;
+        reasonText = `我方均级 Lv.${formatAvgLevel(myAvg)} 超过上限 Lv.${t.maxLevel}`;
+      }
+    } else if (inRoom && amHost && ev.missing.length > 0) {
+      badgeHtml = `<span class="r29-badge warn">待同步</span>`;
+      reasonText = `队友均级未同步：${ev.missing.map((p) => p.name).join('、')}`;
+    } else if (inRoom && amHost && ev.blocked.length > 0) {
+      badgeHtml = `<span class="r29-badge err">队友超上限</span>`;
+      reasonText = `超出上限：${ev.blocked.map((p) => `${p.name}(Lv.${formatAvgLevel(p.avg)})`).join('、')}`;
+    } else if (isMemberView && isSelected) {
+      badgeHtml = `<span class="r29-badge host">房主已选</span>`;
+      reasonText = `我方均级 Lv.${formatAvgLevel(myAvg)} 满足上限 Lv.${t.maxLevel}`;
+    } else if (ev.ok && myAvg < t.maxLevel - 15) {
+      reasonText = `可越级挑战 · 上限 Lv.${t.maxLevel}`;
+    }
+
+    card.innerHTML = `
+      <div class="r33-tier-top">
+        <span class="r33-tier-name-wrap">
+          <span class="r33-tier-rank">T${t.rank}</span>
+          <span class="r33-tier-name">${escapeHtml(t.name)}</span>
+          ${badgeHtml}
+        </span>
+        <span class="r33-tier-cap">均级上限 Lv.${t.maxLevel}</span>
+      </div>
+      <div class="r33-tier-rates">
+        <span class="r33-rate-chip"><span class="r33-rate-lbl">掉落基线</span><span class="r33-rate-val">${formatPct(t.lootRate)}</span></span>
+        <span class="r33-rate-chip"><span class="r33-rate-lbl">闪光基线</span><span class="r33-rate-val">${formatShinyRate(t.shinyRate)}</span></span>
+        <span class="r33-rate-chip"><span class="r33-rate-lbl">稀有基线</span><span class="r33-rate-val">${formatPct(t.rareRate)}</span></span>
+      </div>
+      <div class="r33-tier-reason">${escapeHtml(reasonText)}</div>
+    `;
+
+    card.addEventListener('click', () => {
+      if (card.disabled) return;
+      if (isMemberView) {
+        showToast('联机模式下由房主统一设定难度档位');
+        return;
+      }
+      tierModalRank = t.rank;
+      selectedRaidRank = t.rank;
+      if (inRoom && amHost) setRoomTierRank(t.rank);
+      updateTierSelectModal();
+    });
+    gridEl.appendChild(card);
+  }
+
+  const errEl = tierMaskEl.querySelector('#r33-tier-err');
+  const confirmBtn = tierMaskEl.querySelector('#r33-tier-confirm');
+  const selEval = evals.get(tierModalRank);
+  if (inRoom && !amHost) {
+    errEl.textContent = selEval?.ok
+      ? `当前在房间 ${snap.code} 中，请等待房主选择落点出发（房主出发后将二次校验我方均级）。`
+      : `当前房主档位「${getTier(tierModalRank).name}」我方不符（均级 Lv.${formatAvgLevel(myAvg)} > 上限 Lv.${getTier(tierModalRank).maxLevel}），请调整出战队伍或通知房主换档。`;
+    errEl.hidden = false;
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = '等待房主出发';
+  } else if (!selEval?.ok) {
+    errEl.textContent = selEval?.missing?.length
+      ? '存在均级未同步的成员，待同步完成后可出发。'
+      : '当前所选档位不满足全员真实均级上限，请调整档位或队伍。';
+    errEl.hidden = false;
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = '不可进入该档';
+  } else {
+    errEl.hidden = true;
+    confirmBtn.disabled = false;
+    const selTier = getTier(tierModalRank);
+    confirmBtn.textContent = inRoom ? `以「${selTier.name}」联机选落点` : `以「${selTier.name}」选落点`;
+  }
+}
+
+function openTierSelectModal() {
+  ensureTierModal();
+  if (online.code && isRoomHost()) {
+    const syncedHostRank = strictTierRank(getRoomTierRank());
+    if (syncedHostRank !== null) selectedRaidRank = syncedHostRank;
+  }
+  tierModalRank = pickDefaultEligibleRank();
+  tierMaskEl.hidden = false;
+  updateTierSelectModal();
+}
+
+function closeTierSelectModal() {
+  if (tierMaskEl) tierMaskEl.hidden = true;
+}
+
+function escapeHtml(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function summarizeSave(saveObj) {
+  if (!saveObj || typeof saveObj !== 'object') return '暂无存档';
+  const gold = Number.isFinite(saveObj.gold) ? Math.floor(saveObj.gold) : 0;
+  const teamLen = Array.isArray(saveObj.team) ? saveObj.team.length : 0;
+  const boxLen = Array.isArray(saveObj.box) ? saveObj.box.length : 0;
+  const ext = Number.isFinite(saveObj.stats?.extracted) ? saveObj.stats.extracted : 0;
+  const runs = Number.isFinite(saveObj.stats?.runs) ? saveObj.stats.runs : 0;
+  return `金币 ${gold} · 队伍 ${teamLen} · 待命 ${boxLen} · 探险 ${runs} · 撤离 ${ext}`;
+}
+
+function isOnlineModalOpen() {
+  return Boolean(
+    (nickMaskEl && !nickMaskEl.hidden)
+    || (conflictMaskEl && !conflictMaskEl.hidden)
+    || (tierMaskEl && !tierMaskEl.hidden),
+  );
+}
+
+function hideOnlineModals() {
+  if (nickMaskEl) nickMaskEl.hidden = true;
+  if (conflictMaskEl) conflictMaskEl.hidden = true;
+  if (tierMaskEl) tierMaskEl.hidden = true;
+}
+
+function cloudStatusLabel(snap) {
+  switch (snap.cloudStatus) {
+    case 'checking': return { cls: 'is-checking', badge: 'warn', text: '云连接中…', full: '正在连接云存档…' };
+    case 'needs-nick': return { cls: 'is-checking', badge: 'warn', text: '请填昵称', full: '等待填写昵称' };
+    case 'syncing': return { cls: 'is-syncing', badge: 'warn', text: '云同步中…', full: `正在同步（v${snap.rev}）` };
+    case 'synced': return { cls: 'is-synced', badge: 'ok', text: `${snap.name || '已同步'}·v${snap.rev}`, full: `已同步 · v${snap.rev}` };
+    case 'conflict': return { cls: 'is-conflict', badge: 'err', text: '存档冲突', full: `版本冲突（暂停覆盖）` };
+    case 'error': return { cls: 'is-error', badge: 'err', text: '云异常·重试', full: snap.cloudError || '云存档同步异常' };
+    case 'offline': return { cls: 'is-offline', badge: '', text: '离线游玩', full: '离线游玩（仅存本机）' };
+    default: return { cls: '', badge: '', text: '未连接', full: '未连接云服务' };
+  }
+}
+
+function openNicknameModal({ mode: m = 'first', error = '', allowOffline = false } = {}) {
+  ensureOnlineModals();
+  nickMode = m;
+  nickShowOffline = Boolean(allowOffline || m === 'connect-fail');
+  nickBusy = false;
+  const snap = getOnlineSnapshot();
+  const titleEl = nickMaskEl.querySelector('#r29-nick-title');
+  const descEl = nickMaskEl.querySelector('#r29-nick-desc');
+  const noteEl = nickMaskEl.querySelector('#r29-nick-note');
+  const inputEl = nickMaskEl.querySelector('#r29-nick-input');
+  const errEl = nickMaskEl.querySelector('#r29-nick-err');
+  const submitBtn = nickMaskEl.querySelector('#r29-nick-submit');
+  const retryBtn = nickMaskEl.querySelector('#r29-nick-retry');
+  const offBtn = nickMaskEl.querySelector('#r29-nick-offline');
+  const cancelBtn = nickMaskEl.querySelector('#r29-nick-cancel');
+
+  if (m === 'connect-fail') {
+    titleEl.textContent = '无法连接云存档服务';
+    descEl.textContent = '当前网络或联机服务暂不可用，你可以重试连接，或明确选择离线游玩。';
+    noteEl.textContent = '离线模式会完整保留本机旧存档，随时可点击顶部「离线游玩」重试连接。';
+    inputEl.hidden = true;
+    submitBtn.hidden = true;
+    retryBtn.hidden = false;
+    offBtn.hidden = false;
+    cancelBtn.hidden = true;
+    errEl.textContent = error || snap.cloudError || '连接云端失败';
+    errEl.hidden = false;
+  } else if (m === 'rename') {
+    titleEl.textContent = '修改训练家昵称';
+    descEl.textContent = '最多 20 个字符，房间内队友将看到该昵称。';
+    noteEl.textContent = '仅用于公开试玩身份区分，不会重置当前存档或房间。';
+    inputEl.hidden = false;
+    inputEl.value = snap.name || snap.nickHint || '';
+    submitBtn.hidden = false;
+    submitBtn.textContent = '保存昵称';
+    retryBtn.hidden = true;
+    offBtn.hidden = true;
+    cancelBtn.hidden = false;
+    errEl.textContent = error;
+    errEl.hidden = !error;
+  } else {
+    titleEl.textContent = '首次进入 · 填写昵称';
+    descEl.textContent = '只需填写一个训练家昵称即可自动加载云存档并加入多人联机，无需外部账号。';
+    noteEl.textContent = '提示：本设备随机标识仅保存在本地浏览器，换设备或清除浏览器数据后暂无法找回。';
+    inputEl.hidden = false;
+    inputEl.value = snap.nickHint || '';
+    submitBtn.hidden = false;
+    submitBtn.textContent = '确认进入';
+    retryBtn.hidden = !nickShowOffline;
+    offBtn.hidden = !nickShowOffline;
+    cancelBtn.hidden = true;
+    errEl.textContent = error;
+    errEl.hidden = !error;
+  }
+
+  submitBtn.disabled = false;
+  retryBtn.disabled = false;
+  offBtn.disabled = false;
+  nickMaskEl.hidden = false;
+  if (!inputEl.hidden) {
+    setTimeout(() => inputEl.focus?.(), 30);
+  }
+}
+
+function openConflictModal() {
+  ensureOnlineModals();
+  const snap = getOnlineSnapshot();
+  const errEl = conflictMaskEl.querySelector('#r29-cf-err');
+  const localEl = conflictMaskEl.querySelector('#r29-cf-local');
+  const cloudEl = conflictMaskEl.querySelector('#r29-cf-cloud');
+  const cloudRevEl = conflictMaskEl.querySelector('#r29-cf-cloud-rev');
+  localEl.textContent = summarizeSave(snap.conflictLocalSave || state);
+  const srv = snap.conflictServerPreview;
+  cloudRevEl.textContent = srv ? `云端最新（v${srv.rev}）` : '云端最新（读取中…）';
+  cloudEl.textContent = srv ? summarizeSave(srv.save) : '正在查询云端存档…';
+  errEl.textContent = snap.cloudError || '检测到云端存档已被更新，系统已暂停自动上传，不会盲目覆盖。';
+  errEl.hidden = false;
+  conflictMaskEl.hidden = false;
+}
+
+function ensureOnlineModals() {
+  if (!nickMaskEl) {
+    nickMaskEl = document.createElement('div');
+    nickMaskEl.id = 'r29-nick-mask';
+    nickMaskEl.className = 'r29-modal-mask';
+    nickMaskEl.hidden = true;
+    nickMaskEl.innerHTML = `
+      <form class="r29-modal-card" id="r29-nick-form" novalidate>
+        <h2 class="r29-modal-title" id="r29-nick-title">首次进入 · 填写昵称</h2>
+        <p class="r29-modal-desc" id="r29-nick-desc"></p>
+        <input class="r29-input" id="r29-nick-input" type="text" maxlength="20" placeholder="请输入昵称（1-20字）" autocomplete="nickname" />
+        <div class="r29-err-box" id="r29-nick-err" hidden></div>
+        <div class="r29-modal-note" id="r29-nick-note"></div>
+        <div class="r29-modal-actions">
+          <button type="button" class="r29-btn subtle" id="r29-nick-cancel" hidden>取消</button>
+          <button type="button" class="r29-btn subtle" id="r29-nick-offline" hidden>离线游玩</button>
+          <button type="button" class="r29-btn" id="r29-nick-retry" hidden>重试连接</button>
+          <button type="submit" class="r29-btn primary" id="r29-nick-submit">确认进入</button>
+        </div>
+      </form>
+    `;
+    document.body.appendChild(nickMaskEl);
+
+    const form = nickMaskEl.querySelector('#r29-nick-form');
+    const inputEl = nickMaskEl.querySelector('#r29-nick-input');
+    const errEl = nickMaskEl.querySelector('#r29-nick-err');
+    const submitBtn = nickMaskEl.querySelector('#r29-nick-submit');
+    const retryBtn = nickMaskEl.querySelector('#r29-nick-retry');
+    const offBtn = nickMaskEl.querySelector('#r29-nick-offline');
+    const cancelBtn = nickMaskEl.querySelector('#r29-nick-cancel');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (nickBusy || submitBtn.hidden) return;
+      const check = validateNickname(inputEl.value);
+      if (!check.ok) {
+        errEl.textContent = check.error;
+        errEl.hidden = false;
+        return;
+      }
+      nickBusy = true;
+      submitBtn.disabled = true;
+      errEl.hidden = true;
+      const res = await submitNickname(check.name);
+      nickBusy = false;
+      submitBtn.disabled = false;
+      if (!res.ok) {
+        errEl.textContent = res.error || '保存昵称失败';
+        errEl.hidden = false;
+        if (nickMode !== 'rename') {
+          retryBtn.hidden = false;
+          offBtn.hidden = false;
+        }
+        return;
+      }
+      nickMaskEl.hidden = true;
+      const s = res.state || getOnlineSnapshot();
+      showToast(nickMode === 'rename' ? `昵称已更新为「${res.name}」` : `欢迎，${res.name}（云端 v${s.rev}）`, 2400);
+      syncOnlineChrome();
+      if (drawerOpen === 'online') updateOnlineDrawerInPlace();
+    });
+
+    retryBtn.addEventListener('click', async () => {
+      if (nickBusy) return;
+      nickBusy = true;
+      retryBtn.disabled = true;
+      errEl.textContent = '正在重试连接…';
+      errEl.hidden = false;
+      const res = await retryOnlineConnect();
+      nickBusy = false;
+      retryBtn.disabled = false;
+      if (!res.ok) {
+        errEl.textContent = res.error || '连接仍不可用，可选择离线游玩';
+        errEl.hidden = false;
+        offBtn.hidden = false;
+        return;
+      }
+      if (res.needsNick) {
+        openNicknameModal({ mode: 'first', allowOffline: true });
+      } else {
+        nickMaskEl.hidden = true;
+        showToast(res.loaded ? `已同步云端存档（v${res.state.rev}）` : `已连接云端（${res.state.name}）`, 2400);
+      }
+      syncOnlineChrome();
+      if (drawerOpen === 'online') updateOnlineDrawerInPlace();
+    });
+
+    offBtn.addEventListener('click', () => {
+      enterOfflineMode('当前为离线游玩模式，本机存档已保留');
+      nickMaskEl.hidden = true;
+      showToast('已切换离线游玩，随时可点击顶部状态重连', 2600);
+      syncOnlineChrome();
+      if (drawerOpen === 'online') updateOnlineDrawerInPlace();
+    });
+
+    cancelBtn.addEventListener('click', () => {
+      nickMaskEl.hidden = true;
+    });
+  }
+
+  if (!conflictMaskEl) {
+    conflictMaskEl = document.createElement('div');
+    conflictMaskEl.id = 'r29-conflict-mask';
+    conflictMaskEl.className = 'r29-modal-mask';
+    conflictMaskEl.hidden = true;
+    conflictMaskEl.innerHTML = `
+      <div class="r29-modal-card">
+        <h2 class="r29-modal-title">⚠ 云存档版本冲突</h2>
+        <div class="r29-err-box" id="r29-cf-err"></div>
+        <div class="r29-diff-grid">
+          <div class="r29-diff-box">
+            <strong>本机待上传</strong>
+            <span id="r29-cf-local"></span>
+          </div>
+          <div class="r29-diff-box">
+            <strong id="r29-cf-cloud-rev">云端最新</strong>
+            <span id="r29-cf-cloud"></span>
+          </div>
+        </div>
+        <div class="r29-modal-note">被替换的版本会自动写入本机备份键，避免进度永久丢失。</div>
+        <div class="r29-modal-actions">
+          <button type="button" class="r29-btn subtle" id="r29-cf-offline">暂离线保留本机</button>
+          <button type="button" class="r29-btn" id="r29-cf-local-win">用本机覆盖云端</button>
+          <button type="button" class="r29-btn primary" id="r29-cf-cloud-win">加载云端最新</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(conflictMaskEl);
+
+    const errEl = conflictMaskEl.querySelector('#r29-cf-err');
+    const runAction = async (act, btn) => {
+      if (conflictBusy) return;
+      conflictBusy = true;
+      btn.disabled = true;
+      const res = await resolveSaveConflict(act);
+      conflictBusy = false;
+      btn.disabled = false;
+      if (act === 'offline' || res?.ok) {
+        conflictMaskEl.hidden = true;
+      } else {
+        errEl.textContent = res?.error || '处理冲突失败，请重试';
+        errEl.hidden = false;
+        openConflictModal();
+      }
+      syncOnlineChrome();
+      if (drawerOpen === 'online') updateOnlineDrawerInPlace();
+    };
+    conflictMaskEl.querySelector('#r29-cf-cloud-win').addEventListener('click', (e) => runAction('cloud', e.currentTarget));
+    conflictMaskEl.querySelector('#r29-cf-local-win').addEventListener('click', (e) => runAction('local', e.currentTarget));
+    conflictMaskEl.querySelector('#r29-cf-offline').addEventListener('click', (e) => runAction('offline', e.currentTarget));
+  }
+}
+
+function handleOnlineShortcutClick() {
+  const snap = getOnlineSnapshot();
+  if (snap.cloudStatus === 'needs-nick') {
+    openNicknameModal({ mode: 'first', allowOffline: true });
+    return;
+  }
+  if (snap.cloudStatus === 'conflict') {
+    openConflictModal();
+    return;
+  }
+  openDrawer('online');
+}
+
+function mountOnlineControls() {
+  ensureOnlineModals();
+  ensureTierModal();
+  syncOnlineChrome();
+}
+
+function syncOnlineChrome() {
+  const snap = getOnlineSnapshot();
+  const meta = cloudStatusLabel(snap);
+  const dbgActive = isDebugActive();
+  if (cloudChipEl) {
+    cloudChipEl.className = `cloud-chip ${meta.cls}`.trim();
+    cloudChipEl.title = meta.full;
+    const txt = cloudChipEl.querySelector('#cloud-chip-txt');
+    if (txt) txt.textContent = meta.text;
+    // 主家园模式下仅在需要用户注意（需填昵称/冲突/错误）或未挂载家园画布时浮出云状态胶囊，避免遮挡家园 HUD
+    const needsAttention = snap.cloudStatus === 'conflict' || snap.cloudStatus === 'error' || snap.cloudStatus === 'needs-nick';
+    const showFallback = !openHomeFn && !isRaid28Active() && !isRaid28InProgress() && !inBattle;
+    cloudChipEl.hidden = dbgActive || isRaid28Active() || isRaid28InProgress() || inBattle || (!needsAttention && !showFallback);
+  }
+  if (conflictMaskEl && !conflictMaskEl.hidden && snap.conflictServerPreview) {
+    const srv = snap.conflictServerPreview;
+    const revEl = conflictMaskEl.querySelector('#r29-cf-cloud-rev');
+    const cEl = conflictMaskEl.querySelector('#r29-cf-cloud');
+    if (revEl) revEl.textContent = `云端最新（v${srv.rev}）`;
+    if (cEl) cEl.textContent = summarizeSave(srv.save);
+  }
+  if (tierMaskEl && !tierMaskEl.hidden) {
+    updateTierSelectModal();
+  }
+}
+
+function renderOnline(body) {
+  if (isDebugActive()) {
+    body.innerHTML = `<div class="r29-err-box">调试沙盒为纯单机模式，已隔离昵称、云存档同步、多人房间与交易。退出调试后恢复正常。</div>`;
+    return;
+  }
+  body.innerHTML = `
+    <div class="r29-sec" id="r29-prof-sec">
+      <div class="r29-sec-head">
+        <span class="r29-sec-title" id="r29-prof-name">训练家</span>
+        <span class="r29-badge" id="r29-prof-badge">未连接</span>
+      </div>
+      <div class="r29-meta-line" id="r29-prof-meta"></div>
+      <div class="r29-err-box" id="r29-prof-err" hidden></div>
+      <div class="r29-action-grid">
+        <button type="button" class="r29-btn" id="r29-btn-nick">修改昵称</button>
+        <button type="button" class="r29-btn primary" id="r29-btn-cloud-act">立即同步</button>
+      </div>
+    </div>
+
+    <div class="r29-sec" id="r29-room-lobby">
+      <div class="r29-sec-head">
+        <span class="r29-sec-title">多人联机房间（最多 4 人）</span>
+        <span class="r29-badge" id="r29-lobby-badge">单机家园</span>
+      </div>
+      <button type="button" class="r29-btn primary" id="r29-btn-create">创建房间</button>
+      <div class="r29-join-row">
+        <input class="r29-input is-code" id="r29-room-code-input" type="text" maxlength="6" placeholder="输入6位房号" />
+        <button type="button" class="r29-btn ok" id="r29-btn-join">加入房间</button>
+      </div>
+      <div class="r29-err-box" id="r29-lobby-err" hidden></div>
+      <button type="button" class="r29-btn subtle" id="r29-btn-solo-lobby">回到单机</button>
+    </div>
+
+    <div class="r29-sec" id="r29-room-active" hidden>
+      <div class="r29-sec-head">
+        <span class="r29-sec-title" id="r29-room-title">联机房间</span>
+        <span class="r29-badge ok" id="r29-room-status-badge">已连接</span>
+      </div>
+      <div class="r29-code-card">
+        <div>
+          <div class="r29-code-label">房间号</div>
+          <div class="r29-code-val" id="r29-room-code-val">------</div>
+        </div>
+        <button type="button" class="r29-btn" id="r29-btn-copy">复制房号</button>
+      </div>
+      <div class="r29-meta-line" id="r29-room-role-line"></div>
+      <div class="r29-tier-sec" id="r29-tier-sec">
+        <div class="r29-tier-head">
+          <span>远征难度档位</span>
+          <span id="r29-tier-summary">--</span>
+        </div>
+        <div class="r29-tier-pills" id="r29-tier-pills"></div>
+      </div>
+      <div class="r29-player-list" id="r29-player-list"></div>
+      <div class="r29-err-box" id="r29-room-err" hidden></div>
+      <div class="r29-action-grid">
+        <button type="button" class="r29-btn danger span-2" id="r29-btn-host-go" hidden>联机出发（选落点）</button>
+        <button type="button" class="r29-btn ok span-2" id="r29-btn-ready" hidden>准备出发</button>
+        <button type="button" class="r29-btn span-2" id="r29-btn-trade">队友交易</button>
+        <button type="button" class="r29-btn" id="r29-btn-leave">退出房间</button>
+        <button type="button" class="r29-btn subtle" id="r29-btn-solo-room">回到单机</button>
+      </div>
+    </div>
+  `;
+
+  const q = (sel) => body.querySelector(sel);
+  const refs = {
+    profName: q('#r29-prof-name'),
+    profBadge: q('#r29-prof-badge'),
+    profMeta: q('#r29-prof-meta'),
+    profErr: q('#r29-prof-err'),
+    btnNick: q('#r29-btn-nick'),
+    btnCloudAct: q('#r29-btn-cloud-act'),
+    lobbySec: q('#r29-room-lobby'),
+    lobbyBadge: q('#r29-lobby-badge'),
+    btnCreate: q('#r29-btn-create'),
+    codeInput: q('#r29-room-code-input'),
+    btnJoin: q('#r29-btn-join'),
+    lobbyErr: q('#r29-lobby-err'),
+    btnSoloLobby: q('#r29-btn-solo-lobby'),
+    activeSec: q('#r29-room-active'),
+    roomTitle: q('#r29-room-title'),
+    roomStatusBadge: q('#r29-room-status-badge'),
+    roomCodeVal: q('#r29-room-code-val'),
+    btnCopy: q('#r29-btn-copy'),
+    roomRoleLine: q('#r29-room-role-line'),
+    tierSummary: q('#r29-tier-summary'),
+    tierPills: q('#r29-tier-pills'),
+    playerList: q('#r29-player-list'),
+    roomErr: q('#r29-room-err'),
+    btnHostGo: q('#r29-btn-host-go'),
+    btnReady: q('#r29-btn-ready'),
+    btnTrade: q('#r29-btn-trade'),
+    btnLeave: q('#r29-btn-leave'),
+    btnSoloRoom: q('#r29-btn-solo-room'),
+  };
+  onlineDrawerRefs = refs;
+  refs.codeInput.value = joinCodeDraft;
+
+  refs.codeInput.addEventListener('input', () => {
+    const cleaned = refs.codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (refs.codeInput.value !== cleaned) refs.codeInput.value = cleaned;
+    joinCodeDraft = cleaned;
+  });
+  refs.codeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      refs.btnJoin.click();
+    }
+  });
+
+  refs.btnNick.addEventListener('click', () => {
+    const snap = getOnlineSnapshot();
+    if (!snap.signedIn || snap.offlineMode) {
+      openNicknameModal({ mode: 'first', allowOffline: true });
     } else {
-      vx = dx / dist;
-      vy = dy / dist;
+      openNicknameModal({ mode: 'rename' });
     }
-  }
+  });
 
-  const speed = mode === 'camp' ? 185 : 175;
-  player.moving = vx !== 0 || vy !== 0;
-  if (player.moving) {
-    player.walkDir = vecToDir(vx, vy);
-    player.walkTime += dt;
-    if (vx < 0) player.dir = -1;
-    else if (vx > 0) player.dir = 1;
-  }
-  const nx = player.x + vx * speed * dt;
-  const ny = player.y + vy * speed * dt;
-  if (mode === 'camp') {
-    const ox = player.x;
-    const oy = player.y;
-    const res = resolveCampMove(ox, oy, nx, ny);
-    player.x = res.x;
-    player.y = res.y;
-    if (moveTarget && !manual && Math.hypot(player.x - ox, player.y - oy) < 0.2) {
-      moveTarget = null;
+  refs.btnCloudAct.addEventListener('click', async () => {
+    const snap = getOnlineSnapshot();
+    if (snap.cloudStatus === 'conflict') {
+      openConflictModal();
+      return;
     }
+    if (snap.cloudStatus === 'needs-nick') {
+      openNicknameModal({ mode: 'first', allowOffline: true });
+      return;
+    }
+    if (snap.offlineMode || !snap.signedIn) {
+      const res = await retryOnlineConnect();
+      if (!res.ok) openNicknameModal({ mode: 'connect-fail', error: res.error, allowOffline: true });
+      else if (res.needsNick) openNicknameModal({ mode: 'first', allowOffline: true });
+      else showToast(`已连接云端（v${res.state.rev}）`);
+      return;
+    }
+    if (snap.localDirty && !isRaid28InProgress()) {
+      const ok = queueCloudSave(state, { force: true });
+      if (!ok) await refreshCloudSave();
+    } else {
+      await refreshCloudSave();
+    }
+  });
+
+  refs.btnCreate.addEventListener('click', async () => {
+    refs.btnCreate.disabled = true;
+    const res = await createRoom();
+    refs.btnCreate.disabled = false;
+    if (!res.ok) {
+      refs.lobbyErr.textContent = res.error || '创建房间失败';
+      refs.lobbyErr.hidden = false;
+      return;
+    }
+    refs.lobbyErr.hidden = true;
+    showToast(`已创建房间：${res.code}`, 2400);
+    updateOnlineDrawerInPlace();
+  });
+
+  refs.btnJoin.addEventListener('click', async () => {
+    const code = normalizeRoomCode(refs.codeInput.value);
+    if (!code) {
+      refs.lobbyErr.textContent = '请输入 6 位字母或数字房间号';
+      refs.lobbyErr.hidden = false;
+      return;
+    }
+    refs.btnJoin.disabled = true;
+    const res = await joinRoom(code);
+    refs.btnJoin.disabled = false;
+    if (!res.ok) {
+      refs.lobbyErr.textContent = res.error || '加入房间失败';
+      refs.lobbyErr.hidden = false;
+      return;
+    }
+    joinCodeDraft = '';
+    refs.codeInput.value = '';
+    refs.lobbyErr.hidden = true;
+    showToast(`已加入房间：${res.code}`, 2200);
+    updateOnlineDrawerInPlace();
+  });
+
+  refs.btnSoloLobby.addEventListener('click', closeDrawer);
+  refs.btnCopy.addEventListener('click', () => copyRoomCode());
+  refs.btnHostGo.addEventListener('click', () => launchRaid28());
+  refs.btnReady.addEventListener('click', () => {
+    const next = !getLocalRoomReady();
+    if (next && isTradeLocked()) {
+      showToast('当前有待处理或交割中的交易，请先处理交易后再准备出发', 2800);
+      openDrawer('trade');
+      return;
+    }
+    setRoomReady(next);
+    showToast(next ? '已标记为准备出发' : '已取消准备');
+    updateOnlineDrawerInPlace();
+  });
+  refs.btnTrade.addEventListener('click', () => openTradeWith(''));
+  refs.btnLeave.addEventListener('click', async () => {
+    await leaveRoom();
+    showToast('已退出房间');
+    updateOnlineDrawerInPlace();
+  });
+  refs.btnSoloRoom.addEventListener('click', async () => {
+    await leaveRoom();
+    showToast('已退出联机，回到单机家园');
+    closeDrawer();
+  });
+
+  updateOnlineDrawerInPlace();
+}
+
+function updateOnlineDrawerInPlace() {
+  const refs = onlineDrawerRefs;
+  if (!refs || drawerOpen !== 'online') return;
+  const snap = getOnlineSnapshot();
+  const meta = cloudStatusLabel(snap);
+
+  refs.profName.textContent = snap.name ? `训练家：${snap.name}` : '未设置昵称';
+  refs.profBadge.className = `r29-badge ${meta.badge}`.trim();
+  refs.profBadge.textContent = meta.full;
+  const shortPid = snap.pid ? `${snap.pid.slice(0, 10)}…` : '无';
+  refs.profMeta.textContent = snap.offlineMode
+    ? '离线模式：进度仅保存本机，不会上传云端，可随时重连。'
+    : `公开ID：${shortPid} · 云端版本：v${snap.rev} · 局内仅结算后上传`;
+
+  if (snap.cloudError && snap.cloudStatus !== 'offline') {
+    refs.profErr.textContent = snap.cloudError;
+    refs.profErr.hidden = false;
   } else {
-    player.x = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, nx));
-    player.y = Math.max(PLAYER_MIN_Y, Math.min(PLAYER_MAX_Y, ny));
+    refs.profErr.hidden = true;
   }
 
-  if (mode === 'camp') {
-    const near = nearestFacility();
-    for (const btn of campPinsEl.children) {
-      btn.classList.toggle('is-near', Boolean(near && btn.dataset.fac === near.id));
+  refs.btnNick.disabled = snap.offlineMode && !snap.signedIn;
+  refs.btnCloudAct.textContent = snap.cloudStatus === 'conflict'
+    ? '处理冲突'
+    : snap.cloudStatus === 'needs-nick'
+      ? '填写昵称'
+      : (snap.offlineMode || !snap.signedIn ? '连接云端' : '立即同步');
+
+  const inRoom = Boolean(snap.code);
+  refs.lobbySec.hidden = inRoom;
+  refs.activeSec.hidden = !inRoom;
+
+  if (!inRoom) {
+    const canRoom = Boolean(snap.signedIn && !snap.offlineMode);
+    refs.lobbyBadge.textContent = canRoom ? '可创建/加入' : '需先连云端';
+    refs.lobbyBadge.className = `r29-badge ${canRoom ? 'ok' : 'warn'}`;
+    refs.btnCreate.disabled = !canRoom || snap.roomStatus === 'creating';
+    refs.btnJoin.disabled = !canRoom || snap.roomStatus === 'joining';
+    refs.codeInput.disabled = !canRoom;
+    if (snap.roomError) {
+      refs.lobbyErr.textContent = snap.roomError;
+      refs.lobbyErr.hidden = false;
+    } else {
+      refs.lobbyErr.hidden = true;
     }
-    $('btn-touch-act').classList.toggle('is-ready', Boolean(near));
-    $('camp-hint').textContent = near
-      ? `点「互动」或按 E 进入「${near.label}」`
-      : '拖动摇杆或点地移动 · 点击设施打开';
     return;
   }
-  $('btn-touch-act').classList.toggle('is-ready', true);
 
-  runTimer -= dt;
-  if (runTimer <= 0) return failRun('探险超时');
-  if (encounterCd > 0) encounterCd -= dt;
+  refs.roomTitle.textContent = `联机房间 · ${snap.players.length}/4 人`;
+  refs.roomCodeVal.textContent = snap.code;
+  const rBadge = snap.roomStatus === 'reconnecting'
+    ? { cls: 'warn', txt: '重连中…' }
+    : snap.roomStatus === 'leaving'
+      ? { cls: 'warn', txt: '退出中…' }
+      : { cls: 'ok', txt: '约1s同步' };
+  refs.roomStatusBadge.className = `r29-badge ${rBadge.cls}`;
+  refs.roomStatusBadge.textContent = rBadge.txt;
 
-  for (const p of pickups) {
-    if (p.opened) continue;
-    if (Math.hypot(player.x - p.x, player.y - p.y) < 30) {
-      p.opened = true;
-      if (p.gold) runGold += p.gold;
-      if (p.loot) addItem(p.key === 'potion' ? state.bag : runLoot, p.loot, 1);
-      playCue(p.key === 'chest' ? 'open' : 'pick');
-      saveState();
-      syncHud();
-      showToast(
-        p.key === 'potion'
-          ? `拾取 ${ITEMS[p.loot]?.name || p.loot}`
-          : `开启宝箱：+${p.gold}金 ${ITEMS[p.loot]?.name || ''}×1`,
-      );
+  const amHost = isRoomHost();
+  const activeRank = strictTierRank(amHost ? selectedRaidRank : getRoomTierRank()) ?? 1;
+  if (amHost) {
+    const syncedHostRank = strictTierRank(getRoomTierRank());
+    if (syncedHostRank !== null) selectedRaidRank = syncedHostRank;
+  }
+  const activeTier = getTier(strictTierRank(amHost ? selectedRaidRank : activeRank) ?? 1);
+  const myAvg = getMyAvgLevel();
+  refs.roomRoleLine.textContent = amHost
+    ? '你是房主：可先设定档位并校验全员均级，点击「联机出发」选择档位与落点。'
+    : '等待房主选择档位与落点出发：切换「准备出发」会同步我方真实均级。';
+
+  if (refs.tierSummary) {
+    refs.tierSummary.textContent = `${activeTier.name}（上限Lv.${activeTier.maxLevel}）`;
+  }
+  if (refs.tierPills) {
+    refs.tierPills.innerHTML = '';
+    for (const t of TIERS) {
+      const ev = amHost ? evaluateTierForRoom(t.rank) : { ok: canEnter(state.team, t.rank) };
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      const isSel = t.rank === activeTier.rank;
+      pill.className = `r29-tier-pill${isSel ? ' is-selected' : ''}${amHost ? '' : ' is-readonly'}`;
+      pill.textContent = `${t.name.replace('级', '')} ≤${t.maxLevel}`;
+      if (amHost) {
+        pill.disabled = !ev.ok;
+        pill.title = ev.ok
+          ? `掉落${formatPct(t.lootRate)} 闪光1/${Math.round(1 / t.shinyRate)} 稀有${formatPct(t.rareRate)}`
+          : (ev.missing?.length ? '有队友均级未同步' : '有成员真实均级超过上限');
+        pill.addEventListener('click', () => {
+          if (pill.disabled) return;
+          const res = setRoomTierRank(t.rank);
+          if (res.ok) {
+            selectedRaidRank = res.rank;
+            syncCampAvgLevel();
+            showToast(`房间难度已设为「${t.name}」（上限 Lv.${t.maxLevel}）`);
+            updateOnlineDrawerInPlace();
+          }
+        });
+      } else {
+        pill.disabled = false;
+        pill.title = `上限Lv.${t.maxLevel} · 掉落${formatPct(t.lootRate)} · 闪光1/${Math.round(1 / t.shinyRate)} · 稀有${formatPct(t.rareRate)}`;
+        pill.addEventListener('click', () => {
+          showToast(isSel ? `房主当前档位：${t.name}（上限 Lv.${t.maxLevel}）` : '由房主统一选择档位');
+        });
+      }
+      refs.tierPills.appendChild(pill);
     }
   }
 
-  for (const m of wildMons) {
-    if (!m.alive) continue;
-    const nx = m.homeX + Math.sin(worldTime * 0.9 + m.phase) * 28;
-    const ny = m.homeY + Math.cos(worldTime * 0.7 + m.phase) * 14;
-    m.vx = nx - m.x;
-    m.vy = ny - m.y;
-    m.x = nx;
-    m.y = ny;
-    if (encounterCd <= 0 && Math.hypot(player.x - m.x, player.y - m.y) < 30) {
-      triggerEncounter(m);
+  refs.playerList.innerHTML = '';
+  for (const p of snap.players) {
+    const isMe = Boolean(snap.pid && p.pid === snap.pid);
+    const isHostP = Boolean(snap.host && p.pid === snap.host);
+    const phase = p.state?.phase || 'camp';
+    const ready = Boolean(p.state?.ready);
+    const rawAvg = isMe ? myAvg : p.state?.avgLevel;
+    const validAvg = typeof rawAvg === 'number' && Number.isFinite(rawAvg) && rawAvg > 0;
+    const avgOk = validAvg && rawAvg <= activeTier.maxLevel;
+    const avgBadge = validAvg
+      ? `<span class="r29-badge ${avgOk ? 'ok' : 'err'}">均级${formatAvgLevel(rawAvg)}</span>`
+      : `<span class="r29-badge warn">均级待同步</span>`;
+    const row = document.createElement('div');
+    row.className = `r29-player-row${isMe ? ' is-me' : ''}`;
+    const stateBadge = phase === 'raid'
+      ? `<span class="r29-badge warn">探险中</span>`
+      : isHostP
+        ? `<span class="r29-badge host">房主</span>`
+        : ready
+          ? `<span class="r29-badge ok">已准备</span>`
+          : `<span class="r29-badge">未准备</span>`;
+    row.innerHTML = `
+      <span class="r29-player-name">${escapeHtml(p.name)}${isMe ? ' <span class="r29-badge">本机</span>' : ''}${isHostP && phase === 'raid' ? ' <span class="r29-badge host">房主</span>' : ''} ${avgBadge}</span>
+      <span class="r29-player-actions">${stateBadge}</span>
+    `;
+    if (!isMe) {
+      const tBtn = document.createElement('button');
+      tBtn.type = 'button';
+      tBtn.className = 'r29-mini-trade-btn';
+      tBtn.textContent = '交易';
+      tBtn.disabled = !canTradeNow() || snap.offlineMode || snap.conflictLocked;
+      tBtn.title = canTradeNow() ? `与 ${p.name} 交易` : '仅限家园内交易';
+      tBtn.addEventListener('click', () => openTradeWith(p.pid));
+      row.querySelector('.r29-player-actions').appendChild(tBtn);
+    }
+    refs.playerList.appendChild(row);
+  }
+
+  const tradeLocked = isTradeLocked();
+  const hostRoomEval = amHost ? evaluateTierForRoom(activeTier.rank) : null;
+  if (snap.roomError) {
+    refs.roomErr.textContent = snap.roomError;
+    refs.roomErr.hidden = false;
+  } else if (tradeLocked) {
+    refs.roomErr.textContent = '当前有待处理或交割中的交易，已锁定发车；请先完成、拒绝或取消交易。';
+    refs.roomErr.hidden = false;
+  } else if (amHost && hostRoomEval && !hostRoomEval.ok) {
+    refs.roomErr.textContent = hostRoomEval.missing.length
+      ? `待同步均级：${hostRoomEval.missing.map((p) => p.name).join('、')}`
+      : `当前档位「${activeTier.name}」有成员超上限：${hostRoomEval.blocked.map((p) => `${p.name}(Lv.${formatAvgLevel(p.avg)})`).join('、')}`;
+    refs.roomErr.hidden = false;
+  } else if (!amHost && !canEnter(state.team, activeTier.rank)) {
+    refs.roomErr.textContent = `房主当前档位「${activeTier.name}」上限 Lv.${activeTier.maxLevel}，我方真实均级 Lv.${formatAvgLevel(myAvg)} 不符。`;
+    refs.roomErr.hidden = false;
+  } else {
+    refs.roomErr.hidden = true;
+  }
+
+  refs.btnHostGo.hidden = !amHost;
+  refs.btnHostGo.disabled = amHost && tradeLocked;
+  refs.btnHostGo.textContent = amHost && tradeLocked ? '交易锁定中（不可出发）' : '联机出发（选落点）';
+  refs.btnReady.hidden = amHost;
+  const amReady = getLocalRoomReady();
+  refs.btnReady.disabled = !amHost && !amReady && tradeLocked;
+  refs.btnReady.textContent = amReady ? '取消准备' : (tradeLocked ? '交易锁定中（暂不可准备）' : '准备出发');
+  refs.btnReady.className = `r29-btn ${amReady ? 'subtle' : 'ok'} span-2`;
+  if (refs.btnTrade) {
+    const hasIn = Boolean(tradeCtrl?.hasIncoming?.());
+    const hasOut = Boolean(tradeCtrl?.hasOutgoing?.());
+    refs.btnTrade.disabled = !canTradeNow() || snap.offlineMode || snap.conflictLocked;
+    refs.btnTrade.className = `r29-btn ${hasIn ? 'trade-alert' : ''} span-2`.trim();
+    refs.btnTrade.textContent = hasIn
+      ? '队友交易（收到新邀约！）'
+      : hasOut
+        ? '队友交易（等待对方确认）'
+        : '队友交易（仓库白名单）';
+  }
+}
+
+function handleRoomBroadcast({ players, events, host, code }) {
+  if (isDebugActive()) return;
+  tradeCtrl?.handleRoomUpdate?.({ players, events, host, code });
+  if (!code) {
+    syncOnlineChrome();
+    if (drawerOpen === 'online') updateOnlineDrawerInPlace();
+    return;
+  }
+  if (Array.isArray(events) && events.length > 0) {
+    for (const ev of events) {
+      if (!ev || ev.type !== 'start') continue;
+      if (ev.pid && online.pid && ev.pid === online.pid) continue;
+      const dropId = typeof ev.data?.dropId === 'string' ? ev.data.dropId : '';
+      const startMs = ev.data?.startMs ?? '';
+      const dedupeKey = `${code}:${ev.seq ?? ''}:${dropId}:${startMs}`;
+      if (handledStartKeys.has(dedupeKey)) continue;
+      // Only handle camp auto-follow; host start broadcast & in-raid sync are handled by R29M
+      if (mode !== 'camp' || isRaid28Active() || isRaid28InProgress() || inBattle) continue;
+      handledStartKeys.add(dedupeKey);
+      if (handledStartKeys.size > 40) {
+        const first = handledStartKeys.values().next().value;
+        handledStartKeys.delete(first);
+      }
+      const rawRank = ev.data?.rank;
+      const startRank = rawRank === undefined ? 1 : strictTierRank(rawRank);
+      if (startRank === null) {
+        showToast('房主出发指令中的难度档位无效，已拒绝跟进', 3200);
+        if (getLocalRoomReady()) setRoomReady(false);
+        else syncCampAvgLevel({ force: true });
+        continue;
+      }
+      const startTier = getTier(startRank);
+      const myAvg = getMyAvgLevel();
+      if (!state.team.some((m) => m && m.hp > 0)) {
+        showToast('房主已出发，但当前队伍无存活精灵，无法跟进', 3000);
+        if (getLocalRoomReady()) setRoomReady(false);
+        else syncCampAvgLevel({ force: true });
+        if (!hasAliveTeamMon()) openDrawer('rescue');
+        else openDrawer('team');
+        continue;
+      }
+      if (isTradeLocked()) {
+        if (getLocalRoomReady()) setRoomReady(false);
+        showToast('当前有待处理或交割中的交易，已暂缓自动跟进，请先处理交易', 3400);
+        continue;
+      }
+      if (!canEnter(state.team, startRank)) {
+        if (getLocalRoomReady()) setRoomReady(false);
+        else syncCampAvgLevel({ force: true });
+        showToast(`房主发起「${startTier.name}」（上限 Lv.${startTier.maxLevel}），我方真实均级 Lv.${formatAvgLevel(myAvg)} 不符，已拒绝跟进`, 3600);
+        continue;
+      }
+      selectedRaidRank = startRank;
+      syncCampAvgLevel();
+      hideOnlineModals();
+      closeDrawer();
+      showToast(`房主已出发（${startTier.name}），自动跟进探险${dropId ? `（${dropId}）` : ''}…`, 2200);
+      openRaid28Map(buildRaid28Host(startRank), dropId || undefined);
       break;
     }
   }
-
-  if (Math.hypot(player.x - extractZone.x, player.y - extractZone.y) < extractZone.r) {
-    extractNow('抵达撤离点');
-  }
+  syncOnlineChrome();
+  if (drawerOpen === 'online') updateOnlineDrawerInPlace();
 }
 
-function drawMinimap() {
-  const mw = miniCanvas.width;
-  const mh = miniCanvas.height;
-  const sx = mw / W;
-  const sy = mh / H;
-  mctx.imageSmoothingEnabled = false;
-  mctx.clearRect(0, 0, mw, mh);
-  mctx.drawImage(getTerrainSnapshot(mode === 'field' ? 'field' : 'camp', state.night), 0, 0, mw, mh);
-
-  if (mode === 'camp') {
-    for (const f of FACILITIES) {
-      mctx.fillStyle = f.id === 'deploy' ? '#de3a31' : '#fffdf8';
-      mctx.strokeStyle = '#1d3152';
-      mctx.lineWidth = 1;
-      mctx.fillRect(Math.round(f.x * sx - 2.5), Math.round(f.y * sy - 2.5), 5, 5);
-      mctx.strokeRect(Math.round(f.x * sx - 2.5), Math.round(f.y * sy - 2.5), 5, 5);
-    }
-  } else {
-    mctx.fillStyle = '#ffe052';
-    mctx.beginPath();
-    mctx.arc(extractZone.x * sx, extractZone.y * sy, 5, 0, Math.PI * 2);
-    mctx.fill();
-    for (const p of pickups) {
-      if (p.opened) continue;
-      mctx.fillStyle = p.key === 'chest' ? '#ff9d2e' : '#ff6b9d';
-      mctx.fillRect(Math.round(p.x * sx - 2), Math.round(p.y * sy - 2), 4, 4);
-    }
-    for (const m of wildMons) {
-      if (!m.alive) continue;
-      mctx.fillStyle = '#ef4444';
-      mctx.fillRect(Math.round(m.x * sx - 2), Math.round(m.y * sy - 2), 4, 4);
-    }
-  }
-  if (cam.viewW < W - 2) {
-    mctx.strokeStyle = 'rgba(255,255,255,0.92)';
-    mctx.lineWidth = 1.5;
-    mctx.strokeRect(cam.x * sx + 0.5, cam.y * sy + 0.5, cam.viewW * sx - 1, cam.viewH * sy - 1);
-  }
-  mctx.fillStyle = '#ffffff';
-  mctx.strokeStyle = '#1d3152';
-  mctx.lineWidth = 1.5;
-  mctx.beginPath();
-  mctx.arc(player.x * sx, player.y * sy, 3.6, 0, Math.PI * 2);
-  mctx.fill();
-  mctx.stroke();
-}
-
-function drawEnemyHpBar(cx, bottomY, hp, maxHp) {
-  const pct = Math.max(0, Math.min(1, maxHp > 0 ? hp / maxHp : 0));
-  const bw = Math.max(16, Math.min(28, Math.round(30 / cam.scale)));
-  const bh = 4;
-  const bx = Math.round(cx - bw / 2);
-  const by = Math.max(4, Math.round(bottomY - bh));
-  ctx.fillStyle = '#1d3152';
-  ctx.fillRect(bx, by, bw, bh);
-  ctx.fillStyle = '#2d3a4f';
-  ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
-  const fw = Math.round((bw - 2) * pct);
-  if (fw > 0) {
-    ctx.fillStyle = pct > 0.5 ? '#4bd865' : pct > 0.25 ? '#f5c644' : '#ef4c43';
-    ctx.fillRect(bx + 1, by + 1, fw, bh - 2);
-  }
-}
-
-function drawPlayerSprite() {
-  const h = hero();
-  if (!h) return;
-  const spriteSize = Math.max(16, Math.min(32, Math.round(29 / cam.scale)));
-  ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
-  ctx.beginPath();
-  ctx.ellipse(player.x, player.y + 1, Math.round(spriteSize * 0.48), Math.max(3, Math.round(spriteSize * 0.18)), 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  const drawn = drawWalk(ctx, h.id, player.x, player.y, spriteSize, player.walkDir, player.moving ? player.walkTime : 0);
-  if (!drawn) drawMon(ctx, h.id, player.x, player.y, spriteSize, false, worldTime);
-}
-
-function render() {
-  updateCamera();
-  ctx.imageSmoothingEnabled = false;
-  drawWorld(ctx, mode, worldTime, state.night);
-
-  if (moveTarget) {
-    const r = 6 + Math.sin(worldTime * 8) * 2;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255,253,248,0.9)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(moveTarget.x, moveTarget.y, r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  if (mode === 'camp') {
-    syncCampPins();
-  } else {
-    const pulse = 0.55 + Math.sin(worldTime * 4) * 0.2;
-    ctx.save();
-    ctx.strokeStyle = `rgba(255,224,82,${pulse})`;
-    ctx.fillStyle = 'rgba(255,224,82,0.2)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(extractZone.x, extractZone.y, extractZone.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#1d3152';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('撤离点', extractZone.x, extractZone.y + 4);
-    ctx.restore();
-
-    for (const p of pickups) {
-      if (p.opened && p.key === 'potion') continue;
-      const key = p.opened ? 'chest-open' : p.key;
-      const sz = 28;
-      if (!drawTile(ctx, key, Math.round(p.x - sz / 2), Math.round(p.y - sz / 2), sz) && !p.opened) {
-        ctx.fillStyle = p.key === 'chest' ? '#d98a2b' : '#d93f32';
-        ctx.fillRect(p.x - 10, p.y - 10, 20, 20);
+async function initOnlineR29() {
+  configureOnline({
+    getLocalSave: () => (isDebugActive() ? null : state),
+    getLocalSaveRaw: () => (isDebugActive() ? null : getLocalCampSaveRaw()),
+    getLocalAvgLevel: () => (isDebugActive() ? null : getMyAvgLevel()),
+    onLoadServerSave: applyServerCampSave,
+    canUpload: () => !isDebugActive() && !isRaid28InProgress(),
+    canTrade: canTradeNow,
+    onStatusChange: () => {
+      syncOnlineChrome();
+      if (drawerOpen === 'online') updateOnlineDrawerInPlace();
+      if (drawerOpen === 'trade' && tradeDrawerBodyEl) {
+        const sig = tradeViewSig();
+        if (sig !== lastTradeViewSig) renderTrade(tradeDrawerBodyEl);
       }
-    }
-    const wildSize = Math.max(16, Math.min(32, Math.round(29 / cam.scale)));
-    for (const m of wildMons) {
-      if (!m.alive) continue;
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.beginPath();
-      ctx.ellipse(m.x, m.y + 1, Math.round(wildSize * 0.46), Math.max(3, Math.round(wildSize * 0.18)), 0, 0, Math.PI * 2);
-      ctx.fill();
-      const dir = Math.hypot(m.vx, m.vy) > 0.01 ? vecToDir(m.vx, m.vy) : 'down';
-      const ok = drawWalk(ctx, m.id, m.x, m.y, wildSize, dir, worldTime + m.phase);
-      if (!ok) drawMon(ctx, m.id, m.x, m.y, wildSize, false, worldTime + m.phase);
-      drawEnemyHpBar(m.x, m.y - wildSize - 3, m.hp, m.maxHp);
-    }
+    },
+    onToast: (msg, ms) => showToast(msg, ms),
+    onConflict: () => {
+      if (!isDebugActive()) openConflictModal();
+    },
+  });
+  tradeCtrl = createTradeController({
+    online,
+    requestRoomTrade,
+    flushCloudSaveIfNeeded,
+    pullCloudSaveAfterTrade,
+    getStash: () => state.stash,
+    getItems: () => ITEMS,
+    getCloudSnapshot: getOnlineSnapshot,
+    canTrade: canTradeNow,
+    onChange: () => {
+      syncOnlineChrome();
+      if (drawerOpen === 'online') updateOnlineDrawerInPlace();
+      if (drawerOpen === 'trade' && tradeDrawerBodyEl) renderTrade(tradeDrawerBodyEl);
+    },
+    onToast: (msg, ms) => showToast(msg, ms),
+    onOpenConflict: () => {
+      if (!isDebugActive()) openConflictModal();
+    },
+  });
+  syncCampAvgLevel();
+  online.subscribe(handleRoomBroadcast);
+
+  const res = await bootOnline();
+  if (isDebugActive()) return;
+  syncCampAvgLevel();
+  if (!res.ok) {
+    openNicknameModal({ mode: 'connect-fail', error: res.error, allowOffline: true });
+  } else if (res.needsNick) {
+    openNicknameModal({ mode: 'first', allowOffline: false });
+  } else if (res.loaded) {
+    showToast(`已加载云端最新存档（${res.state.name} · v${res.state.rev}）`, 2600);
+  } else if (res.uploadedInit) {
+    showToast(`已保留本机存档并上传云端（${res.state.name}）`, 2400);
   }
-  drawPlayerSprite();
-  drawMinimap();
+  syncOnlineChrome();
 }
 
-let hudTick = 0;
-function loop(now) {
-  const dt = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 0.016;
-  lastFrame = now;
-  update(dt);
-  render();
-  hudTick += dt;
-  if (mode === 'field' && hudTick >= 0.25) {
-    hudTick = 0;
-    syncHud();
+function initDebugPE045() {
+  if (!setupDebugFn) return;
+  try {
+    setupDebugFn({
+      state,
+      canEnter: () => !inBattle && !isRaid28Active() && !isRaid28InProgress() && !online.code && !isTradeLocked(),
+      onChange: () => handleDebugChange(),
+      toast: (msg, ms) => showToast(msg, ms),
+    });
+  } catch {
+    // ignore debug init error to keep primary home playable
   }
-  requestAnimationFrame(loop);
+  lastDebugActive = isDebugActive();
 }
 
-function bindEvents() {
-  $('btn-camp-time').addEventListener('click', toggleDayNight);
-  $('btn-field-time').addEventListener('click', toggleDayNight);
-  $('btn-camp-music').addEventListener('click', toggleMusic);
-  $('btn-field-music').addEventListener('click', toggleMusic);
-  $('btn-camp-credits')?.addEventListener('click', () => openDrawer('credits'));
-  $('btn-camp-credits-q')?.addEventListener('click', () => openDrawer('credits'));
-  $('btn-field-credits')?.addEventListener('click', () => openDrawer('credits'));
-  $('btn-deploy').addEventListener('click', () => openDrawer('map'));
-  $('btn-field-bag').addEventListener('click', () => openDrawer('bag'));
-  $('btn-extract').addEventListener('click', () => extractNow('主动撤离'));
-
-  $('btn-map-close').addEventListener('click', closeDrawer);
-  $('btn-map-time').addEventListener('click', () => {
-    toggleDayNight();
-    renderDropMapCanvas(true);
-    updateDropMapFooter();
-  });
-  $('btn-map-zin').addEventListener('click', () => setDropMapZoom(1.25));
-  $('btn-map-zout').addEventListener('click', () => setDropMapZoom(0.8));
-  $('btn-map-fit').addEventListener('click', setDropMapFit);
-  $('btn-drop-confirm').addEventListener('click', () => enterField(dropMapState.selected || DROPS[0]));
-
-  canvas.addEventListener('pointerdown', (e) => {
-    if (inBattle || dropMapOpen || drawerOpen) return;
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const pt = screenToWorld(e.clientX, e.clientY);
-    moveTarget = {
-      x: Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, pt.x)),
-      y: Math.max(PLAYER_MIN_Y, Math.min(PLAYER_MAX_Y, pt.y)),
-    };
-  });
-
-  for (const el of document.querySelectorAll('[data-open]')) {
-    el.addEventListener('click', () => handleFacility(el.dataset.open));
-  }
-
-  const doInteract = () => {
-    if (inBattle) return;
-    if (mode === 'camp') {
-      const f = nearestFacility();
-      if (f) handleFacility(f.id);
-    } else if (drawerOpen === 'bag') {
-      closeDrawer();
-    } else {
-      openDrawer('bag');
-    }
-  };
-  $('btn-touch-act').addEventListener('click', doInteract);
-
-  const updateJoy = (clientX, clientY) => {
-    const rect = joystickEl.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = Math.max(18, rect.width * 0.31);
-    const dx = clientX - cx;
-    const dy = clientY - cy;
-    const d = Math.hypot(dx, dy);
-    const clamped = Math.min(maxR, d);
-    const nx = d > 0 ? dx / d : 0;
-    const ny = d > 0 ? dy / d : 0;
-    joyKnobEl.style.transform = `translate(${nx * clamped}px, ${ny * clamped}px)`;
-    const mag = clamped / maxR;
-    joyVec.x = mag > 0.12 ? nx * mag : 0;
-    joyVec.y = mag > 0.12 ? ny * mag : 0;
-  };
-  joystickEl.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    joyPointerId = e.pointerId;
-    joystickEl.classList.add('is-active');
-    safeCapture(joystickEl, e.pointerId);
-    updateJoy(e.clientX, e.clientY);
-  });
-  joystickEl.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== joyPointerId) return;
-    e.preventDefault();
-    updateJoy(e.clientX, e.clientY);
-  });
-  const endJoy = (e) => {
-    if (e.pointerId !== joyPointerId) return;
-    resetJoystick();
-  };
-  joystickEl.addEventListener('pointerup', endJoy);
-  joystickEl.addEventListener('pointercancel', endJoy);
-
-  dropMapViewport.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.dm-pin, .dm-zoom-tools')) return;
-    dropMapState.pointerId = e.pointerId;
-    dropMapState.startX = e.clientX;
-    dropMapState.startY = e.clientY;
-    dropMapState.startPanX = dropMapState.panX;
-    dropMapState.startPanY = dropMapState.panY;
-    dropMapState.moved = false;
-    dropMapViewport.classList.add('is-dragging');
-    safeCapture(dropMapViewport, e.pointerId);
-  });
-  dropMapViewport.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== dropMapState.pointerId) return;
-    const dx = e.clientX - dropMapState.startX;
-    const dy = e.clientY - dropMapState.startY;
-    if (Math.hypot(dx, dy) > 6) dropMapState.moved = true;
-    dropMapState.panX = dropMapState.startPanX + dx;
-    dropMapState.panY = dropMapState.startPanY + dy;
-    syncDropMapView();
-  });
-  const endMapDrag = (e) => {
-    if (e.pointerId !== dropMapState.pointerId) return;
-    dropMapViewport.classList.remove('is-dragging');
-    dropMapState.pointerId = null;
-    if (!dropMapState.moved) selectDropAtClient(e.clientX, e.clientY);
-  };
-  dropMapViewport.addEventListener('pointerup', endMapDrag);
-  dropMapViewport.addEventListener('pointercancel', () => {
-    dropMapViewport.classList.remove('is-dragging');
-    dropMapState.pointerId = null;
-  });
-
-  window.addEventListener('resize', () => {
-    updateCamera();
-    if (mode === 'camp') syncCampPins();
-    if (dropMapOpen) {
-      if (dropMapState.fitMode) setDropMapFit();
-      else {
-        const { vpW, vpH } = getDropMapViewportSize();
-        const cover = Math.max(vpW / W, vpH / H);
-        if (dropMapState.scale < cover) dropMapState.scale = cover;
-        syncDropMapView();
-      }
-    }
-  });
-  window.addEventListener('keydown', (e) => {
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
-      e.preventDefault();
-    }
-    if (dropMapOpen) {
-      if (e.code === 'Escape') closeDrawer();
-      if (e.code === 'Enter') enterField(dropMapState.selected || DROPS[0]);
-      return;
-    }
-    keys.add(e.code);
-    if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') doInteract();
-    if (e.code === 'KeyB' && mode === 'field') {
-      if (drawerOpen === 'bag') closeDrawer();
-      else openDrawer('bag');
-    }
-    if (e.code === 'Escape' && drawerOpen) closeDrawer();
-  });
-  window.addEventListener('keyup', (e) => keys.delete(e.code));
-  window.addEventListener('blur', () => {
-    keys.clear();
-    resetJoystick();
-  });
-}
-
-updateCamera();
-buildCampPins();
+hydrateUiIcons();
 bindEvents();
+mountOnlineControls();
+initDebugPE045();
+ensurePrimaryHome();
 syncHud();
-requestAnimationFrame(loop);
+if (interruptedRaidNotice) {
+  showToast('检测到上次探险异常中断（刷新/关闭），已恢复入场前家园存档，未撤离战利品未带出', 3800);
+}
+initOnlineR29();

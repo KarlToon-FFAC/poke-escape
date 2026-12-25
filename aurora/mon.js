@@ -143,19 +143,224 @@ function resolveDirectionRow(dir) {
   return idx >= 0 ? idx : 0;
 }
 
-function resolveWalkCol(durations, t) {
+const WALK_CYCLE_PX_DEFAULT = 52; // ~1.625 tiles per full walk cycle (distance-driven gait)
+const ALPHA_SCALE = 1.35;
+const ALPHA_MAX_HEIGHT = 36;
+const BASE_FIELD_CALLER_SIZE = 28; // matches home32.js call size so unpatched callers auto-calibrate
+
+export const WALK_CYCLE_PX = WALK_CYCLE_PX_DEFAULT;
+
+// Pre-measured row0 col0 opaque refH/refMaxY (from repository PMD Walk-Anim.png) + calibrated field heights (PE-042).
+// Trainer (trainer38.js) stands 36-40px tall:
+//   small  15-20px (knee-to-waist), medium 21-25px (waist-to-chest), large 26-29px (chest-to-shoulder),
+//   alpha/boss ~1.35x capped at 36px. ShadowSize mirrors AnimData.xml <ShadowSize> (0/1/2).
+const FIELD_MON_TABLE = Object.freeze({
+  1:   [18, 's', 21, 26, 1, 0], // 妙蛙种子
+  3:   [28, 'l', 25, 25, 2, 0], // 妙蛙花
+  4:   [18, 's', 22, 21, 1, 0], // 小火龙
+  7:   [17, 's', 18, 20, 1, 0], // 杰尼龟
+  10:  [15, 's', 19, 21, 0, 0], // 绿毛虫
+  12:  [21, 'm', 23, 28, 1, 1], // 巴大蝶 (hover)
+  13:  [15, 's', 18, 24, 0, 0], // 独角虫
+  15:  [23, 'm', 24, 26, 1, 1], // 大针蜂 (hover)
+  16:  [16, 's', 17, 22, 0, 0], // 波波
+  18:  [24, 'm', 24, 25, 1, 0], // 大比鸟
+  19:  [16, 's', 22, 26, 1, 0], // 小拉达
+  20:  [20, 's', 17, 29, 1, 0], // 拉达
+  25:  [19, 's', 25, 24, 1, 0], // 皮卡丘
+  26:  [22, 'm', 26, 29, 1, 0], // 雷丘
+  43:  [16, 's', 20, 25, 0, 0], // 走路草
+  45:  [22, 'm', 21, 21, 1, 0], // 霸王花
+  47:  [23, 'm', 22, 23, 2, 0], // 派拉斯特
+  54:  [21, 'm', 24, 25, 1, 0], // 可达鸭
+  55:  [25, 'm', 28, 27, 1, 0], // 哥达鸭
+  57:  [23, 'm', 23, 25, 1, 0], // 火爆猴
+  58:  [21, 'm', 24, 27, 1, 0], // 卡蒂狗
+  59:  [27, 'l', 29, 31, 2, 0], // 风速狗
+  60:  [17, 's', 23, 25, 1, 0], // 蚊香蝌蚪
+  62:  [26, 'l', 24, 25, 2, 0], // 蚊香泳士
+  63:  [19, 's', 20, 25, 1, 0], // 凯西
+  64:  [23, 'm', 24, 25, 1, 0], // 勇基拉
+  65:  [24, 'm', 23, 25, 1, 0], // 胡地
+  67:  [24, 'm', 25, 29, 1, 0], // 豪力
+  68:  [27, 'l', 29, 29, 1, 0], // 怪力
+  74:  [16, 's', 15, 19, 1, 0], // 小拳石
+  76:  [25, 'm', 23, 25, 1, 0], // 隆隆岩
+  92:  [22, 'm', 28, 33, 1, 1], // 鬼斯 (hover)
+  93:  [23, 'm', 22, 29, 2, 1], // 鬼斯通 (hover)
+  94:  [24, 'm', 22, 25, 2, 0], // 耿鬼
+  123: [25, 'm', 26, 29, 1, 0], // 飞天螳螂
+  127: [25, 'm', 25, 29, 1, 0], // 凯罗斯
+  129: [18, 's', 22, 30, 1, 0], // 鲤鱼王
+  130: [29, 'l', 55, 64, 2, 0], // 暴鲤龙
+  131: [28, 'l', 34, 37, 2, 0], // 拉普拉斯
+  133: [17, 's', 21, 29, 1, 0], // 伊布
+  143: [29, 'l', 27, 29, 2, 0], // 卡比兽
+  144: [27, 'l', 32, 43, 2, 1], // 急冻鸟 (hover)
+  145: [27, 'l', 42, 49, 2, 1], // 闪电鸟 (hover)
+  146: [28, 'l', 36, 45, 2, 1], // 火焰鸟 (hover)
+  149: [29, 'l', 32, 33, 2, 0], // 快龙
+  150: [27, 'l', 24, 29, 1, 0], // 超梦
+});
+
+const TIER_MAP = Object.freeze({ s: 'small', m: 'medium', l: 'large' });
+
+function buildFieldSpec(mon) {
+  const dexId = mon?.dexId ?? 0;
+  const row = FIELD_MON_TABLE[dexId] || [21, 'm', 24, 24, 1, 0];
+  const [fieldH, tierKey, refH, refMaxY, shadowSize, flyingFlag] = row;
+  const alphaH = Math.min(ALPHA_MAX_HEIGHT, Math.round(fieldH * ALPHA_SCALE));
+  const baseRx = shadowSize === 0 ? 7 : shadowSize === 2 ? 12 : 9;
+  const baseRy = shadowSize === 0 ? 2.8 : shadowSize === 2 ? 4.4 : 3.4;
+  return Object.freeze({
+    dexId,
+    tier: TIER_MAP[tierKey] || 'medium',
+    fieldH,
+    alphaH,
+    refH,
+    refMaxY,
+    shadowSize,
+    flying: Boolean(flyingFlag),
+    shadowRx: baseRx,
+    shadowRy: baseRy,
+  });
+}
+
+const FIELD_SPEC_BY_DEX = Object.freeze(
+  Object.fromEntries(ROSTER.map((mon) => [mon.dexId, buildFieldSpec(mon)]))
+);
+
+function getSpecForEntry(mon) {
+  return (mon && FIELD_SPEC_BY_DEX[mon.dexId]) || buildFieldSpec(mon);
+}
+
+export function getFieldMonSpec(id) {
+  return getSpecForEntry(getRosterEntry(id));
+}
+
+export function getFieldMonSpecByDex(dexId) {
+  const mon = getRosterEntryByDex(dexId);
+  return mon ? getSpecForEntry(mon) : null;
+}
+
+export function getFieldMonSize(id, opts = undefined) {
+  const spec = getFieldMonSpec(id);
+  const alpha = Boolean(opts?.alpha || opts?.boss || opts?.isAlpha);
+  const height = alpha ? spec.alphaH : spec.fieldH;
+  const ratio = height / Math.max(1, spec.fieldH);
+  return {
+    height,
+    tier: spec.tier,
+    shadowRx: Math.round(spec.shadowRx * ratio * 10) / 10,
+    shadowRy: Math.round(spec.shadowRy * ratio * 10) / 10,
+    flying: spec.flying,
+    refH: spec.refH,
+    alpha,
+  };
+}
+
+export function getFieldMonSizeByDex(dexId, opts = undefined) {
+  const mon = getRosterEntryByDex(dexId);
+  return mon ? getFieldMonSize(mon.slot, opts) : null;
+}
+
+export function drawMonShadow(ctx, x, y, idOrSpec, opts = undefined) {
+  if (!ctx || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const spec = idOrSpec && typeof idOrSpec === 'object' && Number.isFinite(idOrSpec.shadowRx)
+    ? idOrSpec
+    : getFieldMonSpec(idOrSpec);
+  const alpha = Boolean(opts?.alpha || opts?.boss || opts?.isAlpha);
+  const ratio = alpha ? spec.alphaH / Math.max(1, spec.fieldH) : 1;
+  const fx = Math.round(x);
+  const fy = Math.round(y);
+  const rx = Number.isFinite(opts?.rx) ? opts.rx : Math.round(spec.shadowRx * ratio * 10) / 10;
+  const ry = Number.isFinite(opts?.ry) ? opts.ry : Math.round(spec.shadowRy * ratio * 10) / 10;
+  const elite = Boolean(opts?.elite);
+
+  if (typeof ctx.save === 'function') ctx.save();
+  if (alpha || elite) {
+    ctx.fillStyle = alpha ? 'rgba(222, 58, 49, 0.24)' : 'rgba(229, 155, 34, 0.20)';
+    ctx.strokeStyle = alpha ? '#de3a31' : '#e59b22';
+    ctx.lineWidth = alpha ? 1.5 : 1.2;
+    ctx.beginPath();
+    ctx.ellipse(fx, fy + 1, rx + 3, ry + 1.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(18, 28, 36, 0.14)';
+  ctx.beginPath();
+  ctx.ellipse(fx, fy + 1, rx + 1.5, ry + 0.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(18, 28, 36, 0.24)';
+  ctx.beginPath();
+  ctx.ellipse(fx, fy + 1, Math.max(4, rx - 1), Math.max(2, ry - 0.5), 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (typeof ctx.restore === 'function') ctx.restore();
+  return { fx, fy, rx, ry };
+}
+
+function resolveWalkTargetHeight(spec, size, opts) {
+  const alpha = Boolean(opts?.alpha || opts?.boss || opts?.isAlpha);
+  if (opts?.exact === true) {
+    return Math.max(1, size);
+  }
+  const calibrated = Math.max(12, Math.min(ALPHA_MAX_HEIGHT, Math.round(size * (spec.fieldH / BASE_FIELD_CALLER_SIZE))));
+  return alpha ? Math.min(ALPHA_MAX_HEIGHT, Math.round(calibrated * ALPHA_SCALE)) : calibrated;
+}
+
+function resolveWalkCol(durations, t, opts = undefined) {
   if (!durations || durations.length === 0) return 0;
+  if (opts && Number.isInteger(opts.frameIndex)) {
+    return ((opts.frameIndex % durations.length) + durations.length) % durations.length;
+  }
+  if (opts && opts.moving === false) return 0;
   let totalTicks = 0;
   for (let i = 0; i < durations.length; i++) totalTicks += durations[i];
   if (!(totalTicks > 0)) return 0;
-  const sec = Number.isFinite(t) ? t : 0;
-  const tick = (((sec * 60) % totalTicks) + totalTicks) % totalTicks;
+
+  let tick;
+  if (opts && Number.isFinite(opts.distance)) {
+    if (!(opts.distance > 0)) return 0;
+    const cyclePx = Number.isFinite(opts.cyclePx) && opts.cyclePx > 0 ? opts.cyclePx : WALK_CYCLE_PX_DEFAULT;
+    const frac = ((opts.distance % cyclePx) + cyclePx) % cyclePx;
+    tick = (frac / cyclePx) * totalTicks;
+  } else {
+    const sec = Number.isFinite(t) ? t : 0;
+    if (!(sec > 0)) return 0;
+    tick = ((sec * 60) % totalTicks + totalTicks) % totalTicks;
+  }
+
   let acc = 0;
   for (let i = 0; i < durations.length; i++) {
     acc += durations[i];
     if (tick < acc) return i;
   }
   return durations.length - 1;
+}
+
+export function resolveWalkPlacement(mon, crop, frame, size, x, y, opts = undefined) {
+  const spec = getSpecForEntry(mon);
+  const targetH = resolveWalkTargetHeight(spec, size, opts);
+  const refH = Math.max(1, spec.refH || crop.sh);
+  const scale = targetH / refH;
+  const fw = frame ? frame.frameWidth : crop.sw;
+  const frameOx = frame ? frame.col * frame.frameWidth : 0;
+  const frameOy = frame ? frame.row * frame.frameHeight : 0;
+  const relMinX = crop.sx - frameOx;
+  const relMaxY = (crop.sy - frameOy) + crop.sh - 1;
+
+  const dw = Math.max(1, Math.round(crop.sw * scale));
+  const dh = Math.max(1, Math.round(crop.sh * scale));
+  const fx = Math.round(x);
+  const fy = Math.round(y);
+  // Anchor horizontally on PMD frame origin (fw/2) so tails/wings never wobble the body off its shadow.
+  const dx = Math.round(fx - (fw / 2 - relMinX) * scale);
+  // Ground walkers sit pixel-flush on fy (0px gap). Hovering flyers lift at most 2px directly over their shadow.
+  const hoverPx = spec.flying
+    ? Math.max(0, Math.min(2, Math.round((spec.refMaxY - relMaxY) * scale)))
+    : 0;
+  const dy = fy - dh - hoverPx;
+  return { fx, fy, dx, dy, dw, dh, scale, targetH, hoverPx, spec };
 }
 
 function drawEntryMon(ctx, mon, x, y, size, back = false, t = 0) {
@@ -204,13 +409,14 @@ function drawEntryIcon(ctx, mon, x, y, size) {
   return true;
 }
 
-function drawEntryWalk(ctx, mon, x, y, size, dir = 'down', t = 0) {
+function drawEntryWalk(ctx, mon, x, y, size, dir = 'down', t = 0, opts = undefined) {
   if (!ctx || !mon || !(size > 0)) return false;
   const row = resolveDirectionRow(dir);
   const sec = Number.isFinite(t) ? t : 0;
+  const spec = getSpecForEntry(mon);
 
   if (mon.walkFrame) {
-    const col = resolveWalkCol(mon.walkFrame.durations, sec);
+    const col = resolveWalkCol(mon.walkFrame.durations, sec, opts);
     const frame = {
       col,
       row,
@@ -222,37 +428,46 @@ function drawEntryWalk(ctx, mon, x, y, size, dir = 'down', t = 0) {
 
     const { img, crop } = asset;
     const { sx, sy, sw, sh } = crop;
-    const dh = Math.max(1, Math.round(size));
-    const dw = Math.max(1, Math.round(size * (sw / sh)));
-    const dx = Math.round(x - dw / 2);
-    const dy = Math.round(y - dh);
+    const place = resolveWalkPlacement(mon, crop, frame, size, x, y, opts);
+
+    if (opts?.shadow) {
+      drawMonShadow(ctx, place.fx, place.fy, spec, opts);
+    }
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+    ctx.drawImage(img, sx, sy, sw, sh, place.dx, place.dy, place.dw, place.dh);
     ctx.restore();
     return true;
   }
 
-  // 行走图缺失降级：复用同角色 icon，并附带轻微步频起伏与左向翻转
+  // 行走图缺失降级：复用同角色 icon，保持脚底锚点贴地无原地漂移
   const asset = getCroppedFrame(mon.walk, mon.iconFrame);
   if (!asset) return false;
 
   const { img, crop } = asset;
   const { sx, sy, sw, sh } = crop;
-  const dh = Math.max(1, Math.round(size));
-  const dw = Math.max(1, Math.round(size * (sw / sh)));
-  const bob = Math.abs(Math.sin(sec * 7 + mon.slot * 0.9)) * size * 0.08;
+  const fx = Math.round(x);
+  const fy = Math.round(y);
+  const targetH = resolveWalkTargetHeight(spec, size, opts);
+  const dh = Math.max(1, Math.round(targetH));
+  const dw = Math.max(1, Math.round(targetH * (sw / sh)));
+  const moving = opts ? (opts.moving !== false && (Number.isFinite(opts.distance) ? opts.distance > 0 : sec > 0)) : sec > 0;
+  const bob = moving ? Math.round(Math.abs(Math.sin((Number.isFinite(opts?.distance) ? opts.distance / WALK_CYCLE_PX_DEFAULT * Math.PI : sec * 7) + mon.slot * 0.9)) * 1.5) : 0;
   const flipX = row === 5 || row === 6 || row === 7;
+
+  if (opts?.shadow) {
+    drawMonShadow(ctx, fx, fy, spec, opts);
+  }
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   if (flipX) {
-    ctx.translate(Math.round(x), Math.round(y - bob));
+    ctx.translate(fx, fy - bob);
     ctx.scale(-1, 1);
     ctx.drawImage(img, sx, sy, sw, sh, Math.round(-dw / 2), -dh, dw, dh);
   } else {
-    ctx.drawImage(img, sx, sy, sw, sh, Math.round(x - dw / 2), Math.round(y - bob - dh), dw, dh);
+    ctx.drawImage(img, sx, sy, sw, sh, Math.round(fx - dw / 2), fy - bob - dh, dw, dh);
   }
   ctx.restore();
   return true;
@@ -340,11 +555,11 @@ export function drawIconByDex(ctx, dexId, x, y, size) {
  * @param {number} [t=0] 时间（秒）
  * @returns {boolean} 是否成功绘制
  */
-export function drawWalk(ctx, id, x, y, size, dir = 'down', t = 0) {
-  return drawEntryWalk(ctx, getRosterEntry(id), x, y, size, dir, t);
+export function drawWalk(ctx, id, x, y, size, dir = 'down', t = 0, opts = undefined) {
+  return drawEntryWalk(ctx, getRosterEntry(id), x, y, size, dir, t, opts);
 }
 
-export function drawWalkByDex(ctx, dexId, x, y, size, dir = 'down', t = 0) {
+export function drawWalkByDex(ctx, dexId, x, y, size, dir = 'down', t = 0, opts = undefined) {
   const mon = getRosterEntryByDex(dexId);
-  return mon ? drawEntryWalk(ctx, mon, x, y, size, dir, t) : false;
+  return mon ? drawEntryWalk(ctx, mon, x, y, size, dir, t, opts) : false;
 }
