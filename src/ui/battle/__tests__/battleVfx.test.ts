@@ -13,7 +13,6 @@ const getProcessCwd = (): string =>
   (globalThis as unknown as { process?: { cwd?: () => string } }).process?.cwd?.() ?? '.';
 
 import { describe, expect, it } from 'vitest';
-import { SPECIES_LIST } from '../../../core/data/species';
 import {
   BATTLE_ARENAS,
   BATTLE_ITEM_SPRITES,
@@ -140,19 +139,21 @@ describe('localized battle sprites — public/assets/battle-sprites', () => {
     { dir: 'icon', ext: 'png', magic: 'png' },
   ];
 
-  it('ships non-empty local front/back/shiny/static/icon files for every MVP species', async () => {
+  it('ships non-empty local front/back/shiny/static/icon files for all 151 Gen 1 Pokémon (#001–#151)', async () => {
     const fs = (await import(/* @vite-ignore */ nodeFsModule)) as unknown as NodeFsLike & {
       readFileSync(path: string): Uint8Array;
     };
     const path = (await import(/* @vite-ignore */ nodePathModule)) as unknown as NodePathLike;
     const root = path.resolve(getProcessCwd(), 'public', 'assets', 'battle-sprites');
-    expect(SPECIES_LIST.length).toBeGreaterThanOrEqual(42);
+    const gen1DexIds = Array.from({ length: 151 }, (_, i) => i + 1);
     const missing: string[] = [];
-    for (const sp of SPECIES_LIST) {
+    let checked = 0;
+    for (const dexId of gen1DexIds) {
       for (const { dir, ext, magic } of SPRITE_DIRS) {
-        const file = path.resolve(root, dir, `${sp.dexId}.${ext}`);
+        checked += 1;
+        const file = path.resolve(root, dir, `${dexId}.${ext}`);
         if (!fs.existsSync(file) || fs.statSync(file).size === 0) {
-          missing.push(`${dir}/${sp.dexId}.${ext}`);
+          missing.push(`${dir}/${dexId}.${ext}`);
           continue;
         }
         const bytes = fs.readFileSync(file);
@@ -160,9 +161,10 @@ describe('localized battle sprites — public/assets/battle-sprites', () => {
           magic === 'gif'
             ? bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46
             : bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
-        if (!ok) missing.push(`${dir}/${sp.dexId}.${ext} (bad ${magic} header)`);
+        if (!ok) missing.push(`${dir}/${dexId}.${ext} (bad ${magic} header)`);
       }
     }
+    expect(checked).toBe(151 * 7);
     expect(missing).toEqual([]);
   });
 
