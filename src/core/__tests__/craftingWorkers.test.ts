@@ -205,7 +205,7 @@ describe('canCraftRecipe & craftRecipeWithWorkers', () => {
     craft_key_articuno_seal: { dexId: 131, type: '冰' },
     craft_key_zapdos_seal: { dexId: 26, type: '电' },
     craft_key_moltres_seal: { dexId: 59, type: '火' },
-    craft_key_mewtwo_gene: { dexId: 94, type: '超能力' },
+    craft_key_mewtwo_gene: { dexId: 65, type: '超能力' },
   };
 
   function fullStash() {
@@ -230,7 +230,7 @@ describe('canCraftRecipe & craftRecipeWithWorkers', () => {
       'craft_key_mewtwo_gene', 'craft_key_moltres_seal', 'craft_key_zapdos_seal', 'craft_ultra_ball',
     ]);
     for (const recipe of listWorkerGatedRecipes()) {
-      const candidates = [26, 59, 94, 131, 55, 149, 143].map((dex, i) => mon(`c${i}`, dex, 31));
+      const candidates = [26, 59, 94, 131, 55, 149, 143, 65].map((dex, i) => mon(`c${i}`, dex, 31));
       const state = ctx(candidates);
       const res = canCraftRecipe(state, recipe.recipeId, candidates.map((c) => c.instanceId));
       expect(res.ok, `${recipe.recipeId}: ${res.unmetWorkerRequirements.join(' | ')}`).toBe(true);
@@ -268,6 +268,40 @@ describe('canCraftRecipe & craftRecipeWithWorkers', () => {
     // Growlithe: Fire but Low tier
     const grow = canCraftRecipe(ctx([mon('g', 58, 31)]), 'craft_key_moltres_seal');
     expect(grow.unmetWorkerRequirements.join()).toContain('低阶');
+  });
+
+  it('Mewtwo gene key strictly requires a Psychic-type worker (Alakazam passes, Gengar/Golduck rejected)', () => {
+    const threeV = { hp: 31, atk: 31, def: 31, spa: 20, spd: 20, spe: 20 };
+    const alakazam = canCraftRecipe(ctx([mon('zam', 65, threeV)]), 'craft_key_mewtwo_gene');
+    expect(alakazam.ok, alakazam.unmetWorkerRequirements.join(' | ')).toBe(true);
+    expect(alakazam.matchedWorkerIds).toEqual(['zam']);
+
+    const mewtwo = canCraftRecipe(ctx([mon('mew2', 150, 31)]), 'craft_key_mewtwo_gene');
+    expect(mewtwo.ok).toBe(true);
+
+    for (const dex of [94, 55]) { // Gengar / Golduck know Psychic but are not Psychic-type
+      const res = canCraftRecipe(ctx([mon('g', dex, 31)]), 'craft_key_mewtwo_gene');
+      expect(res.ok).toBe(false);
+      expect(res.unmetWorkerRequirements.join()).toContain('属性不符：需要超能力系宝可梦');
+      expect(res.unmetWorkerRequirements.join()).not.toContain('或掌握');
+    }
+    // Kadabra is Psychic but Low tier / BST 400 -> rejected
+    const kadabra = canCraftRecipe(ctx([mon('k', 64, 31)]), 'craft_key_mewtwo_gene');
+    expect(kadabra.ok).toBe(false);
+    expect(kadabra.unmetWorkerRequirements.join()).toContain('BST 400');
+    // Alakazam with only 2 perfect IVs -> rejected
+    const twoV = canCraftRecipe(ctx([mon('z2', 65, { hp: 31, atk: 31, def: 20, spa: 20, spd: 20, spe: 20 })]), 'craft_key_mewtwo_gene');
+    expect(twoV.ok).toBe(false);
+    expect(twoV.unmetWorkerRequirements.join()).toContain('项 31V');
+  });
+
+  it('roster includes the Abra line with consistent BST tiers', () => {
+    expect(getSpecies(63).types).toEqual(['Psychic']);
+    expect(getSpecies(64).tier).toBe('Low');
+    expect(getSpecies(65).tier).toBe('Mid');
+    expect(getBaseStatTotal(getSpecies(63).baseStats)).toBe(310);
+    expect(getBaseStatTotal(getSpecies(64).baseStats)).toBe(400);
+    expect(getBaseStatTotal(getSpecies(65).baseStats)).toBe(500);
   });
 
   it('reports facility, gold and material gaps', () => {

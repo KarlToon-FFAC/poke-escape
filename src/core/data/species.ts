@@ -24,7 +24,7 @@ function s(hp: number, atk: number, def: number, spa: number, spd: number, spe: 
 }
 
 export const SPECIES_LIST: readonly FullSpeciesConfig[] = [
-  // --- Low (18): BST <= 425, Base Fertility 4 ---
+  // --- Low (20): BST <= 425, Base Fertility 4 ---
   { dexId: 1, cnName: '妙蛙种子', types: ['Grass', 'Poison'], baseStats: s(45, 49, 49, 65, 65, 45), tier: 'Low', hmAbilities: [], baseFertility: 4, baseCatchRate: 45, learnset: ['tackle', 'vine_whip', 'razor_leaf', 'sleep_powder'] },
   { dexId: 10, cnName: '绿毛虫', types: ['Bug'], baseStats: s(45, 30, 35, 20, 20, 45), tier: 'Low', hmAbilities: [], baseFertility: 4, baseCatchRate: 255, learnset: ['tackle', 'bug_bite'] },
   { dexId: 12, cnName: '巴大蝶', types: ['Bug', 'Flying'], baseStats: s(60, 45, 50, 90, 80, 70), tier: 'Low', hmAbilities: [], baseFertility: 4, baseCatchRate: 45, learnset: ['bug_buzz', 'air_slash', 'sleep_powder', 'confusion'] },
@@ -42,9 +42,11 @@ export const SPECIES_LIST: readonly FullSpeciesConfig[] = [
   { dexId: 74, cnName: '小拳石', types: ['Rock', 'Ground'], baseStats: s(40, 80, 100, 30, 30, 20), tier: 'Low', hmAbilities: ['RockSmash'], baseFertility: 4, baseCatchRate: 255, learnset: ['tackle', 'rock_throw', 'rock_slide', 'earthquake'] },
   { dexId: 92, cnName: '鬼斯', types: ['Ghost', 'Poison'], baseStats: s(30, 35, 30, 100, 35, 80), tier: 'Low', hmAbilities: [], baseFertility: 4, baseCatchRate: 190, learnset: ['lick', 'shadow_ball', 'sludge_bomb'] },
   { dexId: 93, cnName: '鬼斯通', types: ['Ghost', 'Poison'], baseStats: s(45, 50, 45, 115, 55, 95), tier: 'Low', hmAbilities: [], baseFertility: 4, baseCatchRate: 90, learnset: ['shadow_ball', 'sludge_bomb', 'psychic'] },
+  { dexId: 63, cnName: '凯西', types: ['Psychic'], baseStats: s(25, 20, 15, 105, 55, 90), tier: 'Low', hmAbilities: [], baseFertility: 4, baseCatchRate: 200, learnset: ['confusion', 'tackle'] },
+  { dexId: 64, cnName: '勇基拉', types: ['Psychic'], baseStats: s(40, 35, 30, 120, 70, 105), tier: 'Low', hmAbilities: [], baseFertility: 4, baseCatchRate: 100, learnset: ['confusion', 'psychic', 'shadow_ball'] },
   { dexId: 129, cnName: '鲤鱼王', types: ['Water'], baseStats: s(20, 10, 55, 15, 20, 80), tier: 'Low', hmAbilities: [], baseFertility: 4, baseCatchRate: 255, learnset: ['splash', 'tackle'] },
 
-  // --- Mid (10): 426 <= BST <= 505, Base Fertility 3 ---
+  // --- Mid (11): 426 <= BST <= 505, Base Fertility 3 ---
   { dexId: 18, cnName: '大比鸟', types: ['Normal', 'Flying'], baseStats: s(83, 80, 75, 70, 70, 101), tier: 'Mid', hmAbilities: ['Fly'], baseFertility: 3, baseCatchRate: 45, learnset: ['quick_attack', 'wing_attack', 'air_slash', 'brave_bird'] },
   { dexId: 26, cnName: '雷丘', types: ['Electric'], baseStats: s(60, 90, 55, 90, 80, 110), tier: 'Mid', hmAbilities: [], baseFertility: 3, baseCatchRate: 75, learnset: ['thunderbolt', 'quick_attack', 'thunder_wave', 'brick_break'] },
   { dexId: 45, cnName: '霸王花', types: ['Grass', 'Poison'], baseStats: s(75, 80, 85, 110, 90, 50), tier: 'Mid', hmAbilities: [], baseFertility: 3, baseCatchRate: 45, learnset: ['energy_ball', 'sludge_bomb', 'giga_drain', 'sleep_powder'] },
@@ -53,6 +55,7 @@ export const SPECIES_LIST: readonly FullSpeciesConfig[] = [
   { dexId: 68, cnName: '怪力', types: ['Fighting'], baseStats: s(90, 130, 80, 65, 85, 55), tier: 'Mid', hmAbilities: ['RockSmash'], baseFertility: 3, baseCatchRate: 45, learnset: ['close_combat', 'brick_break', 'stone_edge', 'ice_punch'] },
   { dexId: 76, cnName: '隆隆岩', types: ['Rock', 'Ground'], baseStats: s(80, 120, 130, 55, 65, 45), tier: 'Mid', hmAbilities: ['RockSmash'], baseFertility: 3, baseCatchRate: 45, learnset: ['stone_edge', 'earthquake', 'rock_slide', 'double_edge'] },
   { dexId: 94, cnName: '耿鬼', types: ['Ghost', 'Poison'], baseStats: s(60, 65, 60, 130, 75, 110), tier: 'Mid', hmAbilities: [], baseFertility: 3, baseCatchRate: 45, learnset: ['shadow_ball', 'sludge_bomb', 'psychic', 'thunderbolt'] },
+  { dexId: 65, cnName: '胡地', types: ['Psychic'], baseStats: s(55, 50, 45, 135, 95, 120), tier: 'Mid', hmAbilities: [], baseFertility: 3, baseCatchRate: 50, learnset: ['psychic', 'psystrike', 'shadow_ball', 'confusion'] },
   { dexId: 123, cnName: '飞天螳螂', types: ['Bug', 'Flying'], baseStats: s(70, 110, 80, 55, 80, 105), tier: 'Mid', hmAbilities: ['Fly'], baseFertility: 3, baseCatchRate: 45, learnset: ['x_scissor', 'wing_attack', 'false_swipe', 'quick_attack'] },
   { dexId: 127, cnName: '凯罗斯', types: ['Bug'], baseStats: s(65, 125, 100, 55, 70, 85), tier: 'Mid', hmAbilities: ['RockSmash'], baseFertility: 3, baseCatchRate: 45, learnset: ['x_scissor', 'close_combat', 'stone_edge', 'earthquake'] },
 

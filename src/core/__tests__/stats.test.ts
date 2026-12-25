@@ -25,8 +25,8 @@ function uniform(v: number): SixStats {
 }
 
 describe('Gen 1 roster & core stats formulas (aligned with verify_numbers.py)', () => {
-  it('verifies all 39 Gen 1 species tiers, BST bounds, and base fertility', () => {
-    expect(SPECIES_LIST).toHaveLength(39);
+  it('verifies all 42 Gen 1 species tiers, BST bounds, and base fertility', () => {
+    expect(SPECIES_LIST).toHaveLength(42);
     const counts = { Low: 0, Mid: 0, High: 0, Legendary: 0 };
     for (const sp of SPECIES_LIST) {
       counts[sp.tier] += 1;
@@ -46,7 +46,7 @@ describe('Gen 1 roster & core stats formulas (aligned with verify_numbers.py)', 
         expect(sp.baseFertility).toBe(0);
       }
     }
-    expect(counts).toEqual({ Low: 18, Mid: 10, High: 7, Legendary: 4 });
+    expect(counts).toEqual({ Low: 20, Mid: 11, High: 7, Legendary: 4 });
   });
 
   it('matches IV multiplier breakpoints and unlocks 6 Perfect Traits at IV=31', () => {
