@@ -9,6 +9,7 @@ import {
 } from './state/coreAdapter';
 import {
   PMD_BY_DEX,
+  TRAINER_FOOT_ORIGIN_Y,
   pmdAnimKey,
   pmdSheetKey,
   vectorToPmdDirection,
@@ -151,8 +152,8 @@ export class HideoutScene extends Phaser.Scene {
     // Player Trainer + grounded soft shadow
     const startX = HIDEOUT_SPAWN_TILE.x * TILE_SIZE + 8;
     const startY = HIDEOUT_SPAWN_TILE.y * TILE_SIZE + 8;
-    this.playerShadow = this.add.ellipse(startX, startY + 2, 11, 5, 0x1e3a28, 0.28).setDepth(startY - 1);
-    this.player = this.add.sprite(startX, startY, 'trainer', 0).setOrigin(0.5, 0.78);
+    this.playerShadow = this.add.ellipse(startX, startY, 11, 5, 0x1e3a28, 0.28).setDepth(startY - 1);
+    this.player = this.add.sprite(startX, startY, 'trainer', 0).setOrigin(0.5, TRAINER_FOOT_ORIGIN_Y);
     this.player.play('trainer_idle_down');
 
     // Partner follower Pokémon (PMD SpriteCollab)
@@ -274,11 +275,11 @@ export class HideoutScene extends Phaser.Scene {
   private spawnPartnerSprite(x: number, y: number): void {
     const dexId = resolvePmdSpriteDexId(gameStore.state.partnerDexId);
     const sp = PMD_BY_DEX.get(dexId) ?? PMD_BY_DEX.get(25)!;
-    this.partnerShadow = this.add.ellipse(x, y + 2, 10, 4.5, 0x07100c, 0.42).setDepth(y - 1.5);
+    this.partnerShadow = this.add.ellipse(x, y, 10, 4.5, 0x07100c, 0.42).setDepth(y - 1.5);
     this.partner = this.add
       .sprite(x, y, pmdSheetKey(sp.dexId), 0)
       .setScale(sp.displayScale)
-      .setOrigin(0.5, 0.72);
+      .setOrigin(0.5, sp.footOriginY);
     this.partner.play(pmdAnimKey(sp.dexId, 'down'));
   }
 
@@ -288,6 +289,7 @@ export class HideoutScene extends Phaser.Scene {
     const sp = PMD_BY_DEX.get(dexId) ?? PMD_BY_DEX.get(25)!;
     this.partner.setTexture(pmdSheetKey(sp.dexId), 0);
     this.partner.setScale(sp.displayScale);
+    this.partner.setOrigin(0.5, sp.footOriginY);
     this.partner.play(pmdAnimKey(sp.dexId, 'down'));
   }
 
@@ -465,10 +467,10 @@ export class HideoutScene extends Phaser.Scene {
         const doorY = (pl.tileY + meta.doorOffsetY) * TILE_SIZE + 4;
 
         if (meta.npcSpriteKey) {
-          const npcShadow = this.add.ellipse(doorX, doorY - 2, 10, 4.5, 0x07100c, 0.42).setDepth(doorY - 1);
+          const npcShadow = this.add.ellipse(doorX, doorY - 4, 10, 4.5, 0x07100c, 0.42).setDepth(doorY - 1);
           const npc = this.add
             .sprite(doorX, doorY - 4, meta.npcSpriteKey, 0)
-            .setOrigin(0.5, 0.8)
+            .setOrigin(0.5, TRAINER_FOOT_ORIGIN_Y)
             .setDepth(doorY);
           npc.play(`${meta.npcSpriteKey}_idle`);
           this.dynamicGroup.add(npcShadow);
@@ -499,11 +501,11 @@ export class HideoutScene extends Phaser.Scene {
             const pmdMeta = PMD_BY_DEX.get(pmdDex) ?? PMD_BY_DEX.get(25)!;
             const homeX = doorX + (idx - (workers.length - 1) / 2) * 20;
             const homeY = doorY + 12 + (idx % 2) * 6;
-            const shadow = this.add.ellipse(homeX, homeY + 2, 10, 4.5, 0x07100c, 0.42).setDepth(homeY - 1);
+            const shadow = this.add.ellipse(homeX, homeY, 10, 4.5, 0x07100c, 0.42).setDepth(homeY - 1);
             const spr = this.add
               .sprite(homeX, homeY, pmdSheetKey(pmdMeta.dexId), 0)
               .setScale(pmdMeta.displayScale)
-              .setOrigin(0.5, 0.72)
+              .setOrigin(0.5, pmdMeta.footOriginY)
               .setDepth(homeY);
             spr.play(pmdAnimKey(pmdMeta.dexId, 'down'));
             this.dynamicGroup.add(shadow);
@@ -561,7 +563,7 @@ export class HideoutScene extends Phaser.Scene {
         }
       }
       w.sprite.setDepth(w.sprite.y);
-      w.shadow.setPosition(w.sprite.x, w.sprite.y + 2).setDepth(w.sprite.y - 1);
+      w.shadow.setPosition(w.sprite.x, w.sprite.y).setDepth(w.sprite.y - 1);
     }
   }
 
@@ -841,9 +843,9 @@ export class HideoutScene extends Phaser.Scene {
       this.player.play(`trainer_idle_${this.playerDir}`, true);
     }
 
-    this.playerShadow.setPosition(this.player.x, this.player.y + 2).setDepth(this.player.y - 1);
+    this.playerShadow.setPosition(this.player.x, this.player.y).setDepth(this.player.y - 1);
     this.player.setDepth(this.player.y);
-    this.partnerShadow.setPosition(this.partner.x, this.partner.y + 2).setDepth(this.partner.y - 1.5);
+    this.partnerShadow.setPosition(this.partner.x, this.partner.y).setDepth(this.partner.y - 1.5);
     this.partner.setDepth(this.partner.y - 0.5);
 
     // Check nearby interactables

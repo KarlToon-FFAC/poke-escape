@@ -7,6 +7,7 @@ import {
 } from '../core/types';
 import {
   PMD_BY_DEX,
+  TRAINER_FOOT_ORIGIN_Y,
   pmdAnimKey,
   pmdSheetKey,
   vectorToPmdDirection,
@@ -52,6 +53,8 @@ interface ActivePatrolEntity {
   homeX: number;
   homeY: number;
   sprite: Phaser.GameObjects.Sprite;
+  /** Ground shadow centred on the entity's feet anchor (bosses keep it fixed on the ground while hovering). */
+  shadow: Phaser.GameObjects.Ellipse;
   vx: number;
   vy: number;
   aiTimer: number;
@@ -135,6 +138,7 @@ export class RaidScene extends Phaser.Scene {
       if (ent) {
         ent.defeated = true;
         ent.sprite.setVisible(false);
+        ent.shadow.setVisible(false);
       }
       this.encounterCooldownMs = 1800;
     });
@@ -151,8 +155,8 @@ export class RaidScene extends Phaser.Scene {
     // Spawn player at Coast Bay Pier
     const sx = this.mapData.spawnTile.x * TILE_SIZE + 8;
     const sy = this.mapData.spawnTile.y * TILE_SIZE + 8;
-    this.playerShadow = this.add.ellipse(sx, sy + 2, 10, 5, 0x0b1610, 0.45).setDepth(sy - 1);
-    this.player = this.add.sprite(sx, sy, 'trainer', 0).setOrigin(0.5, 0.78).setDepth(sy);
+    this.playerShadow = this.add.ellipse(sx, sy, 10, 5, 0x0b1610, 0.45).setDepth(sy - 1);
+    this.player = this.add.sprite(sx, sy, 'trainer', 0).setOrigin(0.5, TRAINER_FOOT_ORIGIN_Y).setDepth(sy);
     this.player.play('trainer_idle_down');
 
     // Half-body tall grass foreground occlusion sprite
@@ -344,9 +348,10 @@ export class RaidScene extends Phaser.Scene {
       const sprite = this.add
         .sprite(wx, wy, pmdSheetKey(sp.dexId), 0)
         .setScale(sp.displayScale * (p.isElite ? 1.15 : 1))
-        .setOrigin(0.5, 0.72)
+        .setOrigin(0.5, sp.footOriginY)
         .setDepth(wy);
       sprite.play(pmdAnimKey(sp.dexId, 'down'));
+      const shadow = this.add.ellipse(wx, wy, 10, 4.5, 0x07100c, 0.38).setDepth(wy - 1);
 
 
 
@@ -361,6 +366,7 @@ export class RaidScene extends Phaser.Scene {
         homeX: wx,
         homeY: wy,
         sprite,
+        shadow,
         vx: 0,
         vy: 0,
         aiTimer: Math.random() * 2000,
@@ -376,9 +382,10 @@ export class RaidScene extends Phaser.Scene {
       const sprite = this.add
         .sprite(wx, wy, pmdSheetKey(sp.dexId), 0)
         .setScale(sp.displayScale)
-        .setOrigin(0.5, 0.7)
+        .setOrigin(0.5, sp.footOriginY)
         .setDepth(wy);
       sprite.play(pmdAnimKey(sp.dexId, 'down'));
+      const shadow = this.add.ellipse(wx, wy, 22, 7, 0x07100c, 0.34).setDepth(wy - 1);
 
 
 
@@ -395,6 +402,7 @@ export class RaidScene extends Phaser.Scene {
         homeX: wx,
         homeY: wy,
         sprite,
+        shadow,
         vx: 0,
         vy: 0,
         aiTimer: 0,
@@ -540,18 +548,22 @@ export class RaidScene extends Phaser.Scene {
         if (ent.sprite.visible) {
           ent.sprite.setVisible(false);
         }
+        ent.shadow.setVisible(false);
         continue;
       }
 
       if (!ent.sprite.visible) {
         ent.sprite.setVisible(true);
       }
+      ent.shadow.setVisible(true);
 
       // Bosses hover majestically behind their Seal Altar
       if (ent.isBoss) {
         ent.aiTimer += delta;
-        ent.sprite.y = ent.homeY + Math.sin(ent.aiTimer * 0.004) * 3;
-        ent.sprite.setDepth(ent.sprite.y);
+        // Gentle 2.5px hover; the ground shadow stays pinned at homeY.
+        ent.sprite.y = ent.homeY - 2.25 + Math.sin(ent.aiTimer * 0.004) * 0.75; // hovers 1.5-3px above its ground shadow
+        ent.sprite.setDepth(ent.homeY);
+        ent.shadow.setPosition(ent.homeX, ent.homeY).setDepth(ent.homeY - 1);
         continue;
       }
 
@@ -598,6 +610,7 @@ export class RaidScene extends Phaser.Scene {
       }
 
       ent.sprite.setDepth(ent.sprite.y);
+      ent.shadow.setPosition(ent.sprite.x, ent.sprite.y).setDepth(ent.sprite.y - 1);
 
       // Direct bump encounter check for wild patrols
       if (
@@ -777,7 +790,7 @@ export class RaidScene extends Phaser.Scene {
       const gy = Phaser.Math.Linear(this.hopStart.y, this.hopEnd.y, t);
       const arc = Math.sin(t * Math.PI) * this.hopHeight;
 
-      this.playerShadow.setPosition(gx, gy + 2).setDepth(gy - 1);
+      this.playerShadow.setPosition(gx, gy).setDepth(gy - 1);
       this.player.setPosition(gx, gy - arc).setDepth(gy + 10);
       this.grassFgOverlay.setVisible(false);
 
@@ -841,7 +854,7 @@ export class RaidScene extends Phaser.Scene {
       this.player.play(`trainer_idle_${this.playerDir}`, true);
     }
 
-    this.playerShadow.setPosition(this.player.x, this.player.y + 2).setDepth(this.player.y - 1);
+    this.playerShadow.setPosition(this.player.x, this.player.y).setDepth(this.player.y - 1);
     this.player.setDepth(this.player.y);
 
     // Tall Grass Half-Body Occlusion + Sway

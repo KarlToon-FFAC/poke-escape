@@ -468,6 +468,7 @@
 }
 
 .toast-banner {
+  pointer-events: none;
   position: absolute;
   bottom: 184px;
   left: 50%;
@@ -480,7 +481,7 @@
   padding: 6px 14px;
   font-size: 12px;
   font-weight: 800;
-  z-index: 60;
+  z-index: 35; /* strictly below .battle-backdrop (40) and .battle-vfx-backdrop (60) */
   max-width: calc(100% - 28px);
   text-align: center;
 }
