@@ -1,3 +1,9 @@
+> **【规划导航｜旧版开发暂停】** 当前正在推进 **翠叶林湾 2.5D 体素重制**（真 3D 固定斜俯视 · Three.js WebGL2），目前**仅处于文档规划阶段，真 3D 尚未实现**。
+> 规划总入口：**[docs/voxel/README.md](docs/voxel/README.md)** · [01 背景与目标](docs/voxel/01-background.md) · [02 调研与选型](docs/voxel/02-research.md) · [03 世界与样板区](docs/voxel/03-world.md) · [04 工程架构](docs/voxel/04-engineering.md) · [05 路线图与验收](docs/voxel/05-roadmap.md)
+> 下方保留原版本说明内容供对照。
+
+---
+
 # Poké Escape（《宝可梦搜打撤》）
 
 > 一款**免费、非营利**的宝可梦同人网页游戏：**大地图即时探索搜打撤 + 博德之门式卷入回合制战斗**。
