@@ -1623,3 +1623,1113 @@
     font-size: 10px;
   }
 }
+
+
+/* ==========================================================================
+   PokeMMO (Gen 5 Black & White) 1:1 Battle Layout & Minimalist Razor-Sharp HUD
+   Full-screen bright perspective stage, elliptical platforms, slanted HP bars,
+   party mini-sprite rows, translucent narration bar & compact command dock.
+   ========================================================================== */
+
+.battle-vfx-backdrop.pm-battle {
+  padding: 0;
+  background: #0b0f14;
+  backdrop-filter: none;
+}
+
+.battle-vfx-shell.pm-battle-shell {
+  position: relative;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: #0b0f14;
+  overflow: hidden;
+  display: block;
+}
+
+/* ---------- Full-screen bright stage ---------- */
+.pm-battle .battle-arena-viewport.pm-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  max-height: none;
+  min-height: 0;
+  background: #8fc4e8;
+}
+
+.pm-battle .battle-arena-bg-img,
+.pm-battle .arena-atmo-forest .battle-arena-bg-img,
+.pm-battle .arena-atmo-water .battle-arena-bg-img,
+.pm-battle .arena-atmo-ruins .battle-arena-bg-img,
+.pm-battle .arena-atmo-sanctum .battle-arena-bg-img,
+.pm-battle .arena-atmo-ice .battle-arena-bg-img,
+.pm-battle .arena-atmo-thunder .battle-arena-bg-img,
+.pm-battle .arena-atmo-flame .battle-arena-bg-img {
+  filter: none;
+  object-fit: cover;
+  object-position: center 40%;
+}
+
+.pm-battle .battle-arena-grading.pm-atmosphere {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0) 100%);
+}
+
+.pm-battle .battle-mote {
+  opacity: 0.45;
+}
+
+/* ---------- 3D elliptical battle platforms ---------- */
+.pm-platform {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.pm-platform-shadow,
+.pm-platform-rim,
+.pm-platform-top {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.pm-platform-shadow {
+  transform: translateY(14%);
+  background: rgba(20, 26, 22, 0.28);
+  filter: blur(6px);
+}
+
+.pm-platform-rim {
+  background: #2b2d30;
+  transform: translateY(7%);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+.pm-platform-top {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(ellipse at 50% 50%, #8fbf5a 0%, #7fb04e 62%, #6a9a42 86%, #5b8a39 100%);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, 0.22),
+    inset 0 -6px 0 rgba(43, 45, 48, 0.28),
+    inset 0 4px 0 rgba(255, 255, 255, 0.12);
+}
+
+.pm-platform-enemy {
+  left: 67%;
+  top: 47%;
+  width: min(34vw, 440px);
+  height: min(11vw, 130px);
+}
+
+.pm-platform-enemy.wide {
+  width: min(42vw, 540px);
+}
+
+.pm-platform-player {
+  left: 30%;
+  top: 76%;
+  width: min(44vw, 560px);
+  height: min(14vw, 170px);
+}
+
+/* Biome-matched platform surfaces */
+.pm-platform-lakeside_water .pm-platform-top {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(ellipse at 50% 50%, #c9c2a2 0%, #b8b08e 62%, #a39b7a 86%, #8f8869 100%);
+}
+.pm-platform-mossy_ruins .pm-platform-top,
+.pm-platform-legendary_sanctum .pm-platform-top {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(ellipse at 50% 50%, #b9b5a6 0%, #a6a293 62%, #918d80 86%, #7d7a6e 100%);
+}
+.pm-platform-sanctum_ice .pm-platform-top {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(ellipse at 50% 50%, #d8ecf5 0%, #c2dfec 62%, #a9cddd 86%, #93b9cc 100%);
+}
+.pm-platform-sanctum_thunder .pm-platform-top {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(ellipse at 50% 50%, #b3aa8c 0%, #a0977a 62%, #8b8368 86%, #777058 100%);
+}
+.pm-platform-sanctum_flame .pm-platform-top {
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 220, 170, 0.2) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(ellipse at 50% 50%, #b08a6a 0%, #9c785a 62%, #86644a 86%, #72533c 100%);
+}
+
+/* ---------- Sprites: near-big / far-small perspective ---------- */
+.pm-battle .battle-enemies-stage { z-index: 4; }
+
+.pm-battle .enemy-mon-sprite {
+  width: clamp(84px, 10.5vw, 136px);
+  height: clamp(84px, 10.5vw, 136px);
+}
+
+.pm-battle .boss-mon-sprite {
+  width: clamp(100px, 12.5vw, 164px);
+  height: clamp(100px, 12.5vw, 164px);
+}
+
+.pm-battle .arena-player-slot {
+  left: 30%;
+  top: 66%;
+  z-index: 5;
+}
+
+.pm-battle .player-mon-sprite {
+  width: clamp(124px, 15.5vw, 200px);
+  height: clamp(124px, 15.5vw, 200px);
+}
+
+.pm-battle .enemy-shadow {
+  width: 78%;
+  height: 16%;
+  background: rgba(18, 24, 20, 0.34);
+}
+.pm-battle .player-shadow {
+  width: 72%;
+  height: 14%;
+  background: rgba(18, 24, 20, 0.34);
+}
+
+.pm-battle .arena-target-reticle.pm-target-marker {
+  top: -22px;
+  color: #ffd84a;
+  font-size: 20px;
+  line-height: 1;
+  -webkit-text-stroke: 1px #2b2d30;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 6px rgba(255, 216, 74, 0.6);
+}
+
+.pm-battle .arena-enemy-slot.targeted .battle-mon-sprite {
+  filter: drop-shadow(0 3px 3px rgba(10, 16, 24, 0.45)) drop-shadow(0 0 6px rgba(255, 216, 74, 0.55));
+}
+
+/* ---------- Minimal top-center status pill ---------- */
+.pm-status-pill {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 14;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 10px;
+  border-radius: 999px;
+  background: rgba(20, 24, 30, 0.72);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.pm-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.pm-timer-icon { font-size: 12px; }
+.pm-timer-sec { min-width: 24px; }
+.pm-timer-track {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+.pm-timer-fill {
+  display: block;
+  height: 100%;
+  background: #f2c14e;
+  transition: width 0.2s linear;
+}
+
+.pm-audio-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.pm-audio-btn:hover { background: rgba(255, 255, 255, 0.22); }
+.pm-audio-btn.is-muted { opacity: 0.55; }
+
+/* ---------- PokeMMO HUD ---------- */
+.pm-hud { z-index: 7; }
+
+.pm-enemy-stack {
+  position: absolute;
+  left: 0;
+  top: 44px;
+  width: min(380px, 46vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.pm-player-stack {
+  position: absolute;
+  right: 0;
+  top: 44%;
+  width: min(400px, 46vw);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.pm-plate {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  font: inherit;
+  pointer-events: auto;
+}
+button.pm-plate { cursor: pointer; }
+button.pm-plate:disabled { cursor: default; }
+.pm-plate.dead { opacity: 0.55; }
+
+.pm-label-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 14px 3px 12px;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.85), -1px 0 0 rgba(0, 0, 0, 0.5), 0 -1px 0 rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pm-label-player {
+  justify-content: flex-start;
+  padding: 0 14px 3px 28px;
+}
+
+.pm-name {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pm-lv {
+  font-size: 15px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.pm-tag {
+  align-self: center;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.25;
+  padding: 0 5px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  text-shadow: none;
+}
+.pm-tag-shiny { padding: 0 1px; font-size: 13px; }
+.pm-tag-iv { background: #f2c14e; color: #1d2128; }
+.pm-tag-status { color: #fff; }
+.pm-tag-caught { background: #2f855a; color: #fff; }
+
+/* White chamfered HP track */
+.pm-hp-track {
+  position: relative;
+  height: 16px;
+  background: #f2f4f7;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.pm-hp-track::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(135deg, rgba(120, 130, 145, 0.16) 25%, transparent 25%, transparent 50%, rgba(120, 130, 145, 0.16) 50%, rgba(120, 130, 145, 0.16) 75%, transparent 75%);
+  background-size: 6px 6px;
+  pointer-events: none;
+}
+.pm-hp-track-enemy { clip-path: polygon(0 0, 96% 0, 100% 100%, 0 100%); }
+.pm-hp-track-player { clip-path: polygon(4% 0, 100% 0, 100% 100%, 0 100%); }
+
+.pm-hp-track-inner {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  background: #3a3f47;
+  border: 1px solid #1d2128;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.pm-hp-track-enemy .pm-hp-track-inner { left: 10px; right: 22px; }
+.pm-hp-track-player .pm-hp-track-inner { left: 26px; right: 12px; }
+
+.pm-hp-fill {
+  height: 100%;
+  transition: width 0.4s ease, background-color 0.4s ease;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28);
+}
+
+.pm-plate.selected .pm-hp-track {
+  box-shadow: 0 0 0 2px #ffd84a, 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Dark charcoal slanted underline bar */
+.pm-under {
+  background: #242830;
+}
+.pm-under-enemy {
+  height: 9px;
+  clip-path: polygon(0 0, 100% 0, 97.5% 100%, 0 100%);
+}
+.pm-under-player {
+  position: relative;
+  height: 24px;
+  clip-path: polygon(2.5% 0, 100% 0, 100% 100%, 0 100%);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 16px 2px 0;
+  box-sizing: border-box;
+}
+.pm-hp-num {
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+}
+.pm-exp-track {
+  position: absolute;
+  left: 4%;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(10, 14, 20, 0.9);
+}
+.pm-exp-fill {
+  display: block;
+  height: 100%;
+  background: #38bdf8;
+  transition: width 0.4s ease;
+}
+
+/* Boss 2-segment shield bar tucked under the dark bar */
+.pm-boss-shield {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 0 10px;
+  width: 86%;
+}
+.pm-shield-segs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+}
+.pm-shield-seg {
+  display: block;
+  height: 5px;
+  background: rgba(20, 24, 30, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  overflow: hidden;
+}
+.pm-shield-seg-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #7dd3fc, #c4b5fd);
+  transition: width 0.3s ease;
+}
+.pm-shield-text {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.85);
+}
+
+/* Party mini-sprite rows */
+.pm-mini-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: auto;
+}
+.pm-mini-row-enemy { padding-left: 8px; margin-top: -2px; }
+.pm-mini-row-player { justify-content: flex-end; padding-right: 10px; }
+
+.pm-mini {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+button.pm-mini { cursor: pointer; }
+button.pm-mini:disabled { cursor: default; }
+.pm-mini-img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.45));
+}
+.pm-mini.fainted .pm-mini-img {
+  filter: brightness(0) opacity(0.68);
+}
+.pm-mini.active::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -1px;
+  height: 2px;
+  background: #ffd84a;
+}
+.pm-mini.selected .pm-mini-img {
+  filter: drop-shadow(0 0 3px #ffd84a) drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.45));
+}
+.pm-mini.selected.fainted .pm-mini-img,
+.pm-mini.fainted.selected .pm-mini-img {
+  filter: brightness(0) opacity(0.68);
+}
+
+/* ---------- Bottom full-width translucent narration bar ---------- */
+.pm-narration-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 12;
+  width: 100%;
+  min-height: 64px;
+  padding: 14px 22px 16px;
+  box-sizing: border-box;
+  background: rgba(14, 16, 20, 0.74);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.pm-narration-text {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+}
+
+/* ---------- Compact command dock ---------- */
+.pm-battle .battle-deck-shell.pm-deck {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 12;
+  max-height: 28dvh;
+  padding: 0;
+  gap: 0;
+  background: rgba(16, 19, 24, 0.8);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+}
+
+.pm-prompt-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 16px 2px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.pm-prompt-main { overflow: hidden; text-overflow: ellipsis; }
+.pm-prompt-target {
+  color: #ffd84a;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.pm-prompt-turn {
+  margin-left: auto;
+  font-size: 12px;
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+.pm-prompt-log {
+  margin: 0;
+  padding: 0 16px 4px;
+  font-size: 12px;
+  color: #d6dbe3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pm-battle .pm-command-panel {
+  padding: 4px 12px 10px;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pm-battle .nds-root-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pm-battle .nds-cmd-btn {
+  min-height: 46px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(36, 40, 48, 0.92);
+  color: #fff;
+  clip-path: polygon(0 0, 100% 0, 97% 100%, 0 100%);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.35);
+  justify-content: center;
+}
+.pm-battle .nds-cmd-btn:hover:not(:disabled) {
+  background: rgba(58, 64, 76, 0.95);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.pm-battle .nds-cmd-btn.cmd-fight { border-left: 5px solid #e0524a; }
+.pm-battle .nds-cmd-btn.cmd-bag   { border-left: 5px solid #e0a83a; }
+.pm-battle .nds-cmd-btn.cmd-party { border-left: 5px solid #3fb56b; }
+.pm-battle .nds-cmd-btn.cmd-flee  { border-left: 5px solid #4aa3e0; }
+.pm-battle .cmd-label { color: #fff; font-size: 16px; }
+.pm-battle .cmd-sub { color: #c3cad4; }
+
+.pm-battle .nds-subview-bar { gap: 8px; }
+.pm-battle .nds-back-btn {
+  min-height: 28px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(36, 40, 48, 0.92);
+  color: #fff;
+}
+.pm-battle .nds-subview-title { color: #e5e9ef; }
+
+.pm-battle .nds-moves-grid { gap: 6px; }
+.pm-battle .nds-move-card {
+  min-height: 48px;
+  padding: 5px 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-left: 5px solid var(--move-accent, #d4b46a);
+  background: rgba(36, 40, 48, 0.92);
+}
+.pm-battle .nds-move-card:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(58, 64, 76, 0.95);
+}
+.pm-battle .move-card-name { color: #fff; font-size: 14px; }
+
+.pm-battle .nds-bag-scroll { max-height: none; }
+.pm-battle .nds-bag-grid,
+.pm-battle .nds-party-grid { gap: 6px; }
+.pm-battle .nds-bag-card,
+.pm-battle .nds-party-card {
+  min-height: 44px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(36, 40, 48, 0.92);
+}
+.pm-battle .nds-party-card.current { border-color: #ffd84a; }
+
+/* Summary */
+.pm-battle .battle-deck-shell.pm-deck-summary {
+  max-height: 46dvh;
+  padding: 10px 12px 12px;
+  overflow-y: auto;
+}
+.pm-summary-box {
+  background: rgba(14, 16, 20, 0.86);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pm-summary-box .summary-title,
+.pm-summary-box .summary-detail-list,
+.pm-summary-box .summary-loot-label { color: #fff; }
+.pm-summary-box .dialogue-diamond { color: #ffd84a; }
+
+/* ---------- Mobile portrait ---------- */
+@media (max-width: 540px) {
+  .pm-battle .battle-arena-bg-img { object-position: center 35%; }
+
+  .pm-enemy-stack {
+    top: 36px;
+    width: 62vw;
+    gap: 6px;
+  }
+  .pm-player-stack {
+    top: 40%;
+    width: 64vw;
+  }
+  .pm-name { font-size: 14px; }
+  .pm-lv { font-size: 13px; }
+  .pm-label-row { gap: 6px; padding-left: 8px; }
+  .pm-label-player { padding-left: 22px; }
+  .pm-hp-track { height: 13px; }
+  .pm-under-enemy { height: 7px; }
+  .pm-under-player { height: 20px; }
+  .pm-hp-num { font-size: 14px; }
+  .pm-mini { width: 28px; height: 28px; }
+  .pm-mini-img { width: 26px; height: 26px; }
+
+  .pm-platform-enemy {
+    left: 66%;
+    top: 36%;
+    width: 58vw;
+    height: 13vw;
+  }
+  .pm-platform-enemy.wide { width: 70vw; }
+  .pm-platform-player {
+    left: 30%;
+    top: 62%;
+    width: 70vw;
+    height: 16vw;
+  }
+
+  .pm-battle .enemy-mon-sprite { width: 84px; height: 84px; }
+  .pm-battle .boss-mon-sprite { width: 100px; height: 100px; }
+  .pm-battle .arena-player-slot { left: 30%; top: 55%; }
+  .pm-battle .player-mon-sprite { width: 126px; height: 126px; }
+
+  .pm-battle .battle-deck-shell.pm-deck { max-height: 34dvh; }
+  .pm-battle .pm-command-panel { padding: 4px 8px 8px; }
+  .pm-battle .nds-root-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .pm-battle .nds-cmd-btn { min-height: 44px; }
+  .pm-battle .cmd-label { font-size: 15px; }
+  .pm-prompt-strip { padding: 4px 10px 2px; font-size: 13px; gap: 8px; }
+  .pm-prompt-log { padding: 0 10px 3px; font-size: 11px; }
+  .pm-narration-bar { min-height: 56px; padding: 12px 14px 14px; }
+  .pm-narration-text { font-size: 15px; }
+  .pm-status-pill { top: 6px; padding: 2px 6px 2px 8px; }
+}
+
+
+/* ==========================================================================
+   PORTRAIT-FIRST (390x844) PokeMMO layout + circular commands + elemental
+   move capsules + Alpha/Legendary crimson aura
+   ========================================================================== */
+
+/* Centered portrait viewport on wide screens */
+@media (min-width: 541px) {
+  .battle-vfx-backdrop.pm-battle {
+    background: #07090c;
+  }
+  .battle-vfx-shell.pm-battle-shell {
+    width: min(100vw, calc(100dvh * 390 / 844));
+    max-width: 480px;
+    margin: 0 auto;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 0 40px rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* Upper ~55% stage, lower ~45% dedicated command area */
+.pm-battle .battle-arena-viewport.pm-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: auto;
+  height: 55%;
+  overflow: hidden;
+}
+
+.pm-battle .battle-arena-bg-img { object-position: center 38%; }
+
+/* Platforms inside the portrait stage */
+.pm-platform-enemy,
+.pm-battle .pm-platform-enemy {
+  left: 66%;
+  top: 50%;
+  width: 56%;
+  height: 15%;
+}
+.pm-platform-enemy.wide,
+.pm-battle .pm-platform-enemy.wide { width: 70%; }
+
+.pm-platform-player,
+.pm-battle .pm-platform-player {
+  left: 31%;
+  top: 84%;
+  width: 66%;
+  height: 19%;
+}
+
+.pm-battle .enemy-mon-sprite { width: clamp(76px, 24vw, 112px); height: clamp(76px, 24vw, 112px); }
+.pm-battle .boss-mon-sprite { width: clamp(92px, 29vw, 132px); height: clamp(92px, 29vw, 132px); }
+.pm-battle .arena-player-slot { left: 31%; top: 70%; }
+.pm-battle .player-mon-sprite { width: clamp(116px, 36vw, 168px); height: clamp(116px, 36vw, 168px); }
+
+/* HUD inside portrait stage */
+.pm-enemy-stack,
+.pm-battle .pm-enemy-stack {
+  top: 34px;
+  width: 64%;
+  gap: 5px;
+}
+.pm-player-stack,
+.pm-battle .pm-player-stack {
+  top: 56%;
+  width: 66%;
+}
+.pm-battle .pm-name { font-size: 14px; }
+.pm-battle .pm-lv { font-size: 13px; }
+.pm-battle .pm-hp-track { height: 13px; }
+.pm-battle .pm-under-enemy { height: 7px; }
+.pm-battle .pm-under-player { height: 21px; }
+.pm-battle .pm-hp-num { font-size: 14px; }
+.pm-battle .pm-mini { width: 28px; height: 28px; }
+.pm-battle .pm-mini-img { width: 26px; height: 26px; }
+.pm-battle .pm-status-pill { top: 6px; }
+
+/* Lower command area */
+.pm-battle .battle-deck-shell.pm-deck {
+  position: absolute;
+  top: 55%;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  max-height: none;
+  height: 45%;
+  background: linear-gradient(180deg, #1b1f26 0%, #14171c 100%);
+  border-top: 2px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.pm-battle .battle-deck-shell.pm-deck-summary {
+  max-height: none;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+.pm-narration-bar {
+  position: absolute;
+  top: 55%;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  min-height: 0;
+  align-items: flex-start;
+  padding: 18px 18px;
+  background: rgba(14, 16, 20, 0.78);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pm-battle .pm-command-panel {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 10px 10px;
+  overflow-y: auto;
+}
+
+.pm-battle .pm-prompt-strip { background: rgba(255, 255, 255, 0.03); }
+
+/* Circular 4 main commands */
+.pm-circle-cmd-grid {
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+  align-items: center;
+  justify-items: center;
+  padding: 4px 0;
+}
+
+.pm-circle-cmd {
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: #ffffff;
+  -webkit-tap-highlight-color: transparent;
+}
+.pm-circle-cmd:disabled { opacity: 0.5; cursor: not-allowed; }
+.pm-circle-cmd:active:not(:disabled) .pm-circle-disc { transform: scale(0.95); }
+
+.pm-circle-disc {
+  width: clamp(76px, 21vw, 88px);
+  height: clamp(76px, 21vw, 88px);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 4px 0 rgba(0, 0, 0, 0.28),
+    0 6px 14px rgba(0, 0, 0, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.1s ease;
+  box-sizing: border-box;
+}
+.pm-circle-icon {
+  font-size: 34px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25));
+}
+.pm-circle-label {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7);
+}
+
+.pm-circle-fight .pm-circle-disc {
+  background: radial-gradient(circle at 50% 35%, #9ad6fb 0%, #78c6f7 60%, #5fb3ea 100%);
+  border: 4px solid #facc15;
+}
+.pm-circle-party .pm-circle-disc {
+  background: radial-gradient(circle at 50% 35%, #cbe6c3 0%, #b4d6ab 60%, #9cc492 100%);
+  border: 3px solid rgba(255, 255, 255, 0.7);
+}
+.pm-circle-party .pm-circle-icon { color: #2f4a2a; font-weight: 900; font-size: 38px; }
+.pm-circle-bag .pm-circle-disc {
+  background: radial-gradient(circle at 50% 35%, #cdb8f0 0%, #b59be6 60%, #9f82d6 100%);
+  border: 3px solid rgba(255, 255, 255, 0.7);
+}
+.pm-circle-flee .pm-circle-disc {
+  background: radial-gradient(circle at 50% 35%, #ffffff 0%, #eef1f5 60%, #d9dee5 100%);
+  border: 3px solid #c9d0d9;
+}
+
+/* Fight view: capsules + circular back */
+.pm-fight-view {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.pm-moves-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 10px;
+  padding: 2px 2px 0;
+}
+
+.pm-move-capsule {
+  position: relative;
+  min-height: 92px;
+  padding: 8px 12px 7px;
+  border-radius: 16px;
+  border: 3px solid var(--mv-border, #f6f0df);
+  background: linear-gradient(180deg, var(--mv-top, #efe8d4) 0%, var(--mv-bottom, #d9cfb0) 100%);
+  box-shadow:
+    0 0 8px color-mix(in srgb, var(--mv-border, #ffffff) 55%, transparent),
+    0 3px 0 rgba(0, 0, 0, 0.3),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  text-align: left;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.pm-move-capsule:active:not(:disabled) { transform: translateY(1px); }
+.pm-move-capsule:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(0.4); }
+
+.pm-move-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.pm-move-pp {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+.pm-move-name {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+  text-align: right;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8), -1px 0 0 rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pm-move-type {
+  align-self: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7);
+}
+.pm-move-eff-strip {
+  display: block;
+  margin: 2px -6px -2px;
+  padding: 3px 6px;
+  border-radius: 10px;
+  background: rgba(32, 34, 40, 0.72);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+.pm-move-capsule.eff-super .pm-move-eff-strip,
+.pm-move-capsule.eff-ultra .pm-move-eff-strip { color: #fde047; }
+.pm-move-capsule.eff-resist .pm-move-eff-strip { color: #fca5a5; }
+.pm-move-capsule.eff-immune .pm-move-eff-strip { color: #cbd5e1; }
+.pm-move-capsule.eff-status .pm-move-eff-strip { color: #dbeafe; }
+
+.pm-circle-back {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2px solid #d5dae1;
+  background: #f1f3f6;
+  color: #1f242b;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), 0 5px 10px rgba(0, 0, 0, 0.3);
+  flex-shrink: 0;
+  padding: 0;
+}
+.pm-fight-view .pm-circle-back {
+  align-self: center;
+  margin-top: 2px;
+}
+.pm-circle-back-inline {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  font-size: 20px;
+  border-radius: 50%;
+  padding: 0;
+}
+.pm-circle-back:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Alpha / Legendary Boss crimson outer aura */
+.pm-battle .pm-alpha-sprite {
+  animation: pm-alpha-pulse 1.6s ease-in-out infinite;
+}
+@keyframes pm-alpha-pulse {
+  0%, 100% {
+    filter:
+      drop-shadow(0 0 2px #ff3b3b)
+      drop-shadow(0 0 6px rgba(220, 38, 38, 0.92))
+      drop-shadow(0 0 12px rgba(185, 28, 28, 0.65));
+  }
+  50% {
+    filter:
+      drop-shadow(0 0 3px #ff3b3b)
+      drop-shadow(0 0 9px rgba(239, 68, 68, 1))
+      drop-shadow(0 0 18px rgba(185, 28, 28, 0.8));
+  }
+}
+.pm-battle .mon-hit-flash .pm-alpha-sprite {
+  animation: sprite-hit-flash 300ms steps(4);
+}
+
+@media (max-height: 700px) {
+  .pm-move-capsule { min-height: 76px; }
+  .pm-circle-disc { width: 68px; height: 68px; }
+}
+
+/* Portrait tuning: keep player HUD clear of the large foreground back sprite */
+.pm-battle .pm-player-stack {
+  top: 50%;
+  width: 50%;
+}
+.pm-battle .arena-player-slot { left: 27%; top: 73%; }
+.pm-battle .pm-platform-player { left: 27%; top: 86%; }
+.pm-battle .pm-mini-img { width: 32px; height: 24px; }
+.pm-battle .pm-mini { width: 34px; height: 28px; }
+
+.pm-battle .pm-player-stack {
+  top: 67%;
+  width: 52%;
+}
+
+
+/* ==========================================================================
+   QA polish: monochrome SVG command icons + move cards colored strictly by move.type
+   ========================================================================== */
+.pm-svg-icon {
+  display: block;
+  width: 38px;
+  height: 38px;
+}
+.pm-circle-fight .pm-svg-icon { color: #1f3b52; }
+.pm-circle-party .pm-svg-icon { color: #2f4a2a; }
+.pm-circle-bag .pm-svg-icon { color: #3b2a63; }
+.pm-circle-flee .pm-svg-icon { color: #3a414b; }
+
+/* Effectiveness classes only recolor the bottom strip text — never the card body */
+.pm-battle .pm-move-capsule {
+  background: linear-gradient(180deg, var(--mv-top, #efe8d4) 0%, var(--mv-bottom, #d9cfb0) 100%);
+  border-color: var(--mv-border, #f6f0df);
+}
+.pm-battle .pm-move-capsule .pm-move-eff-strip { color: #ffffff; }
+.pm-battle .pm-move-capsule.pm-eff-super .pm-move-eff-strip,
+.pm-battle .pm-move-capsule.pm-eff-ultra .pm-move-eff-strip { color: #fde047; }
+.pm-battle .pm-move-capsule.pm-eff-neutral .pm-move-eff-strip { color: #ffffff; }
+.pm-battle .pm-move-capsule.pm-eff-resist .pm-move-eff-strip { color: #d6c7a1; }
+.pm-battle .pm-move-capsule.pm-eff-immune .pm-move-eff-strip { color: #d8a0a0; }
+.pm-battle .pm-move-capsule.pm-eff-status .pm-move-eff-strip { color: #cfd8e6; }

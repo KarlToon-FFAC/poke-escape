@@ -96,7 +96,7 @@ export function BattleArena({
     shakeLevel === 2 ? 'arena-shake-heavy' : shakeLevel === 1 ? 'arena-shake-light' : '';
 
   return (
-    <div class={`battle-arena-viewport ${arena.atmosphereClass} ${shakeClass}`}>
+    <div class={`battle-arena-viewport pm-stage ${arena.atmosphereClass} ${shakeClass}`}>
       {/* Real Pokémon Showdown pixel-art biome backdrop */}
       <img
         src={bgUrl}
@@ -105,10 +105,10 @@ export function BattleArena({
         draggable={false}
       />
 
-      {/* Subtle warm-lantern twilight grading & vignette matching pokecamps.com */}
-      <div class="battle-arena-grading" aria-hidden="true" />
+      {/* Subtle sky-to-horizon atmosphere (kept bright, no dark tint) */}
+      <div class="battle-arena-grading pm-atmosphere" aria-hidden="true" />
 
-      {/* Gentle ambient fireflies / light motes */}
+      {/* Gentle ambient light motes */}
       <div class="battle-motes-layer" aria-hidden="true">
         {AMBIENT_MOTES.map((m, i) => (
           <span
@@ -117,15 +117,30 @@ export function BattleArena({
             style={{
               left: m.left,
               top: m.top,
-              width: `${m.size}px`,
-              height: `${m.size}px`,
+              width: m.size + 'px',
+              height: m.size + 'px',
               background: arena.moteColor,
-              boxShadow: `0 0 8px 2px ${arena.moteGlow}`,
+              boxShadow: '0 0 8px 2px ' + arena.moteGlow,
               animationDelay: m.delay,
               animationDuration: m.dur,
             }}
           />
         ))}
+      </div>
+
+      {/* PokeMMO-style 3D elliptical battle platforms */}
+      <div
+        class={'pm-platform pm-platform-enemy pm-platform-' + arena.id + (enemies.length >= 3 ? ' wide' : '')}
+        aria-hidden="true"
+      >
+        <span class="pm-platform-shadow" />
+        <span class="pm-platform-rim" />
+        <span class="pm-platform-top" />
+      </div>
+      <div class={'pm-platform pm-platform-player pm-platform-' + arena.id} aria-hidden="true">
+        <span class="pm-platform-shadow" />
+        <span class="pm-platform-rim" />
+        <span class="pm-platform-top" />
       </div>
 
       {/* Enemy Team Formation (Top-Right, supports 1v1 ~ 4v4 clickable target selection) */}
@@ -146,15 +161,15 @@ export function BattleArena({
             <button
               key={en.entityId}
               type="button"
-              class={`arena-enemy-slot ${isSelected ? 'targeted' : ''} ${isDead ? 'fainted' : ''} ${en.isLegendaryBoss ? 'boss-slot' : ''} ${isHit ? 'mon-hit-flash' : ''} ${isLunging ? 'mon-enemy-lunge' : ''} ${isHiddenByBall ? 'mon-in-ball' : ''}`}
+              class={`arena-enemy-slot ${isSelected ? 'targeted' : ''} ${isDead ? 'fainted' : ''} ${en.isLegendaryBoss ? 'boss-slot' : ''} ${en.pokemon.isAlpha || en.isLegendaryBoss || en.isLeader ? 'pm-alpha-aura' : ''} ${isHit ? 'mon-hit-flash' : ''} ${isLunging ? 'mon-enemy-lunge' : ''} ${isHiddenByBall ? 'mon-in-ball' : ''}`}
               style={{ left: `${pos.xPct}%`, top: `${pos.yPct}%` }}
               onClick={() => !isDead && onSelectEnemy(en.entityId)}
               title={`锁定目标：${sp.cnName} Lv.${en.pokemon.level}`}
             >
               {/* Crisp golden target reticle when selected in multi-enemy or active battle */}
               {isSelected && !isDead && (
-                <span class="arena-target-reticle" aria-hidden="true">
-                  ◆
+                <span class="arena-target-reticle pm-target-marker" aria-hidden="true">
+                  ▼
                 </span>
               )}
 
@@ -171,7 +186,7 @@ export function BattleArena({
                 side="front"
                 isShiny={en.pokemon.isShiny}
                 alt={sp.cnName}
-                className={`battle-mon-sprite enemy-mon-sprite ${en.isLegendaryBoss ? 'boss-mon-sprite' : ''}`}
+                className={`battle-mon-sprite enemy-mon-sprite ${en.isLegendaryBoss ? 'boss-mon-sprite' : ''} ${en.pokemon.isAlpha || en.isLegendaryBoss || en.isLeader ? 'pm-alpha-sprite' : ''}`}
               />
             </button>
           );

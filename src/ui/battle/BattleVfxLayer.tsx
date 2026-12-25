@@ -53,20 +53,26 @@ export interface BattleVfxLayerProps {
  */
 export function getEnemySlotAnchor(index: number, count: number): { xPct: number; yPct: number } {
   const safeCount = Math.max(1, count);
-  if (safeCount === 1) return { xPct: 72, yPct: 37 };
+  if (safeCount === 1) return { xPct: 67, yPct: 40 };
   if (safeCount === 2) {
-    return index === 0 ? { xPct: 62, yPct: 34 } : { xPct: 81, yPct: 41 };
+    return index === 0 ? { xPct: 60, yPct: 39 } : { xPct: 74, yPct: 41 };
   }
-  const span = 38;
-  const startX = 53;
-  const stepX = span / (safeCount - 1);
-  return {
-    xPct: Math.round(startX + index * stepX),
-    yPct: index % 2 === 0 ? 33 : 42,
-  };
+  if (safeCount === 3) {
+    return [
+      { xPct: 56, yPct: 39 },
+      { xPct: 67, yPct: 42 },
+      { xPct: 78, yPct: 39 },
+    ][index] ?? { xPct: 67, yPct: 40 };
+  }
+  return [
+    { xPct: 54, yPct: 38 },
+    { xPct: 63, yPct: 42 },
+    { xPct: 72, yPct: 38 },
+    { xPct: 81, yPct: 42 },
+  ][index] ?? { xPct: 67, yPct: 40 };
 }
 
-export const PLAYER_ANCHOR = { xPct: 26, yPct: 72 } as const;
+export const PLAYER_ANCHOR = { xPct: 27, yPct: 73 } as const;
 
 export function BattleVfxLayer({
   skillVfx,

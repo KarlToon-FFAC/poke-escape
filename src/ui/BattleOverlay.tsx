@@ -9,6 +9,7 @@ import {
 import { getSpeciesSafe } from '../game/state/coreAdapter';
 import { gameStore, type UIStateSnapshot } from '../game/state/gameStore';
 import { BattleArena } from './battle/BattleArena';
+import { buildEncounterOpeningText } from './battle/encounterText';
 import {
   getEffectivenessBadge,
   getElementalVfx,
@@ -576,51 +577,40 @@ export function BattleOverlay({ st }: { st: UIStateSnapshot }) {
   const recentLogs = session.logs.slice(-4).reverse();
 
   return (
-    <div class="battle-vfx-backdrop">
-      <div class="battle-vfx-shell">
-        {/* Compact Slate-Gold Top Header Bar */}
-        <header class="battle-vfx-topbar">
-          <div class="battle-topbar-left">
-            <span class="battle-scale-badge">{session.state.coopScale}</span>
-            <span class="battle-biome-badge">
-              {req.isBoss ? '👑 神兽圣战' : req.isElite ? '⚡ 精英遭遇' : '◆ 野外遭遇'} · {arena.label}
+    <div class="battle-vfx-backdrop pm-battle">
+      <div class="battle-vfx-shell pm-battle-shell">
+        {/* Minimal Top-Center Status Pill: 20s turn timer + BGM/SFX toggles */}
+        <div class="pm-status-pill" role="group" aria-label="回合倒计时与音频开关">
+          {!isEnded && (
+            <span class="pm-timer" title="同时选招倒计时">
+              <span class="pm-timer-icon" aria-hidden="true">⏱</span>
+              <span class="pm-timer-sec">{Math.ceil(remainingMs / 1000)}s</span>
+              <span class="pm-timer-track" aria-hidden="true">
+                <span class="pm-timer-fill" style={{ width: countdownPct + '%' }} />
+              </span>
             </span>
-            <span class="battle-turn-badge">T{session.state.turn}</span>
-          </div>
-
-          <div class="battle-topbar-right">
-            {!isEnded && (
-              <div class="battle-countdown-pill" title="同时选招倒计时">
-                <div class="battle-countdown-track">
-                  <div class="battle-countdown-fill" style={{ width: `${countdownPct}%` }} />
-                </div>
-                <span class="battle-countdown-sec">{Math.ceil(remainingMs / 1000)}s</span>
-              </div>
-            )}
-            <div class="battle-audio-controls" role="group" aria-label="音频开关">
-              <button
-                type="button"
-                class={`battle-audio-pill ${audioSettings.bgmEnabled ? '' : 'is-muted'}`}
-                onClick={handleToggleBgm}
-                title={audioSettings.bgmEnabled ? '关闭背景音乐 (BGM)' : '开启背景音乐 (BGM)'}
-                aria-pressed={audioSettings.bgmEnabled}
-              >
-                <span class="battle-audio-icon">{audioSettings.bgmEnabled ? '🎵' : '🔇'}</span>
-                <span class="battle-audio-label">BGM</span>
-              </button>
-              <button
-                type="button"
-                class={`battle-audio-pill ${audioSettings.sfxEnabled ? '' : 'is-muted'}`}
-                onClick={handleToggleSfx}
-                title={audioSettings.sfxEnabled ? '关闭音效 (SFX)' : '开启音效 (SFX)'}
-                aria-pressed={audioSettings.sfxEnabled}
-              >
-                <span class="battle-audio-icon">{audioSettings.sfxEnabled ? '🔊' : '🔇'}</span>
-                <span class="battle-audio-label">SFX</span>
-              </button>
-            </div>
-          </div>
-        </header>
+          )}
+          <button
+            type="button"
+            class={'pm-audio-btn ' + (audioSettings.bgmEnabled ? '' : 'is-muted')}
+            onClick={handleToggleBgm}
+            title={audioSettings.bgmEnabled ? '关闭背景音乐 (BGM)' : '开启背景音乐 (BGM)'}
+            aria-pressed={audioSettings.bgmEnabled}
+            aria-label="背景音乐开关"
+          >
+            {audioSettings.bgmEnabled ? '🎵' : '🔇'}
+          </button>
+          <button
+            type="button"
+            class={'pm-audio-btn ' + (audioSettings.sfxEnabled ? '' : 'is-muted')}
+            onClick={handleToggleSfx}
+            title={audioSettings.sfxEnabled ? '关闭音效 (SFX)' : '开启音效 (SFX)'}
+            aria-pressed={audioSettings.sfxEnabled}
+            aria-label="音效开关"
+          >
+            {audioSettings.sfxEnabled ? '🔊' : '🔇'}
+          </button>
+        </div>
 
         {/* Upper Viewport: Authentic Pixel-Art Biome Arena + Sprites + VFX + NDS Nameplates */}
         <BattleArena
@@ -661,7 +651,7 @@ export function BattleOverlay({ st }: { st: UIStateSnapshot }) {
           onChangeView={setCmdView}
           isBusy={isBusy}
           isBoss={req.isBoss}
-          encounterName={req.cnName}
+          encounterName={buildEncounterOpeningText(enemies.map((e) => e.pokemon.dexId), Boolean(req.isBoss || primaryEnemy?.isLegendaryBoss))}
           activeMon={activeMon}
           party={playerSlot?.party ?? []}
           activeSlotIndex={playerSlot?.activeSlotIndex ?? 0}
@@ -669,6 +659,7 @@ export function BattleOverlay({ st }: { st: UIStateSnapshot }) {
           itemCounts={itemCounts}
           recentLogs={recentLogs}
           narrationOverride={narrationOverride}
+          turn={session.state.turn}
           postSummary={st.battlePostSummary}
           onUseMove={handleUseMove}
           onThrowBall={handleThrowBall}
