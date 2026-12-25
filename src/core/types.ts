@@ -216,6 +216,19 @@ export const HIDEOUT_DECOR_IDS: readonly HideoutDecorId[] = [
 
 export type BossSpeciesId = 144 | 145 | 146 | 150;
 
+export type BossKeyItemId =
+  | 'key_frost_seal'
+  | 'key_thunder_seal'
+  | 'key_flame_seal'
+  | 'key_mewtwo_card';
+
+export const BOSS_KEY_BY_SPECIES: Readonly<Record<BossSpeciesId, BossKeyItemId>> = {
+  144: 'key_frost_seal',
+  145: 'key_thunder_seal',
+  146: 'key_flame_seal',
+  150: 'key_mewtwo_card',
+};
+
 export interface MapZone {
   zoneId: string;
   name: string;
@@ -239,6 +252,8 @@ export interface BossSpawn {
   zoneId: string;
   x: number;
   y: number;
+  /** Required Boss chamber keycard or seal key item ID (e.g. key_frost_seal). */
+  requiredKeyItemId?: BossKeyItemId | string;
 }
 
 export interface LootPoint {
