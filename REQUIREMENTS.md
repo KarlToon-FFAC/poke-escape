@@ -275,3 +275,4 @@
 - PE-052 README 开头仍引用旧公开状态。派 Note 仅注记暂停快照和历史版本差异，Test 在无实际数据的本地运行现有单测，不改代码。
 - PE-052 Note 已交，Test 57/57通过。Build静态检查通过，临时 Vite 目录已失效，仓库原有 node_modules 是历史链接。派 Build2 仅在独立临时目录准备 Vite 并校验，不改仓库。
 - PE-052 Stage归档范围核准。1372个变更文件，含暂停中成果和运行依赖。排除71个重复dist-aurora产物，未发现真实密钥、存档或超限文件。历史node_modules符号链接保留。Build2用独立临时Vite 6.4.6构建成功，57/57测试通过，未恢复联验和发布。派Push提交本清单及其余已暂存内容，仅推送feat/aurora-rebuild并核对SHA。
+- PE-052 归档验收完成。GitHub feat/aurora-rebuild 的开发快照 54a7b4a 与本地提交一致，包含此前 fc8b921 及 1372 项文件变更。main 与 docs/voxel-2-5d 均保持原提交。仅上库，无部署；新版前端包约 1 MB，浏览器与联机联验仍暂停。
