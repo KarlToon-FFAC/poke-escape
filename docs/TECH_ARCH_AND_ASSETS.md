@@ -265,6 +265,74 @@ export function drawMinimap(
 }
 ```
 
+
+### 1.6 多层瓦片地图管线（Tiled `.tmj` / 结构化多图层 Tilemap）
+
+翠叶林湾与藏身处共用同一套 16×16 图层约定。地图源文件使用 Tiled 导出的 `.tmj`。本节与 §1.5 的视口裁剪、32×32 chunk、预烘焙小地图兼容：裁剪仍按相机视口进行；chunk 只开关装饰物与碰撞体；小地图使用预烘焙底图，不为任何一层再开第二路 Tilemap 相机。
+
+#### 1.6.1 六层标准图层与 Phaser 3 depth
+
+| 顺序 | 图层名 | 内容 | 建议 depth | 碰撞 / 属性 |
+| --- | --- | --- | --- | --- |
+| 1 | `ground` | 基础草地、土路/石路、木桥底面 | 0 | 默认可走；桥面可走 |
+| 2 | `water_anim` | 水域自动拼接岸线 + 2–4 帧水面波纹 | 1 | 默认不可走，冲浪等能力另判 |
+| 3 | `ledge_cliff` | 高地断崖与单向跳崖坡 | 2 | 自定义属性 `jumpDir`: `down` \| `left` \| `right` \| `up`；反方向不可通过 |
+| 4 | `tall_grass` | 成片高草丛 | 3 | 可走；进入时触发半身遮挡与摇曳 |
+| 5 | `props_collide` | 树干底座、木屋主体、遗迹石柱、围栏、路牌、果树、补给箱 | 10 + Y-sort | 实体碰撞；按脚底 y 排序 |
+| 6 | `canopy_overhead` | 树冠、屋檐、遗迹拱顶 | 1000 | 无碰撞，只做头顶遮挡 |
+
+角色本体 depth 建议为 `20 + y`，保证站在道具前后关系正确，同时始终低于 `canopy_overhead`。高草前景遮挡片 depth 为角色 depth + 1，但仍低于树冠层。
+
+```ts
+// src/world/tile-layers.ts
+export const LAYER_DEPTH = {
+  ground: 0,
+  water_anim: 1,
+  ledge_cliff: 2,
+  tall_grass: 3,
+  props_collide: 10,
+  actorBase: 20,
+  canopy_overhead: 1000,
+} as const;
+
+export type JumpDir = 'down' | 'left' | 'right' | 'up';
+```
+
+#### 1.6.2 四个核心地形表现
+
+1. **走入高草半身遮挡**
+   - 角色脚底所在格属于 `tall_grass` 时，在脚下生成前景草叶遮挡片，盖住角色下半身。
+   - 同时播放 2–3 帧草叶摇曳，或喷出少量草叶粒子。离开高草后移除遮挡片。
+   - 遮挡片使用 §3.3.1 的草丛素材或同色板加高片，不用纯色矩形。
+
+2. **树冠头顶遮挡**
+   - `canopy_overhead` 的 depth 固定为 1000，高于角色与高草遮挡片。
+   - 角色走进树冠、屋檐或遗迹拱顶下方时，被该层自然盖住，不改角色自身透明度。
+
+3. **单向跳崖动画**
+   - 碰撞检测读取 `ledge_cliff` 的 `jumpDir`。
+   - 仅当玩家朝允许方向持续推摇杆/方向键时触发：短暂关闭与该 ledge 的碰撞，用抛物线 Tween 跳到落点，脚底单独画椭圆影子，落地播放扬尘与音效，然后恢复碰撞。
+   - 从反方向靠近时保持阻挡，不能跳回。
+
+4. **水面帧动画**
+   - 优先读取 Tiled `.tmj` 内嵌的 tile animation 帧数据。
+   - 若导出数据不方便直接驱动，则用全局瓦片帧同步器，以 **2–3Hz** 切换 `water_anim` 的 2–4 帧，避免每格单独计时。
+   - 岸线使用 Autotile：优先 16-tile 位掩码；需要更完整转角时再用 Blob/47-tile。岸线静态帧与水面动画帧分开，避免岸线跟着闪。
+
+```ts
+// src/world/ledge-jump.ts
+export function canHopLedge(moveDir: JumpDir, jumpDir: JumpDir): boolean {
+  return moveDir === jumpDir;
+}
+```
+
+#### 1.6.3 与 §1.5 大地图性能方案的兼容
+
+- 六层都是同一张 Tilemap 的图层，继续使用 Phaser 视口裁剪和 `cullPaddingX/Y`，不为水面或树冠另开相机。
+- 32×32 chunk 管理的是 `props_collide` 装饰、碰撞体、刷新点；`ground` / `water_anim` 仍由视口裁剪负责。
+- 预烘焙小地图只烘焙地形分区色与岸线轮廓，动态标记层再叠加玩家、撤离点与 Boss 信号。水面动画不进入小地图逐帧刷新。
+- 藏身处地图尺寸小于翠叶林湾，但仍使用同一六层与 depth 约定，避免两套渲染规则。
+
 ## 2. 1–4 人 PvE 合作联机架构
 
 由于项目默认部署在 **GitHub Pages（纯静态托管，无后端服务器）**，联机架构必须做到：**Phase 1 单机零依赖立即可玩，Phase 2 无缝接入 1–4 人合作，且核心玩法逻辑零重写**。
@@ -586,7 +654,50 @@ export async function fetchPmdPokemon(dexId: number, outDir: string) {
 | 音效 SFX | **Interface Sounds** | <https://kenney.nl/assets/interface-sounds> | CC0 | 菜单切换、选招锁定、20s 倒计时滴答、撤离信标激活 |
 | 音效 SFX | **Digital Audio** | <https://kenney.nl/assets/digital-audio> | CC0 | 复古 NDS/像素风状态异常、属性升降、捕获成功提示音 |
 
-> 补充说明：调研阶段同时检索了 OpenGameArt 与 itch.io 上的 CC0 像素森林瓦片包，但两站对自动化抓取存在 Cloudflare / 403 拦截；而 Kenney.nl 全部 12 套素材包均无拦截、统一 16×16 网格体系且打包下载清晰，**MVP 阶段统一以 Kenney CC0 作为地图瓦片、UI 与音效基线**即可实现极高美术一致性。
+> 补充说明：Kenney CC0 适合作为 UI、音效与部分道具基线，但其样张偏通用俯视/扁平风，**不足以单独承担正统宝可梦 / NDS 日式 RPG 地形质感**。更接近该质感的补充包见 §3.3.1。OpenGameArt 页面本次（2026-12-25）用 `curl` 实测可返回 HTTP 200；itch.io 的 Pixel-boy 页面同样返回 HTTP 200，但部分抓取通道可能遇到 Cloudflare 403，下载以页面或 GitHub 源文件为准。
+
+
+#### 3.3.1 正统日式 RPG / NDS 质感俯视瓦片与藏身处素材（2026-12-25 实测）
+
+目标元素：树林（树干与树冠分离）、成片高草、单向跳崖坡（Ledge）、水域岸线、木桥、石路/土路、花丛、果树、木屋、遗迹石柱、围栏、路牌、补给箱/道具球；以及藏身处（Hideout）的营地/小镇、室内设施与商人站位。
+
+| 素材包 | 实测页面 / 文件 | HTTP | 许可 | 实测看到的可用元素 | 定位 |
+| --- | --- | --- | --- | --- | --- |
+| **Pixel-boy Ninja Adventure** | 页面 <https://pixel-boy.itch.io/ninja-adventure-asset-pack>；源码仓 <https://github.com/pixel-boy/NinjaAdventure>；图集 `content/map/tileset_floor.png`（352×417）、`tileset_village_abandoned.png`（320×192）、`tileset_animated.png`（64×64）、`content/destroyable/grass.png`（16×16）、`crate.png`（14×15） | 页面与 raw 文件均为 200 | itch 页面写明 **Creative Commons Zero (CC0)**。GitHub 仓库本身没有单独 LICENSE 文件，许可依据以 itch 页面声明为准 | 村庄图集含树木、木屋、围栏、路牌、箱子、花丛、水面；`tileset_floor.png` 含草地/土路及岸线式地形拼接；`tileset_animated.png` 为水面类动画帧；`grass.png` 为 16×16 草丛 | **主推荐的 CC0 日式俯视补充包**。树冠/树干未拆成独立图层文件，需在导入时按像素区域切分到 `props_collide` 与 `canopy_overhead` |
+| **ArMM1998 Zelda-like tilesets and sprites** | 页面 <https://opengameart.org/content/zelda-like-tilesets-and-sprites>；下载 <https://opengameart.org/sites/default/files/gfx_3.zip> | 页面与 zip 均为 200 | 页面标注 **CC0** | zip 内 `gfx/Overworld.png`、`objects.png`、`Inner.png`、`cave.png`。`objects.png` 含木屋、帐篷、摊位、围栏、木桥、箱子、树木、石构；`Inner.png` 含室内地板、床、柜台、柜子，适合藏身处室内 | **CC0 家园/营地补充**。Overworld 预览是成图场景，导入时从 objects / Inner 切片，不把整张场景图当瓦片图集 |
+| **Gassasin 16x16 Tileset (Pokemon/Zelda style)** | 页面 <https://opengameart.org/content/16xx16-tileset-pokemonzelda-styled>；下载 <https://opengameart.org/sites/default/files/16x16RetroTileset.zip>（内含 `PokemonLike.png`，640×640） | 页面与 zip 均为 200 | 页面标注 **CC-BY 3.0**，使用时必须署名作者 Gassasin | 图集含树木、高草感草地、断崖/台阶、木桥、石路、花、木屋、围栏、帐篷、箱子、室内与水面 | **风格最接近宝可梦俯视，但不是 CC0**。可作为风格参考与署名后的补充源，不替代 CC0 主包 |
+| **inkBubi [Free Sample] 16x16 Pixel Forest Tileset** | 页面 <https://opengameart.org/content/free-sample-16x16-pixel-forest-tileset-%E2%80%93-top-down-rpg-style>；下载 <https://opengameart.org/sites/default/files/seasons_of_forest_free_v1_1.zip> | 页面与 zip 均为 200 | zip 内 `license.txt` 写明 **CC0** | `trees.png`（整树，含树干与树冠，未分文件）、`grass_deep_water.png`（草地-深水岸线拼接）、`grass_dirt.png`（草地-土路过渡）、`bushes.png`、`stones.png` | 森林、岸线、土路补充。样张是免费 sample，完整季相包在作者 itch 页，未纳入本次下载核验 |
+| **Kenney Roguelike/RPG pack** | <https://kenney.nl/assets/roguelike-rpg-pack> | 200 | **CC0**，页面标注 16×16 | 通用 16×16 地形、道具 | 补缺与 UI 周边，不作为主画风 |
+| **Kenney Tiny Town** | <https://kenney.nl/assets/tiny-town> | 200 | **CC0**，16×16 | 样张含房屋、围栏、树木、城堡、路牌 | 藏身处小镇建筑与围栏的补充，画风比 Ninja Adventure 更扁平 |
+| **Kenney Tiny Dungeon** | <https://kenney.nl/assets/tiny-dungeon> | 200 | **CC0**，16×16 | 样张含石墙、宝箱、木桶、柱状遗迹物件 | 遗迹石柱、储物箱补充 |
+
+**元素映射（现成素材 vs 同色板微调）**：
+
+| 目标元素 | 现成来源 | 缺口处理 |
+| --- | --- | --- |
+| 树林（树干 + 树冠） | Ninja Adventure 村庄图集、inkBubi `trees.png`、Gassasin 图集 | 现成树多为整棵。导入时把树干切到 `props_collide`，树冠切到 `canopy_overhead`，不新画纯色块 |
+| 成片高草 | Ninja Adventure `destroyable/grass.png`；Gassasin 草地 | 前景遮挡片若不够高，用同一草丛色板把下半截草叶加高成 16×16 遮挡片 |
+| 单向跳崖 Ledge | Gassasin 图集可见断崖/台阶；Kenney 有断崖类地形但风格不统一 | 经典宝可梦单向跳崖边若没有独立方向片，用已有断崖边缘做同色板 16×16 微调，并在 Tiled 写 `jumpDir`。禁止纯色色块占位 |
+| 水域岸线 | Ninja Adventure `tileset_floor.png` / `tileset_animated.png`；inkBubi `grass_deep_water.png` | 动画帧不足 2–4 帧时，用同色板平移高光补帧 |
+| 木桥、石路/土路 | Zelda-like `objects.png`、Gassasin、inkBubi `grass_dirt.png`、Ninja Adventure 地面 | 直接切片 |
+| 花丛、果树 | Ninja Adventure 花丛与树木；Gassasin 花 | 果树若无独立果实层，在现有树冠上用同色板点果实 |
+| 木屋、围栏、路牌、箱子 | Ninja Adventure、Zelda-like objects、Kenney Tiny Town、Gassasin | 直接切片 |
+| 遗迹石柱 | Kenney Tiny Dungeon、Zelda-like 石构 | 直接切片或同色板微调 |
+| 补给箱 / 道具球 | Ninja Adventure `crate.png`、Tiny Dungeon 宝箱、Zelda-like 箱子 | 宝可梦补给球箱用现有箱子同色板加球形标记，禁止纯色占位 |
+
+**藏身处（Hideout）素材映射**：
+
+| 家园内容 | 建议素材 | 说明 |
+| --- | --- | --- |
+| 营地 / 小镇地面、木屋、围栏 | Ninja Adventure 村庄图集；Kenney Tiny Town；Zelda-like `objects.png` | 藏身处户外 |
+| 帐篷、摊位、牧场围栏 | Zelda-like `objects.png`（帐篷、摊位、围栏）；Gassasin 帐篷与围栏 | 营地与牧场 |
+| 室内地板、柜台、柜子、床 | Zelda-like `Inner.png`；Gassasin 室内 | 治疗站/宝可梦中心、储物、工坊室内 |
+| 储物柜 / 补给箱 | Zelda-like 箱子、Tiny Dungeon 宝箱、Ninja Adventure crate | 储物柜与仓库 |
+| 工坊工作台、训练场 | Inner 柜台与家具 + 围栏围出训练场 | 缺专用器械时用同色板在现有家具上微调，不用纯色块 |
+| 情报台 | 路牌、柜台、书架类室内物件 | 情报站 |
+| 4 位商人 NPC | 家园场景用站位标记；角色行走图仍优先 PMD 俯视图或后续选定的 CC0 角色，不把未核验的角色包写进必用清单 | 商人：护林员·阿凯、古董收藏家·梅姨、战术教官·铁山、基因研究员·林博士 |
+
+设施命名对照：脚手架与交互类型使用任务口径 **宝可梦中心 / 牧场电脑 / 工坊 / 训练场 / 储物柜 / 情报台**；设计稿中的对应名称是治疗站、精灵电脑与仓库、培育屋、特训道场、工作台、情报站。类型层用稳定英文 id，显示名可映射。
 
 ### 3.4 资产清单 `asset-manifest.json` 与懒加载缓存管线
 
