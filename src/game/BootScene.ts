@@ -2,42 +2,43 @@ import Phaser from 'phaser';
 import { PMD_SPECIES, pmdSheetKey, registerPmdAnimations } from './assets/pmdRegistry';
 import { gameStore, type ActiveSceneId } from './state/gameStore';
 
+const BASE = import.meta.env.BASE_URL ?? './';
+
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('boot');
   }
 
   preload(): void {
-    this.cameras.main.setBackgroundColor('#84d49c');
-    gameStore.setBootProgress(0.05, '正在加载 GBA 像素瓦片与精灵...');
+    this.cameras.main.setBackgroundColor('#73cda4');
+    gameStore.setBootProgress(0.05, '正在加载 GBA 火红/叶绿 像素图集...');
 
     this.load.on('progress', (v: number) => {
-      gameStore.setBootProgress(v, `正在加载像素素材... ${Math.round(v * 100)}%`);
+      gameStore.setBootProgress(v, `正在加载本地像素素材... ${Math.round(v * 100)}%`);
     });
 
     this.load.on('complete', () => {
-      gameStore.setBootProgress(1, '准备进入翠叶林湾营地...');
+      gameStore.setBootProgress(1, '准备进入营地 Aurora...');
     });
 
-    // Tilesets (loaded as spritesheets so we can use them both in Tilemaps and as individual Sprites)
-    this.load.spritesheet('overworld', 'assets/tilesets/overworld.png', { frameWidth: 16, frameHeight: 16 });
-    this.load.spritesheet('poke_extras', 'assets/tilesets/poke_extras.png', { frameWidth: 16, frameHeight: 16 });
-    this.load.spritesheet('objects', 'assets/tilesets/objects.png', { frameWidth: 16, frameHeight: 16 });
-    this.load.spritesheet('hideout_buildings', 'assets/tilesets/hideout_buildings.png', {
-      frameWidth: 48,
-      frameHeight: 48,
+    // Authentic GBA FireRed/LeafGreen (pret/pokefirered) local tilesets & 64x64 buildings
+    this.load.spritesheet('overworld', `${BASE}assets/frlg/overworld.png`, { frameWidth: 16, frameHeight: 16 });
+    this.load.spritesheet('poke_extras', `${BASE}assets/frlg/poke_extras.png`, { frameWidth: 16, frameHeight: 16 });
+    this.load.spritesheet('hideout_buildings', `${BASE}assets/frlg/hideout_buildings.png`, {
+      frameWidth: 64,
+      frameHeight: 64,
     });
 
-    // Trainer & 4 Merchant NPCs (16x32 per frame)
-    this.load.spritesheet('trainer', 'assets/sprites/trainer.png', { frameWidth: 16, frameHeight: 32 });
+    // Trainer & 4 Merchant NPCs (16x32 per frame, local)
+    this.load.spritesheet('trainer', `${BASE}assets/sprites/trainer.png`, { frameWidth: 16, frameHeight: 32 });
     for (const m of ['merchant_akai', 'merchant_mei', 'merchant_tieshan', 'merchant_lin']) {
-      this.load.spritesheet(m, `assets/sprites/${m}.png`, { frameWidth: 16, frameHeight: 32 });
+      this.load.spritesheet(m, `${BASE}assets/sprites/${m}.png`, { frameWidth: 16, frameHeight: 32 });
     }
 
-    // 18 Gen 1 PMD SpriteCollab species (including Abra line & 4 Legendary Bosses)
+    // All 42 MVP (+4 legacy) Gen 1 PMD SpriteCollab species, 100% local in public/assets/pmd/
     for (const sp of PMD_SPECIES) {
-      this.load.text(`pmd_xml_${sp.dexId}`, `assets/pmd/${sp.paddedId}/AnimData.xml`);
-      this.load.spritesheet(pmdSheetKey(sp.dexId), `assets/pmd/${sp.paddedId}/Walk-Anim.png`, {
+      this.load.text(`pmd_xml_${sp.dexId}`, `${BASE}assets/pmd/${sp.paddedId}/AnimData.xml`);
+      this.load.spritesheet(pmdSheetKey(sp.dexId), `${BASE}assets/pmd/${sp.paddedId}/Walk-Anim.png`, {
         frameWidth: sp.walkFrameWidth,
         frameHeight: sp.walkFrameHeight,
       });
@@ -48,7 +49,6 @@ export class BootScene extends Phaser.Scene {
     this.registerTrainerAnims();
     registerPmdAnimations(this);
 
-    // Wire scene switcher
     gameStore.bindSceneSwitch((target: ActiveSceneId) => {
       if (target === 'raid') {
         if (this.scene.isActive('hideout')) this.scene.stop('hideout');

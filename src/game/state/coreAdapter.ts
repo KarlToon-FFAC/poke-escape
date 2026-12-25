@@ -95,15 +95,14 @@ export function getBattleSpriteUrls(
   side: 'front' | 'back',
   isShiny = false,
 ): { animated: string; staticPng: string; localFallback: string } {
-  const base = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white';
-  const backSeg = side === 'back' ? 'back/' : '';
-  const shinySeg = isShiny ? 'shiny/' : '';
   const pmdDex = resolvePmdSpriteDexId(dexId);
   const padded = String(pmdDex).padStart(4, '0');
   const viteBase = (import.meta.env?.BASE_URL ?? '/').replace(/\/+$/, '/');
+  const animDir = isShiny ? `shiny-${side}` : side;
+  const staticDir = `${side}-static`;
   return {
-    animated: `${base}/animated/${backSeg}${shinySeg}${dexId}.gif`,
-    staticPng: `${base}/${backSeg}${shinySeg}${dexId}.png`,
+    animated: `${viteBase}assets/battle-sprites/${animDir}/${dexId}.gif`,
+    staticPng: `${viteBase}assets/battle-sprites/${staticDir}/${dexId}.png`,
     localFallback: `${viteBase}assets/pmd/${padded}/Walk-Anim.png`,
   };
 }

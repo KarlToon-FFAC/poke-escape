@@ -115,9 +115,9 @@ function WorkerAssignmentPanel({
 
 
 const PC_ICON_URL = (dexId: number) =>
-  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/${dexId}.png`;
+  `${import.meta.env.BASE_URL ?? './'}assets/battle-sprites/icon/${dexId}.png`;
 const PC_SPRITE_URL = (dexId: number) =>
-  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${dexId}.png`;
+  `${import.meta.env.BASE_URL ?? './'}assets/battle-sprites/front-static/${dexId}.png`;
 
 function RanchPcBoxView({ st }: { st: UIStateSnapshot }) {
   const party = st.save.payload.party;
