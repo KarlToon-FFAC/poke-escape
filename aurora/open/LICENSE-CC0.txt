@@ -1,0 +1,23 @@
+Kenney — Tiny Town (1.1) & Tiny Dungeon
+
+Created/distributed by Kenney (https://www.kenney.nl)
+Official asset pages:
+  - https://kenney.nl/assets/tiny-town
+  - https://kenney.nl/assets/tiny-dungeon
+
+------------------------------------------------------------------------
+
+License: Creative Commons Zero, CC0 1.0 Universal (Public Domain)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+You can copy, modify, distribute, and use these tiles for personal,
+educational, and commercial purposes, even without asking permission.
+Support by crediting 'Kenney' or 'www.kenney.nl' (voluntary, not required).
+
+Note: The upstream mirror repository's root LICENSE.txt (from shorepine/kenney,
+commit 3694c6879e487c108f55677be7dd2ca75b07cc3b) reproduces Kenney's standard
+CC0 1.0 Universal declaration, and both official Kenney asset pages and
+official preview sheets explicitly display CC0 1.0.
+
+This project (poke-escape) remains strictly free, non-commercial, and without
+ads or donations, and complies with takedown requests if raised.

@@ -1,0 +1,26 @@
+Asset Attribution & License Notices (PE-011A)
+=============================================
+
+[Selected Output: aurora/freeart/meadow.png]
+Title: Monster Taming Game Essentials - MyPixelWorld Special Packs #01 (backgrounds/background1.png)
+Author: scarloxy
+Source: https://scarloxy.itch.io/mpwsp01
+License: Creative Commons Attribution v4.0 International (CC BY 4.0)
+License URL: https://creativecommons.org/licenses/by/4.0/
+AI Statement: No generative AI was used (per itch.io page metadata).
+Author Note: "In this case, this pack is fully original and can be used commercially."
+Changes Made: None (unmodified byte-for-byte copy of MPWSP01.zip -> backgrounds/background1.png).
+Credit Line: "Battle background 'meadow.png' by scarloxy (MyPixelWorld Special Packs #01, https://scarloxy.itch.io/mpwsp01), licensed under CC BY 4.0."
+
+[Also Fetched / Archived Candidate: aurora/freeart/candidates/willibab/]
+Title: Willibab's Free Pixel Battle Backgrounds (Additions/Forest_01.png, Forest_02.png)
+Author: Willibab (Monsteretrope)
+Source: https://willibab.itch.io/willibabs-free-pixel-battle-backgrounds
+License: Custom Free License (see aurora/freeart/candidates/willibab/Readme.txt)
+- Free to Use in Personal and Commercial Projects.
+- Free to Edit or Modify Assets.
+- CANNOT resell these assets.
+- CANNOT claim assets as your own.
+- Credit Willibab or Monsteretrope.
+AI Statement: No generative AI was used (per itch.io page metadata).
+Changes Made: None.
