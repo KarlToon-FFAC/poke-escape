@@ -165,6 +165,106 @@ export interface SaveSchemaV1 {
 
 ---
 
+
+### 1.5 大地图（120×120 ~ 160×160 瓦片）Web + 手机端性能保障
+
+MVP 首图按 **120×120 ~ 160×160** 个 16px 瓦片规划，对应世界像素 **1920×1920 ~ 2560×2560**。这个尺寸本身不大，真正的风险是：装饰物与碰撞体全图常驻、100+ 巡逻实体每帧做物理和动画、联机把全图快照广播给每个玩家、以及小地图再开一路 Tilemap 相机造成双倍渲染。下面三项作为开发落地约束。
+
+#### 1.5.1 Phaser Tilemap 视口裁剪与 32×32 生态区 Chunk
+
+1. **静态层只画视口内瓦片**：Phaser 3 的 Tilemap 图层默认按相机视口裁剪。给图层设置 `cullPaddingX` / `cullPaddingY`（建议各 2 个瓦片），避免相机快速移动时边缘闪空。不要对大地图图层调用 `setSkipCull(true)`。
+2. **逻辑世界与渲染分离**：碰撞网格、刷新点、撤离点放在纯数据里，不给每个瓦片建一个 GameObject。
+3. **按 32×32 瓦片切生态区 chunk**：
+   - `120×120` → 最多 `4×4 = 16` 个 chunk；`160×160` → `5×5 = 25` 个 chunk。
+   - 每个 chunk 只管理本区的装饰精灵、静态碰撞体、巡逻刷新点和宝箱。玩家当前 chunk 及相邻 8 个 chunk 保持激活；更远的 chunk 隐藏装饰物、关闭其 Arcade body，不销毁已加载的图集纹理。
+   - 地面/水面等静态 Tilemap 层仍由 Phaser 视口裁剪负责，不必把瓦片图层拆成多张纹理再流式卸载。
+4. **Texture Atlas 控 Draw Call**：同一生态区的 16×16 地形、树木、遗迹装饰打进一张 atlas，避免每个装饰一张纹理导致批次断开。像素风保持 `pixelArt: true`，atlas 边缘留 1px extrusion，防止缩放渗色。
+
+```ts
+// src/world/map-chunks.ts
+export const TILE_PX = 16;
+export const CHUNK_TILES = 32;
+
+export interface MapChunk {
+  cx: number;
+  cy: number;
+  decorIds: string[];
+  colliderIds: string[];
+  spawnIds: string[];
+}
+
+export function chunkOf(tileX: number, tileY: number) {
+  return { cx: Math.floor(tileX / CHUNK_TILES), cy: Math.floor(tileY / CHUNK_TILES) };
+}
+
+export function activeChunkKeys(playerTileX: number, playerTileY: number): Set<string> {
+  const { cx, cy } = chunkOf(playerTileX, playerTileY);
+  const keys = new Set<string>();
+  for (let y = cy - 1; y <= cy + 1; y++) {
+    for (let x = cx - 1; x <= cx + 1; x++) keys.add(`${x},${y}`);
+  }
+  return keys;
+}
+```
+
+#### 1.5.2 巡逻怪休眠、空间哈希与视野外降频 + 联机 AOI
+
+用轻量空间哈希网格（Spatial Hash Grid，格子边长建议 64px，即 4 个瓦片）索引巡逻怪、掉落物和玩家，邻域查询只扫周围格子，避免 100+ 实体两两检测。
+
+| 活跃圈 | 范围建议 | 更新频率 | 行为 |
+| --- | --- | --- | --- |
+| 视口内 | 相机可见范围 + 少量边距 | 60fps 全量 | 物理、碰撞、PMD 8 方向动画、警戒检测全部开启 |
+| 近景缓冲圈 | 视口外、约 1 个 chunk 内 | 2–5Hz | 粗粒度巡逻与位置推进，关闭逐帧动画，只在跨格时更新朝向 |
+| 远景休眠 | 更远的生态区 | 0 | 冻结位移、动画和物理 body；再次进入近景圈时按休眠时长补算巡逻进度，避免瞬移感过重 |
+
+```ts
+// src/core/spatial-hash.ts
+export type ActivityRing = 'viewport' | 'near' | 'sleep';
+
+export class SpatialHash {
+  constructor(private cellPx = 64) {}
+  private cells = new Map<string, Set<string>>();
+
+  key(x: number, y: number) {
+    return `${Math.floor(x / this.cellPx)},${Math.floor(y / this.cellPx)}`;
+  }
+}
+```
+
+**联机 AOI（Interest Management）**：房主仍以 20Hz 做权威模拟，但**不向每个玩家广播全图 100+ 实体**。对每名玩家只打包其 AOI 内的实体增量快照：
+
+- AOI 半径建议覆盖该玩家视口加近景缓冲圈（约 1 个 chunk，512px）。
+- 队友位置、撤离点状态、神兽 Boss 区域信号属于全局关键信息，可低频（例如 2Hz）单独同步，不跟普通巡逻怪绑在同一份全量快照里。
+- 实体离开某玩家 AOI 时发送一次 `AOI_LEAVE`，客户端移除或冻结该实体，避免残留。
+- 开战卷入仍只看**开战瞬间**的卷入半径，AOI 只影响同步与渲染，不改变参战名单，也不允许圈外队友中途加入已开始的战斗。
+
+#### 1.5.3 小地图与全图雷达：预烘焙底图，禁止第二路 Tilemap 相机
+
+- **禁止**为小地图再创建一个跟随或全图 Tilemap 相机。第二路相机会把大地图瓦片再渲染一遍，手机端容易掉帧并更耗电。
+- **预烘焙静态底图**：构建期或首次进图时，把生态区渲染成低分辨率离屏图。`160×160` 瓦片可烘焙为 `160×160` 像素 PNG（每瓦片 1 像素），`120×120` 同理。底图只含地形分区颜色，不含动态实体。
+- **动态标记层**单独用一个很小的 Canvas 或少量 DOM/精灵叠加：本地玩家、队友、撤离点、神兽 Boss 区域信号、探索迷雾。标记层不必每帧重绘；建议 **5–10Hz** 更新，迷雾只在玩家探索到新格子时改写。
+- 全图雷达打开时复用这张烘焙底图，只放大显示并叠加标记，不重新跑 Tilemap 渲染。
+
+```ts
+// src/world/minimap.ts
+export interface MinimapMarker {
+  kind: 'self' | 'ally' | 'extract' | 'boss-signal';
+  x: number; // 0..1，相对全图
+  y: number;
+}
+
+export function drawMinimap(
+  ctx: CanvasRenderingContext2D,
+  baked: CanvasImageSource,
+  markers: MinimapMarker[],
+  fog: Uint8Array,
+) {
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(baked, 0, 0);
+  // 仅叠加标记与迷雾，不创建第二个 Tilemap 相机
+}
+```
+
 ## 2. 1–4 人 PvE 合作联机架构
 
 由于项目默认部署在 **GitHub Pages（纯静态托管，无后端服务器）**，联机架构必须做到：**Phase 1 单机零依赖立即可玩，Phase 2 无缝接入 1–4 人合作，且核心玩法逻辑零重写**。
@@ -385,7 +485,7 @@ export class LanWsSessionAdapter implements SessionAdapter {
 | 耿鬼 Gengar | `0094` | `Walk-Anim.png` (200), `Idle-Anim.png` (200), `AnimData.xml` (200) |
 | 伊布 Eevee | `0133` | `Walk-Anim.png` (200), `AnimData.xml` (200) |
 | 卡比兽 Snorlax | `0143` | `Walk-Anim.png` (200), `AnimData.xml` (200) |
-| 超梦 Mewtwo | `0150` | `Walk-Anim.png` (200), `AnimData.xml` (200) |
+| 超梦 Mewtwo | `0150` | `Walk-Anim.png` (200), `Idle-Anim.png` (200), `AnimData.xml` (200) |
 
 - **`AnimData.xml` 实测结构**（`0025/AnimData.xml` 实测片段）：包含 `<ShadowSize>` 与 `<Anims><Anim>` 列表，每个动画声明 `<Name>`（如 `Walk` / `Idle` / `Attack` / `Hurt`）、`<FrameWidth>`、`<FrameHeight>` 与 60fps 帧时长 `<Durations><Duration>8</Duration>...`。图集纵向固定为 **8 行方向**（按 PMD 标准顺序：`Down, DownRight, Right, UpRight, Up, UpLeft, Left, DownLeft`），横向为该动画帧序列。
 - **批量拉取脚本方案（`scripts/fetch-assets.ts`）**：
@@ -408,6 +508,20 @@ export async function fetchPmdPokemon(dexId: number, outDir: string) {
   }
 }
 ```
+
+
+#### 3.1.1 Gen 1 神兽 Boss 素材实测（2026-12-25，`curl -sI`）
+
+以下 4 只神兽的列出文件均实测返回 **HTTP 200**。PMD 路径前缀为 `https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite/{id}/`；PokeAPI Gen 5 动态像素前缀为 `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/`；Showdown 备选前缀为 `https://play.pokemonshowdown.com/sprites/`。
+
+| 神兽 Boss | PMD 目录 | PMD `Walk-Anim.png` | PMD `Idle-Anim.png` | PMD `AnimData.xml` | PokeAPI front | PokeAPI back | PokeAPI shiny | PokeAPI back/shiny | Showdown gen5ani front / back / shiny / back-shiny |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 急冻鸟 Articuno | `0144` | 200 | 200 | 200 | `144.gif` 200 | `back/144.gif` 200 | `shiny/144.gif` 200 | `back/shiny/144.gif` 200 | `articuno.gif` 均为 200 |
+| 闪电鸟 Zapdos | `0145` | 200 | 200 | 200 | `145.gif` 200 | `back/145.gif` 200 | `shiny/145.gif` 200 | `back/shiny/145.gif` 200 | `zapdos.gif` 均为 200 |
+| 火焰鸟 Moltres | `0146` | 200 | 200 | 200 | `146.gif` 200 | `back/146.gif` 200 | `shiny/146.gif` 200 | `back/shiny/146.gif` 200 | `moltres.gif` 均为 200 |
+| 超梦 Mewtwo | `0150` | 200 | 200 | 200 | `150.gif` 200 | `back/150.gif` 200 | `shiny/150.gif` 200 | `back/shiny/150.gif` 200 | `mewtwo.gif` 均为 200 |
+
+**拉取清单**：`scripts/fetch-assets.ts` 的 Gen 1 清单必须包含 `144`、`145`、`146`、`150`。每只拉取 PMD 的 `AnimData.xml`、`Walk-Anim.png`、`Idle-Anim.png`、`Walk-Shadow.png`、`credits.txt`，以及 PokeAPI Gen 5 动态像素的正面、背面、闪光、背面闪光。Showdown `gen5ani`、`gen5ani-back`、`gen5ani-shiny`、`gen5ani-back-shiny` 仅作备选核对，不作为线上热链。许可沿用上文：PMDCollab 为 **CC BY-NC 4.0**；PokeAPI/sprites 分发协议为 CC0，图像版权归 The Pokémon Company。
 
 ### 3.2 回合制战斗像素立绘：Gen 5 黑白动态像素（NDS 风格）
 
