@@ -99,3 +99,14 @@ Pokémon / 宝可梦及相关角色名称与形象版权归 Nintendo / Creatures
 | **Kenney Interface Sounds** | Kenney ([Kenney.nl](https://kenney.nl/assets/interface-sounds) · [OpenGameArt 镜像](https://opengameart.org/content/interface-sounds)) | **CC0 1.0 (Public Domain)** | `public/assets/audio/sfx/` 新增：`pc_click` ← `click_001`、`keycard_swipe` ← `switch_002` |
 | **Kenney Impact Sounds** | Kenney ([Kenney.nl](https://kenney.nl/assets/impact-sounds)) | **CC0 1.0 (Public Domain)** | `public/assets/audio/sfx/` 新增：`step_grass` ← `footstep_grass_002`、`step_sand` ← `footstep_snow_000`（包内无专用沙地步，取颗粒感相近者）、`step_stone` ← `footstep_concrete_000`、`step_wood_bridge` ← `footstep_wood_000`、`workshop_forge` ← `impactMining_002`、`status_freeze` ← `impactGlass_light_001` |
 | **Kenney Digital Audio** | Kenney ([Kenney.nl](https://kenney.nl/assets/digital-audio)) | **CC0 1.0 (Public Domain)** | `public/assets/audio/sfx/` 新增：`pc_boot` ← `powerUp5`、`stat_up` ← `powerUp2`、`stat_down` ← `phaserDown1`、`status_paralyze` ← `zap1`、`faint_drop` ← `lowThreeTone` |
+
+## 9. GBA《火红/叶绿》(FRLG) 全量 PNG 资产库（`public/assets/frlg-full/`）
+
+- **来源仓库**：[pret/pokefirered](https://github.com/pret/pokefirered)（开源 GBA《Pokémon FireRed / LeafGreen》反编译工程）
+- **确定性导出脚本**：`scripts/export_frlg_library.py`（纯 Python + Pillow，基于 `src/data/tilesets/{headers,graphics,metatiles}.h`、`data/layouts/layouts.json` 与 `src/data/object_events/object_event_graphics_info.h` 解析官方 4bpp 瓦片与 JASC-PAL 调色板）
+- **目录构成（共 119 个优化后 PNG + 1 份 `INDEX.md`，总计约 0.84 MB）**：
+  - `public/assets/frlg-full/tilesets/`（64 张 PNG）：全部 2 个 `primary` 主图集（`general`、`building`）与全部 62 个有效 `secondary` 关都城镇/野外/洞窟/室内/七岛瓦片集，按官方 primary/secondary 搭配规则与调色板 slot 0–12 拼合；
+  - `public/assets/frlg-full/buildings/`（22 张 PNG）：关都标志性独立建筑透明切图（红顶 P.C、蓝顶 MART、各色关都民居、大木研究所、道馆、宝可梦塔、玉虹百货、玉虹大厦、游戏城、西尔佛大楼、城市与森林闸口、2 号道路小屋、圣安奴号码头卡车）与 `outdoor_props.png` 室外道具合集；
+  - `public/assets/frlg-full/trainers/`（33 张 PNG）：主角赤红（`red.png`）、碧蓝（`leaf.png`）及 31 位常用关都 NPC（大木博士、青绿、妈妈、乔伊、警察/君莎、火箭队男女、店员、钓鱼佬、短裤小子、登山男、迷你裙少女、露营少年、野餐少女、科学家、暴走族、绅士、大姐姐、老爷爷/老奶奶、泳装男女、捕虫少年、水手、空手道王、精英训练家、道馆向导、小刚、小霞、坂木）官方调色板四向精灵图；
+  - `public/assets/frlg-full/INDEX.md`：完整文件清点（尺寸、体积、来源与用途）。
+- **版权声明**：本资产库仅限非营利粉丝同人项目学习与地图扩建使用，严禁任何商业用途；Pokémon / 宝可梦原作图像、瓦片与商标版权归 Nintendo / Creatures Inc. / GAME FREAK inc. / The Pokémon Company 所有。
