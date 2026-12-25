@@ -321,7 +321,9 @@ export interface BattleInstance {
   anchor: { x: number; y: number };
   radiusPx: number;
   participantPlayerIds: string[];  // 开战瞬间处于卷入半径内、被一次性锁定的玩家；战斗进行中不再追加
-  enemyEntityIds: string[];        // 开战瞬间处于卷入半径内、被一次性锁定的野生/精英/Boss 宝可梦；战斗进行中不再追加
+  enemyEntityIds: string[];        // 开战瞬间锁定的敌方编队；常规巡逻遇敌按卷入玩家数生成，战斗进行中不再追加
+  playerCount: number;             // 开战瞬间锁定的参战玩家数，取值 1–4
+  encounterSeed: number;           // 本场遭遇的确定性 rngSeed，用于一次性生成敌方编队
   outsidePlayerIds: string[];      // 开战瞬间在半径外的队友：保持大地图自由移动，不会被拉入本场战斗
   turn: number;
   phase: 'WAITING_COMMANDS' | 'LOCKING' | 'RESOLVING' | 'ANIMATING' | 'ENDED';
@@ -333,12 +335,44 @@ export interface BattleInstance {
 1. **触发开战**：当玩家 A 触碰野生怪、主动先手投掷/攻击、或进入精英怪扇形警戒区满值时，房主计算开战锚点 `anchor = midpoint(playerA, enemy)`。
 2. **开战瞬间的唯一一次卷入扫描**：房主只在开战这一刻，于 `anchor` 周围 `ENGAGE_RADIUS_PX`（默认 `96px`，精英/Boss 可配更大半径如 `128px`）内检索，并立刻冻结参战名单：
    - 所有处于 `WORLD_FREE` 状态、且此刻位于半径内的己方队友 → 写入 `participantPlayerIds`，切换为 `IN_BATTLE(battleId)`，冻结大地图位移，镜头平滑缩放切入战斗舞台；
-   - 所有处于 `PATROL / ALERT` 状态、且此刻位于半径内的野生/精英宝可梦 → 写入 `enemyEntityIds`，同步冻结并拉入同一 `BattleInstance`（若圈内敌方超过同时上场上限，建议上限 `4`，只取距锚点最近的敌方；未被选中的敌方留在大地图，本场战斗期间不会再被补入）。
+   - 常规巡逻遇敌不按圈内野生怪的自然数量决定敌方规模，而是在锁定 `playerCount` 后，由房主按下方「常规战斗共斗缩放（方案 A）」一次性生成对应规模的敌方编队，写入 `enemyEntityIds`。
 3. **圈外队友保持大地图自由行动，禁止进入已开始的战斗**：
    - 开战瞬间位于半径外的队友写入 `outsidePlayerIds`，保持 `WORLD_FREE`，**不会被拉入这场已经开始的战斗**；
    - 战斗进行中，即使圈外队友走进该战斗的半径圈，也不改变本场参战名单，房主拒绝任何试图加入已开始战斗的请求；
    - 圈外队友可以继续在大地图搜刮、先前往撤离点，或等待这场战斗结束；
    - 若卷入战斗的队友全灭，其掉落的「迷失精灵球盒」在战斗结束后留在大地图上，圈外队友可前往捡取。
+
+4. **常规战斗共斗缩放（方案 A）**：
+   - 常规巡逻遇敌同样触发开战瞬间 `ENGAGE_RADIUS_PX` 内的队友卷入。卷入判定只发生在开战这一刻。
+   - 敌方按开战瞬间锁定的卷入玩家数量，自动生成对应规模的兽群，避免 4 打 1 碾压：
+     - `playerCount = 1` → **1v1**
+     - `playerCount = 2` → **2v2**
+     - `playerCount = 3` → **3v3**
+     - `playerCount = 4` → **4v4**
+   - 多人遇敌（`playerCount >= 2`）的敌方编队**含 1 只领队**，其余为同兽群成员。
+   - 房主基于开战瞬间锁定的 `playerCount` 与确定性 `encounterSeed`（`rngSeed`）**一次性**生成敌方编队，并随开战快照发给所有参战客户端。之后不再因圈外单位靠近而改写编队。
+   - **严格禁止中途加入**：参战双方名单在开战瞬间锁定。圈外队友保持大地图自由移动，不会被补进已开始的战斗；敌方也不会在后续回合追加。
+   - 本条针对常规巡逻遇敌。神兽 Boss 的编队规模不在此条里改写，仍按 Boss 遭遇自身配置，但同样遵守开战瞬间锁定、禁止中途加入。
+
+```ts
+// src/core/encounter-scale.ts
+export type CoopScale = '1v1' | '2v2' | '3v3' | '4v4';
+
+export interface EnemyFormation {
+  scale: CoopScale;
+  leaderIncluded: boolean; // playerCount >= 2 时为 true
+  enemyCount: number;      // 等于开战瞬间锁定的 playerCount
+}
+
+export function scaleRegularEncounter(playerCount: number): EnemyFormation {
+  const n = Math.min(4, Math.max(1, playerCount));
+  return {
+    scale: (`${n}v${n}` as CoopScale),
+    leaderIncluded: n >= 2,
+    enemyCount: n,
+  };
+}
+```
 
 ### 2.4 回合制「同时选招 + 倒计时」状态机同步
 
@@ -364,6 +398,7 @@ export interface BattleInstance {
 ```
 
 - **锁定与防抖**：客户端提交 `BATTLE_CMD(turn, action)` 后立即高亮「已锁定」，房主只接收 `cmd.turn === battle.turn` 的首条合法指令；所有参战者均锁定后立即提前结束倒计时进入结算。
+- **编队在进入选招前已锁定**：常规巡逻遇敌的敌方兽群在开战瞬间按 `playerCount` 与 `encounterSeed` 生成完毕，`WAITING_COMMANDS` 只收集已锁定参战者的指令，不重新计算卷入人数，也不追加敌方或队友。
 - **权威结算与确定性回放**：房主使用当回合唯一 `turnSeed = hash(roomSeed, battleId, turn)` 驱动 PRNG，按 `动作类型优先级（逃跑/道具/换宠 > 高先制技能 > 速度降序 > 确定性拼速）` 一次性算出完整 `TurnActionLog[]`（每条记录明确给出伤害值、是否暴击、属性倍率、状态变化、捕获摇晃次数与结果），广播 `TurnResolutionPacket` 给所有客机按序播放动画——**所有玩家看到的伤害数字、暴击与精灵球摇晃次数 100% 一致**。
 
 ### 2.5 断线重连、房主离线降级与防作弊边界
