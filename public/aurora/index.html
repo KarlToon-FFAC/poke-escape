@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#fdfaf2" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23fffaf4' stroke='%231d3152' stroke-width='3'/%3E%3Cpath d='M2 16a14 14 0 0 1 28 0Z' fill='%23de3a31' stroke='%231d3152' stroke-width='3'/%3E%3Cline x1='2' y1='16' x2='30' y2='16' stroke='%231d3152' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23fffaf4' stroke='%231d3152' stroke-width='2.5'/%3E%3C/svg%3E" />
+    <title>宝可梦搜打撤 · 翠叶林湾</title>
+    <script type="module" crossorigin src="./assets/index-BJF6rMwg.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Dxi96Jr3.css">
+  </head>
+  <body>
+    <main id="stage">
+      <div id="game-box">
+        <canvas id="world-canvas" width="960" height="540"></canvas>
+        <div id="camp-pins" aria-label="营地设施"></div>
+
+        <div id="top-minimap-wrap" class="minimap-wrap" aria-label="小地图区域">
+          <canvas id="minimap" width="160" height="90" aria-label="地形小地图"></canvas>
+          <div class="util-row" id="camp-util-row">
+            <button type="button" class="mini-btn" id="btn-camp-time" title="切换昼夜">☀</button>
+            <button type="button" class="mini-btn" id="btn-camp-music" title="切换音乐">♪</button>
+            <button type="button" class="mini-btn" id="btn-camp-credits" title="素材署名">署名</button>
+          </div>
+          <div class="util-row" id="field-util-row" hidden>
+            <button type="button" class="mini-btn" id="btn-field-bag" title="背包">背包</button>
+            <button type="button" class="mini-btn warn" id="btn-extract" title="撤离">撤离</button>
+            <button type="button" class="mini-btn" id="btn-field-time" title="切换昼夜">☀</button>
+            <button type="button" class="mini-btn" id="btn-field-music" title="切换音乐">♪</button>
+            <button type="button" class="mini-btn" id="btn-field-credits" title="素材署名">署名</button>
+          </div>
+        </div>
+
+        <header id="hud-camp" class="hud-layer">
+          <div class="hero-card camp-tl">
+            <div class="hero-avatar-box">
+              <img id="camp-hero-avatar" class="hero-avatar" alt="队长精灵" />
+            </div>
+            <div class="hero-info">
+              <div class="mon-row">
+                <strong id="camp-hero-name">卡蒂狗</strong>
+                <span class="lv-tag" id="camp-hero-lv">Lv.5</span>
+              </div>
+              <div class="hp-bar"><i id="camp-hero-hp-fill"></i></div>
+              <div class="stat-row">
+                <span id="camp-hero-hp-text">40/40</span>
+                <span class="gold-text" id="camp-gold">💰 120</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="camp-bottom">
+            <div class="camp-hint-pill" id="camp-hint">拖动摇杆或点地移动</div>
+            <div class="camp-dock-row">
+              <nav class="camp-quick-bar" aria-label="营地快捷设施">
+                <button type="button" class="q-btn" data-open="heal">
+                  <span class="q-ico">➕</span><span class="q-txt">恢复</span>
+                </button>
+                <button type="button" class="q-btn" data-open="shop">
+                  <span class="q-ico">🛒</span><span class="q-txt">商店</span>
+                </button>
+                <button type="button" class="q-btn" data-open="stash">
+                  <span class="q-ico">📦</span><span class="q-txt">仓库</span>
+                </button>
+                <button type="button" class="q-btn" data-open="team">
+                  <span class="q-ico">👥</span><span class="q-txt">队伍</span>
+                </button>
+                <button type="button" class="q-btn" data-open="sell">
+                  <span class="q-ico">💰</span><span class="q-txt">收购</span>
+                </button>
+                <button type="button" class="q-btn" data-open="craft">
+                  <span class="q-ico">⚒</span><span class="q-txt">合成</span>
+                </button>
+                <button type="button" class="q-btn" data-open="time">
+                  <span class="q-ico" id="q-time-ico">☀</span><span class="q-txt">昼夜</span>
+                </button>
+                <button type="button" class="q-btn" id="btn-camp-credits-q">
+                  <span class="q-ico">ℹ</span><span class="q-txt">署名</span>
+                </button>
+              </nav>
+              <button type="button" class="cta-deploy" id="btn-deploy">
+                <svg class="cta-ball" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" fill="#fffaf4" stroke="#1d3152" stroke-width="2" />
+                  <path d="M2 12a10 10 0 0 1 20 0Z" fill="#f04c42" stroke="#1d3152" stroke-width="2" />
+                  <line x1="2" y1="12" x2="22" y2="12" stroke="#1d3152" stroke-width="2" />
+                  <circle cx="12" cy="12" r="3.4" fill="#fffaf4" stroke="#1d3152" stroke-width="2" />
+                </svg>
+                <span>寻找探险</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <section id="hud-field" class="hud-layer" hidden>
+          <div class="hero-card field-tl">
+            <div class="hero-avatar-box">
+              <img id="hero-avatar" class="hero-avatar" alt="出战精灵" />
+            </div>
+            <div class="hero-info">
+              <div class="mon-row">
+                <strong id="hero-name">卡蒂狗</strong>
+                <span class="lv-tag" id="hero-lv">Lv.5</span>
+              </div>
+              <div class="hp-bar"><i id="hero-hp-fill"></i></div>
+              <div class="stat-row">
+                <span id="hero-hp-text">40/40</span>
+                <span class="gold-text" id="field-gold">💰 0</span>
+                <span id="field-timer">03:00</span>
+              </div>
+            </div>
+          </div>
+          <div class="field-bottom" id="item-belt"></div>
+        </section>
+
+        <div id="touch-pad" hidden>
+          <div id="joystick" class="joystick" role="application" aria-label="移动虚拟摇杆">
+            <div class="joy-ring">
+              <span class="joy-arrow up"></span>
+              <span class="joy-arrow down"></span>
+              <span class="joy-arrow left"></span>
+              <span class="joy-arrow right"></span>
+              <div id="joy-knob" class="joy-knob"></div>
+            </div>
+          </div>
+          <button type="button" class="touch-act" id="btn-touch-act">互动</button>
+        </div>
+
+        <section id="drop-map" class="drop-map" hidden aria-label="选择探险落点">
+          <div class="dm-head">
+            <span class="dm-title">选择探险落点</span>
+            <div class="dm-head-actions">
+              <button type="button" class="dm-head-btn" id="btn-map-time">☀ 白天</button>
+              <button type="button" class="drawer-close" id="btn-map-close" aria-label="关闭地图">×</button>
+            </div>
+          </div>
+          <div class="dm-legend">
+            <span><i class="dot low"></i>低风险·基础</span>
+            <span><i class="dot mid"></i>中风险·进阶</span>
+            <span><i class="dot high"></i>高风险·稀有</span>
+            <span><i class="dot ext"></i>撤离点</span>
+          </div>
+          <div class="dm-viewport" id="drop-map-viewport">
+            <canvas id="drop-map-canvas" width="960" height="540"></canvas>
+            <div id="drop-map-pins"></div>
+            <div class="dm-zoom-tools">
+              <button type="button" class="dm-tool-btn" id="btn-map-zin" aria-label="放大">+</button>
+              <button type="button" class="dm-tool-btn" id="btn-map-zout" aria-label="缩小">−</button>
+              <button type="button" class="dm-tool-btn fit" id="btn-map-fit" aria-label="查看全局">全局</button>
+            </div>
+            <div class="dm-tip">点选地图或地标 · 拖动平移</div>
+          </div>
+          <div class="dm-quick-row" id="drop-map-quick"></div>
+          <div class="dm-footer">
+            <div class="dm-sel-info">
+              <div class="dm-sel-top">
+                <i class="dot low" id="drop-sel-dot"></i>
+                <strong id="drop-sel-name">翠叶东口</strong>
+              </div>
+              <small id="drop-sel-meta">低风险 · 草药与宝箱较多</small>
+            </div>
+            <button type="button" class="dm-confirm-btn" id="btn-drop-confirm">确认降落</button>
+          </div>
+        </section>
+
+        <div id="toast" hidden></div>
+        <aside id="drawer" class="drawer" hidden></aside>
+      </div>
+    </main>
+  </body>
+</html>
