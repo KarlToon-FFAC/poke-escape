@@ -48,3 +48,28 @@ Pokémon / 宝可梦及相关角色名称与形象版权归 Nintendo / Creatures
 - **Assets**: **All 151 Gen 1 (Kanto) species, national dex `0001`–`0151`**, localized in `public/assets/pmd/<4-digit-dexId>/{Walk-Anim.png,AnimData.xml}` with pixel-measured `footBottomRow` & `footOriginY` generated into `src/game/assets/pmdManifest.ts` (imported by `src/game/assets/pmdRegistry.ts`).
 - **Sync script**: `node scripts/sync_pmd_assets.mjs --from 1 --to 151` (idempotent, 8 concurrent downloads, 3 retries). Extend to later generations with e.g. `node scripts/sync_pmd_assets.mjs --from 152 --to 251` (Gen 2) or `node scripts/sync_pmd_assets.mjs --ids 152,155,158`; add `--force` to re-download.
 - **Loading**: 100% local via `${import.meta.env.BASE_URL}assets/pmd/<4-digit-dexId>/Walk-Anim.png`, zero external hotlinks.
+
+## 6. itch.io 像素地图素材包（仅入库备用，尚未接入现有地图代码）
+
+以下两套素材包于 2026-12-25 通过 itch.io 官方免费 / PWYW（Name your own price，最低 $0）下载流程获取，完整解压入库，仅作素材储备；现有线上 FRLG 地图代码未做任何替换。两个压缩包内均未附带单独的 LICENSE/README 文件，授权条款以下载页面原文与 itch.io「Asset license」字段为准。
+
+| 素材包 | 作者 / 来源 | 许可协议 | 仓库内路径 |
+|---|---|---|---|
+| **Free 16x16 Puny World Tileset**（`PUNY_WORLD_v1.zip`，109 kB；页面另提供的单独文件 `punyworld-overworld-tileset.png` 与 zip 内同名文件 SHA-256 完全一致，未重复入库） | Kurt Gabriel Sotelo（itch.io 页面署名 Shade / merchant-shade）· [merchant-shade.itch.io/16x16-puny-world](https://merchant-shade.itch.io/16x16-puny-world) | **CC0 1.0 Universal (Public Domain)** | `public/assets/tilesets/puny-world/`（7 个文件，211,173 字节） |
+| **Serene Village - revamped - RPG Tileset [16x16]**（`Serene_Village_revamped_v1.9.zip`，622 kB，PWYW 免费下载） | LimeZu · [limezu.itch.io/serenevillagerevamped](https://limezu.itch.io/serenevillagerevamped) | **CC BY 4.0**（须署名，见下） | `public/assets/tilesets/serene-village/`（31 个文件，680,253 字节） |
+
+### Free 16x16 Puny World Tileset — 原版授权条款（页面原文要点）
+- itch.io「Asset license」字段：Creative Commons Zero v1.0 Universal；页面小节标题「LICENSE (CC0)」。
+- "Feel free to use this for your game (commercially or not)."
+- "Feel free to creatively modify these sprites however you like."
+- "You are allowed to create Variations/DLCs of this asset pack and even sell it as your own :)"
+- "No need to give me credit but I would appreciate it :D"
+- 内容：16×16 草地、树木、高差、土路、河流/海水（含动画）、建筑、资源点等；`Tiled/` 内含 Tiled 图块集 `punyworld-overworld-tiles.tsx` 与 5 张示例地图 `samplemap1–5.tmj`。
+
+### Serene Village - revamped - RPG Tileset [16x16] — 原版授权条款
+- 页面「License:」处链接至 CC BY 4.0 图标（https://creativecommons.org/licenses/by/4.0/）；itch.io「Asset license」字段：Creative Commons Attribution v4.0 International。
+- 页面标注「Totally Free」，下载方式为「Name your own price」，可选择「No thanks, just take me to the downloads」免费获取。
+- CC BY 4.0 要求：可自由共享与改编（含商业用途），但必须**署名**（标明作者 LimeZu、来源链接与许可协议链接），若有修改需注明已修改；不得附加额外法律或技术限制。
+- 署名格式："Serene Village - revamped - RPG Tileset [16x16]" by LimeZu (https://limezu.itch.io/serenevillagerevamped), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+- 页面备注预览图中的角色来自作者的 Modern Interiors 素材包；本次下载的 zip 内不含角色文件。
+- 内容：`Serene_Village_16x16/32x32/48x48.png` 主图集，`Animated stuff/`（篝火、门、水波 GIF+PNG），`Construct 3/` 自动图块，`RPG_MAKER_MV/`、`RPG_MAKER_VX_ACE/`、`RPG_MAKER_XP/` 各引擎格式图集。
