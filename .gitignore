@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+out/
+.vite/
+
+# Local env & caches
+.env
+.env.local
+.env.*.local
+.cache/
+
+# Downloaded external raw asset caches (if fetched locally)
+.asset-cache/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
