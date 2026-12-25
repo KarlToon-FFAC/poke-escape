@@ -1,11 +1,7 @@
-import {
-  POKEMON_TYPE_CN,
-  type BattleCombatant,
-  type PokemonInstance,
-  type StatusCondition,
-} from '../../core';
+import { useState } from 'preact/hooks';
+import type { BattleCombatant, PokemonInstance, StatusCondition } from '../../core';
 import { getSpeciesSafe } from '../../game/state/coreAdapter';
-import { BATTLE_TYPE_COLORS, countPerfectIvs } from './battleAssets';
+import { countPerfectIvs } from './battleAssets';
 
 const STATUS_META: Readonly<Record<StatusCondition, { text: string; bg: string } | null>> = {
   none: null,
@@ -16,10 +12,120 @@ const STATUS_META: Readonly<Record<StatusCondition, { text: string; bg: string }
   freeze: { text: '冻', bg: '#3d8aa8' },
 };
 
-function hpBarColor(ratio: number): string {
-  if (ratio > 0.5) return '#3eb867';
-  if (ratio > 0.2) return '#dfad33';
-  return '#d64545';
+/** PokeMMO HP colours: bright green > 50%, yellow 20–50%, red < 20%. */
+export function pokemmoHpColor(ratio: number): string {
+  if (ratio > 0.5) return '#39b953';
+  if (ratio >= 0.2) return '#eab308';
+  return '#ef4444';
+}
+
+function clampRatio(cur: number, max: number): number {
+  if (max <= 0) return 0;
+  return Math.max(0, Math.min(1, cur / max));
+}
+
+/**
+ * PokeAPI Gen 8 menu icon (pixel mini-sprite) with fallback to the regular front sprite.
+ */
+function PartyMiniSprite({
+  dexId,
+  name,
+  fainted,
+  active,
+  selected,
+  onClick,
+}: {
+  dexId: number;
+  name: string;
+  fainted: boolean;
+  active?: boolean;
+  selected?: boolean;
+  onClick?: () => void;
+}) {
+  const [stage, setStage] = useState<0 | 1>(0);
+  const icon = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/${dexId}.png`;
+  const front = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${dexId}.png`;
+  const cls = `pm-mini ${fainted ? 'fainted' : ''} ${active ? 'active' : ''} ${selected ? 'selected' : ''}`;
+  const img = (
+    <img
+      src={stage === 0 ? icon : front}
+      alt={name}
+      class="pm-mini-img"
+      draggable={false}
+      onError={() => {
+        if (stage === 0) setStage(1);
+      }}
+    />
+  );
+  if (onClick) {
+    return (
+      <button type="button" class={cls} onClick={onClick} title={name} disabled={fainted}>
+        {img}
+      </button>
+    );
+  }
+  return (
+    <span class={cls} title={name}>
+      {img}
+    </span>
+  );
+}
+
+function HpTrack({ ratio, side }: { ratio: number; side: 'enemy' | 'player' }) {
+  return (
+    <div class={`pm-hp-track pm-hp-track-${side}`}>
+      <div class="pm-hp-track-inner">
+        <div
+          class="pm-hp-fill"
+          style={{ width: `${Math.round(ratio * 1000) / 10}%`, background: pokemmoHpColor(ratio) }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function LabelRow({
+  name,
+  level,
+  shiny,
+  perfectIvs,
+  status,
+  boss,
+  leader,
+  captured,
+  side,
+}: {
+  name: string;
+  level: number;
+  shiny: boolean;
+  perfectIvs: number;
+  status: { text: string; bg: string } | null;
+  boss?: boolean;
+  leader?: boolean;
+  captured?: boolean;
+  side: 'enemy' | 'player';
+}) {
+  return (
+    <div class={`pm-label-row pm-label-${side}`}>
+      <span class="pm-name">
+        {boss ? '👑 ' : leader ? '★ ' : ''}
+        {name}
+      </span>
+      <span class="pm-lv">Lv. {level}</span>
+      {shiny && (
+        <span class="pm-tag pm-tag-shiny" title="闪光">
+          ✨
+        </span>
+      )}
+      {perfectIvs > 0 && <span class="pm-tag pm-tag-iv">{perfectIvs}V</span>}
+      {status && (
+        <span class="pm-tag pm-tag-status" style={{ background: status.bg }}>
+          {status.text}
+        </span>
+      )}
+      {captured && <span class="pm-tag pm-tag-caught">已收服</span>}
+    </div>
+  );
 }
 
 export interface BattleHudCardsProps {
@@ -40,213 +146,145 @@ export function BattleHudCards({
   activeSlotIndex,
 }: BattleHudCardsProps) {
   const playerSp = playerMon ? getSpeciesSafe(playerMon.dexId) : null;
-  const playerHpRatio =
-    playerMon && playerMon.maxHp > 0 ? Math.max(0, Math.min(1, playerMon.currentHp / playerMon.maxHp)) : 0;
+  const playerHpRatio = playerMon ? clampRatio(playerMon.currentHp, playerMon.maxHp) : 0;
   const playerPerfectIvs = playerMon ? countPerfectIvs(playerMon.ivs) : 0;
-  const playerExpPct = playerMon ? Math.max(6, Math.min(100, (playerMon.exp % 100) || 18)) : 0;
+  const playerExpPct = playerMon ? Math.max(0, Math.min(100, playerMon.exp % 100)) : 0;
   const playerStatus = playerMon ? STATUS_META[playerMon.statusCondition] : null;
 
-  // Show focused enemy nameplate prominently; if multi-enemy, also show compact switcher chips
-  const focusEnemy = selectedEnemy ?? enemies[0] ?? null;
-  const focusSp = focusEnemy ? getSpeciesSafe(focusEnemy.pokemon.dexId) : null;
-  const focusHpRatio =
-    focusEnemy && focusEnemy.pokemon.maxHp > 0
-      ? Math.max(0, Math.min(1, focusEnemy.pokemon.currentHp / focusEnemy.pokemon.maxHp))
-      : 0;
-  const focusPerfectIvs = focusEnemy ? countPerfectIvs(focusEnemy.pokemon.ivs) : 0;
-  const focusStatus = focusEnemy ? STATUS_META[focusEnemy.pokemon.statusCondition] : null;
-
-  // Boss 2-segment shield calculation (thresholds [0.7, 0.35] => 2 total phases)
-  const bossTotalPhases = focusEnemy?.isLegendaryBoss ? 2 : 0;
-  const bossShieldPct =
-    focusEnemy && focusEnemy.bossShieldMaxPoints > 0
-      ? Math.max(0, Math.min(100, (focusEnemy.bossShieldRemaining / focusEnemy.bossShieldMaxPoints) * 100))
-      : 0;
-
   return (
-    <div class="battle-hud-overlay">
-      {/* Top-Left: Enemy NDS Chamfered Nameplate */}
-      {focusEnemy && focusSp && (
-        <div class="nds-hud-enemy-wrap">
-          <div class={`nds-nameplate enemy-plate ${focusEnemy.isLegendaryBoss ? 'boss-plate' : ''}`}>
-            <div class="nds-plate-head">
-              <div class="nds-name-cluster">
-                <span class="nds-name-text">
-                  {focusEnemy.isLegendaryBoss ? '👑 ' : focusEnemy.isLeader ? '★ ' : ''}
-                  {focusSp.cnName}
-                </span>
-                {focusEnemy.pokemon.isShiny && <span class="nds-shiny-tag">✨闪光</span>}
-                {focusPerfectIvs > 0 && <span class="nds-iv-tag">{focusPerfectIvs}V</span>}
-              </div>
-              <span class="nds-lv-text">Lv.{focusEnemy.pokemon.level}</span>
-            </div>
-
-            <div class="nds-meta-row">
-              <div class="nds-type-list">
-                {focusSp.types.map((t) => (
-                  <span key={t} class="nds-type-chip" style={{ background: BATTLE_TYPE_COLORS[t] }}>
-                    {POKEMON_TYPE_CN[t]}
-                  </span>
-                ))}
-                {focusStatus && (
-                  <span class="nds-status-chip" style={{ background: focusStatus.bg }}>
-                    {focusStatus.text}
-                  </span>
-                )}
-                {focusEnemy.capturedByPlayerId && (
-                  <span class="nds-status-chip caught-chip">已收服</span>
-                )}
-              </div>
-              <span class="nds-hp-mini-num">
-                {focusEnemy.pokemon.currentHp}/{focusEnemy.pokemon.maxHp}
-              </span>
-            </div>
-
-            <div class="nds-hp-shell">
-              <span class="nds-hp-label">HP</span>
-              <div class="nds-hp-track">
-                <div
-                  class="nds-hp-fill"
-                  style={{
-                    width: `${Math.round(focusHpRatio * 100)}%`,
-                    background: hpBarColor(focusHpRatio),
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Boss 2-Segment Elemental Shield Bar */}
-            {focusEnemy.isLegendaryBoss && (
-              <div class="nds-boss-shield-row">
-                <span class="nds-shield-label">
-                  🛡️ 护盾 {focusEnemy.bossShieldRemaining > 0 ? `${focusEnemy.bossShieldRemaining}/${focusEnemy.bossShieldMaxPoints}` : `已破 ${focusEnemy.bossShieldsBroken}/${bossTotalPhases}`}
-                </span>
-                <div class="nds-shield-segments">
-                  <div class="nds-shield-seg">
-                    <div
-                      class="nds-shield-seg-fill"
-                      style={{
-                        width:
-                          focusEnemy.bossShieldRemaining > 0
-                            ? `${Math.min(100, bossShieldPct * 2)}%`
-                            : focusEnemy.bossShieldsBroken >= 1
-                              ? '0%'
-                              : '100%',
-                      }}
-                    />
-                  </div>
-                  <div class="nds-shield-seg">
-                    <div
-                      class="nds-shield-seg-fill"
-                      style={{
-                        width:
-                          focusEnemy.bossShieldRemaining > 0
-                            ? `${Math.max(0, (bossShieldPct - 50) * 2)}%`
-                            : focusEnemy.bossShieldsBroken >= 2
-                              ? '0%'
-                              : '100%',
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Multi-Enemy Quick Target Switcher Pills (for 2v2 ~ 4v4 encounters) */}
-          {enemies.length > 1 && (
-            <div class="nds-multi-enemy-strip">
-              {enemies.map((en) => {
-                const sp = getSpeciesSafe(en.pokemon.dexId);
-                const dead = en.fainted || Boolean(en.capturedByPlayerId);
-                const isSel = focusEnemy.entityId === en.entityId;
-                const ratio = en.pokemon.maxHp > 0 ? en.pokemon.currentHp / en.pokemon.maxHp : 0;
-                return (
-                  <button
-                    key={en.entityId}
-                    type="button"
-                    disabled={dead}
-                    class={`nds-enemy-pill ${isSel ? 'active' : ''} ${dead ? 'dead' : ''}`}
-                    onClick={() => onSelectEnemy(en.entityId)}
-                  >
-                    <span class="pill-name">{sp.cnName}</span>
-                    <span class="pill-hp-bar">
+    <div class="battle-hud-overlay pm-hud">
+      {/* Top-Left: Enemy PokeMMO nameplate stack (flush left) */}
+      <div class="pm-enemy-stack">
+        {enemies.map((en) => {
+          const sp = getSpeciesSafe(en.pokemon.dexId);
+          const ratio = clampRatio(en.pokemon.currentHp, en.pokemon.maxHp);
+          const isSel = selectedEnemy?.entityId === en.entityId;
+          const dead = en.fainted || Boolean(en.capturedByPlayerId);
+          const isBoss = en.isLegendaryBoss;
+          const shieldMax = Math.max(1, en.bossShieldMaxPoints);
+          const shieldPct = Math.max(0, Math.min(100, (en.bossShieldRemaining / shieldMax) * 100));
+          const phases = Math.max(1, en.bossShieldThresholds?.length || 2);
+          return (
+            <button
+              key={en.entityId}
+              type="button"
+              class={`pm-plate pm-plate-enemy ${isSel ? 'selected' : ''} ${dead ? 'dead' : ''} ${isBoss ? 'boss' : ''}`}
+              onClick={() => !dead && onSelectEnemy(en.entityId)}
+              disabled={dead}
+              title={`锁定目标：${sp.cnName} Lv.${en.pokemon.level}`}
+            >
+              <LabelRow
+                side="enemy"
+                name={sp.cnName}
+                level={en.pokemon.level}
+                shiny={en.pokemon.isShiny}
+                perfectIvs={countPerfectIvs(en.pokemon.ivs)}
+                status={STATUS_META[en.pokemon.statusCondition]}
+                boss={isBoss}
+                leader={en.isLeader}
+                captured={Boolean(en.capturedByPlayerId)}
+              />
+              <HpTrack ratio={ratio} side="enemy" />
+              <div class="pm-under pm-under-enemy" />
+              {isBoss && (
+                <div class="pm-boss-shield" title="Boss 双段元素护盾">
+                  <div class="pm-shield-segs">
+                    <span class="pm-shield-seg">
                       <span
-                        class="pill-hp-fill"
+                        class="pm-shield-seg-fill"
                         style={{
-                          width: `${Math.round(ratio * 100)}%`,
-                          background: hpBarColor(ratio),
+                          width:
+                            en.bossShieldRemaining > 0
+                              ? `${Math.min(100, shieldPct * 2)}%`
+                              : en.bossShieldsBroken >= 1
+                                ? '0%'
+                                : '100%',
                         }}
                       />
                     </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Bottom-Right: Player NDS Chamfered Nameplate */}
-      {playerMon && playerSp && (
-        <div class="nds-hud-player-wrap">
-          <div class="nds-nameplate player-plate">
-            <div class="nds-plate-head">
-              <div class="nds-name-cluster">
-                <span class="nds-name-text">{playerMon.nickname || playerSp.cnName}</span>
-                {playerMon.isShiny && <span class="nds-shiny-tag">✨闪光</span>}
-                {playerPerfectIvs > 0 && <span class="nds-iv-tag">{playerPerfectIvs}V</span>}
-              </div>
-              <span class="nds-lv-text">Lv.{playerMon.level}</span>
-            </div>
-
-            <div class="nds-meta-row">
-              <div class="nds-type-list">
-                {playerSp.types.map((t) => (
-                  <span key={t} class="nds-type-chip" style={{ background: BATTLE_TYPE_COLORS[t] }}>
-                    {POKEMON_TYPE_CN[t]}
+                    <span class="pm-shield-seg">
+                      <span
+                        class="pm-shield-seg-fill"
+                        style={{
+                          width:
+                            en.bossShieldRemaining > 0
+                              ? `${Math.max(0, (shieldPct - 50) * 2)}%`
+                              : en.bossShieldsBroken >= 2
+                                ? '0%'
+                                : '100%',
+                        }}
+                      />
+                    </span>
+                  </div>
+                  <span class="pm-shield-text">
+                    {en.bossShieldRemaining > 0
+                      ? `护盾 ${en.bossShieldRemaining}/${en.bossShieldMaxPoints}`
+                      : `护盾已破 ${en.bossShieldsBroken}/${phases}`}
                   </span>
-                ))}
-                {playerStatus && (
-                  <span class="nds-status-chip" style={{ background: playerStatus.bg }}>
-                    {playerStatus.text}
-                  </span>
-                )}
-              </div>
-              <span class="nds-party-dots" title="出战队伍状态">
-                {party.map((m, idx) => (
-                  <span
-                    key={m.instanceId}
-                    class={`nds-party-dot ${m.currentHp > 0 ? 'alive' : 'fainted'} ${idx === activeSlotIndex ? 'active' : ''}`}
-                  />
-                ))}
-              </span>
-            </div>
-
-            <div class="nds-hp-shell">
-              <span class="nds-hp-label">HP</span>
-              <div class="nds-hp-track">
-                <div
-                  class="nds-hp-fill"
-                  style={{
-                    width: `${Math.round(playerHpRatio * 100)}%`,
-                    background: hpBarColor(playerHpRatio),
-                  }}
-                />
-              </div>
-            </div>
-
-            <div class="nds-player-foot">
-              <div class="nds-exp-wrap">
-                <span class="nds-exp-label">EXP</span>
-                <div class="nds-exp-track">
-                  <div class="nds-exp-fill" style={{ width: `${playerExpPct}%` }} />
                 </div>
-              </div>
-              <span class="nds-hp-num">
+              )}
+            </button>
+          );
+        })}
+
+        {/* Enemy encounter mini-sprite row */}
+        {enemies.length > 0 && (
+          <div class="pm-mini-row pm-mini-row-enemy" aria-label="敌方阵容">
+            {enemies.map((en) => {
+              const sp = getSpeciesSafe(en.pokemon.dexId);
+              const dead = en.fainted || Boolean(en.capturedByPlayerId);
+              return (
+                <PartyMiniSprite
+                  key={en.entityId}
+                  dexId={en.pokemon.dexId}
+                  name={sp.cnName}
+                  fainted={dead}
+                  selected={selectedEnemy?.entityId === en.entityId && enemies.length > 1}
+                  onClick={() => onSelectEnemy(en.entityId)}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Middle/Lower-Right: Player PokeMMO nameplate (flush right) */}
+      {playerMon && playerSp && (
+        <div class="pm-player-stack">
+          <div class="pm-plate pm-plate-player">
+            <LabelRow
+              side="player"
+              name={playerMon.nickname || playerSp.cnName}
+              level={playerMon.level}
+              shiny={playerMon.isShiny}
+              perfectIvs={playerPerfectIvs}
+              status={playerStatus}
+            />
+            <HpTrack ratio={playerHpRatio} side="player" />
+            <div class="pm-under pm-under-player">
+              <span class="pm-hp-num">
                 {playerMon.currentHp} / {playerMon.maxHp}
               </span>
+              <span class="pm-exp-track" aria-label="经验">
+                <span class="pm-exp-fill" style={{ width: `${playerExpPct}%` }} />
+              </span>
             </div>
+          </div>
+
+          {/* Player party mini-sprite row (up to 6) */}
+          <div class="pm-mini-row pm-mini-row-player" aria-label="我方队伍">
+            {party.slice(0, 6).map((m, idx) => {
+              const sp = getSpeciesSafe(m.dexId);
+              return (
+                <PartyMiniSprite
+                  key={m.instanceId}
+                  dexId={m.dexId}
+                  name={m.nickname || sp.cnName}
+                  fainted={m.currentHp <= 0}
+                  active={idx === activeSlotIndex}
+                />
+              );
+            })}
           </div>
         </div>
       )}

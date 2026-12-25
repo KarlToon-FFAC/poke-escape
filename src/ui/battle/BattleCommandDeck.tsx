@@ -11,12 +11,34 @@ import {
 import { getItemDefSafe, getSpeciesSafe } from '../../game/state/coreAdapter';
 import type { BattlePostSummary } from '../../game/state/gameStore';
 import {
-  BATTLE_TYPE_COLORS,
   countPerfectIvs,
   getBattleItemSpriteUrl,
   getEffectivenessBadge,
 } from './battleAssets';
 import { playUiSelect } from './battleAudio';
+
+
+/** PokeMMO-style pastel-to-rich elemental capsule palette (top, bottom, luminous border). */
+const PM_MOVE_PALETTE: Readonly<Record<string, { top: string; bottom: string; border: string }>> = {
+  Normal: { top: '#efe8d4', bottom: '#d9cfb0', border: '#f6f0df' },
+  Fire: { top: '#f39a7c', bottom: '#e0604a', border: '#ffc2ad' },
+  Water: { top: '#8fc3f0', bottom: '#4f8fd6', border: '#bfe0fb' },
+  Grass: { top: '#a9d98a', bottom: '#6fb356', border: '#d2f0bd' },
+  Electric: { top: '#f7e07a', bottom: '#e6bf3a', border: '#fff1ad' },
+  Ice: { top: '#bfe9ee', bottom: '#86cdd6', border: '#e2f8fa' },
+  Fighting: { top: '#e08a7e', bottom: '#c0504a', border: '#f6b8ae' },
+  Poison: { top: '#c79ad0', bottom: '#9a5aa6', border: '#e6c6ec' },
+  Ground: { top: '#f0bd97', bottom: '#e0a072', border: '#f9dcc4' },
+  Flying: { top: '#b6e0f2', bottom: '#8fcce8', border: '#dcf2fb' },
+  Psychic: { top: '#f2a6c2', bottom: '#e0709a', border: '#fbd0e0' },
+  Bug: { top: '#c6d67a', bottom: '#9ab04a', border: '#e4eeb0' },
+  Rock: { top: '#e6dcae', bottom: '#d8c88e', border: '#f4eecf' },
+  Ghost: { top: '#a896c8', bottom: '#7a62a4', border: '#d0c2e6' },
+  Dragon: { top: '#9a8ee0', bottom: '#6a5cc8', border: '#c6bef2' },
+  Steel: { top: '#cfd6dc', bottom: '#a3adb6', border: '#e8edf0' },
+  Dark: { top: '#8a7f78', bottom: '#5e554f', border: '#b8ada6' },
+  Fairy: { top: '#f6c6dc', bottom: '#e89cbe', border: '#fde2ee' },
+};
 
 export type CommandView = 'root' | 'fight' | 'bag' | 'party';
 
@@ -33,6 +55,7 @@ export interface BattleCommandDeckProps {
   itemCounts: Map<string, number>;
   recentLogs: BattleLogEntry[];
   narrationOverride: string | null;
+  turn?: number;
   postSummary: BattlePostSummary | null;
   onUseMove: (moveId: string) => void;
   onThrowBall: (itemId: string) => void;
@@ -60,17 +83,10 @@ const MEDICINE_ORDER = [
   'paralyze_heal',
 ] as const;
 
-function categoryTag(cat: string): { text: string; cls: string } {
-  if (cat === 'physical') return { text: '物理', cls: 'cat-phys' };
-  if (cat === 'special') return { text: '特殊', cls: 'cat-spec' };
-  return { text: '变化', cls: 'cat-stat' };
-}
-
 export function BattleCommandDeck({
   view,
   onChangeView,
   isBusy,
-  isBoss,
   encounterName,
   activeMon,
   party,
@@ -79,6 +95,7 @@ export function BattleCommandDeck({
   itemCounts,
   recentLogs,
   narrationOverride,
+  turn,
   postSummary,
   onUseMove,
   onThrowBall,
@@ -92,23 +109,30 @@ export function BattleCommandDeck({
   const medicineIds = MEDICINE_ORDER.filter((id) => (itemCounts.get(id) ?? 0) > 0);
   const hasSmokeBomb = (itemCounts.get('smoke_bomb') ?? 0) > 0;
   const hasEjectButton = (itemCounts.get('eject_button') ?? 0) > 0;
-  const totalBalls = ballIds.reduce((acc, id) => acc + (itemCounts.get(id) ?? 0), 0);
 
   const primaryLine =
     narrationOverride ??
     recentLogs[0]?.detail ??
     `遭遇了野生的 ${encounterName}！请选择接下来的行动。`;
-  const secondaryLine = recentLogs.length > 1 && !narrationOverride ? recentLogs[1]?.detail : null;
 
   const switchView = (next: CommandView) => {
     playUiSelect();
     onChangeView(next);
   };
 
+  // During turn execution / VFX playback: full-width translucent PokeMMO narration bar
+  if (isBusy && !postSummary) {
+    return (
+      <div class="pm-narration-bar" role="status" aria-live="polite">
+        <p class="pm-narration-text">{primaryLine}</p>
+      </div>
+    );
+  }
+
   if (postSummary) {
     return (
-      <div class="battle-deck-shell">
-        <div class="cream-dialogue-box summary-dialogue">
+      <div class="battle-deck-shell pm-deck pm-deck-summary">
+        <div class="pm-summary-box summary-dialogue">
           <div class="summary-head-row">
             <span class="dialogue-diamond">◆</span>
             <h4 class="summary-title">{postSummary.title}</h4>
@@ -137,85 +161,87 @@ export function BattleCommandDeck({
   }
 
   return (
-    <div class="battle-deck-shell">
-      {/* High-definition Warm Cream Rounded Pixel-Bordered Dialogue Box (pokecamps.com style) */}
-      <div class="cream-dialogue-box" role="status" aria-live="polite">
-        <div class="dialogue-main-row">
-          <span class="dialogue-diamond">◆</span>
-          <p class="dialogue-primary-text">{primaryLine}</p>
-        </div>
-        {secondaryLine && <p class="dialogue-secondary-text">{secondaryLine}</p>}
+    <div class="battle-deck-shell pm-deck">
+      {/* Compact 1-line prompt strip */}
+      <div class="pm-prompt-strip" role="status" aria-live="polite">
+        <span class="pm-prompt-main">
+          {view === 'root'
+            ? '请选择 ' + (activeMon ? (activeMon.nickname || getSpeciesSafe(activeMon.dexId).cnName) : '宝可梦') + ' 的行动'
+            : view === 'fight'
+              ? '请选择 ' + (activeMon ? (activeMon.nickname || getSpeciesSafe(activeMon.dexId).cnName) : '宝可梦') + ' 的招式'
+              : view === 'bag'
+                ? '请选择要使用的道具'
+                : '请选择要换上的宝可梦'}
+        </span>
+        {selectedEnemySp && selectedEnemy && (
+          <span class="pm-prompt-target">
+            ▼ 目标：{selectedEnemySp.cnName} Lv.{selectedEnemy.pokemon.level}
+          </span>
+        )}
+        {turn !== undefined && <span class="pm-prompt-turn">回合 {turn}</span>}
       </div>
+      <p class="pm-prompt-log">{primaryLine}</p>
 
       {/* Bottom Command Panel */}
-      <div class="nds-command-panel">
+      <div class="nds-command-panel pm-command-panel">
         {view === 'root' && (
-          <div class="nds-root-grid">
+          <div class="pm-circle-cmd-grid">
             <button
               type="button"
-              class="nds-cmd-btn cmd-fight"
+              class="pm-circle-cmd pm-circle-fight"
               disabled={isBusy}
               onClick={() => switchView('fight')}
             >
-              <span class="cmd-icon">⚔️</span>
-              <span class="cmd-label">战斗</span>
-              <span class="cmd-sub">招式对决</span>
+              <span class="pm-circle-disc" aria-hidden="true">
+                <span class="pm-circle-icon">⚔️</span>
+              </span>
+              <span class="pm-circle-label">战斗</span>
             </button>
 
             <button
               type="button"
-              class="nds-cmd-btn cmd-bag"
-              disabled={isBusy}
-              onClick={() => switchView('bag')}
-            >
-              <span class="cmd-icon">🎒</span>
-              <span class="cmd-label">背包</span>
-              <span class="cmd-sub">球 {totalBalls} · 道具 {medicineIds.length}</span>
-            </button>
-
-            <button
-              type="button"
-              class="nds-cmd-btn cmd-party"
+              class="pm-circle-cmd pm-circle-party"
               disabled={isBusy}
               onClick={() => switchView('party')}
             >
-              <span class="cmd-icon">🔄</span>
-              <span class="cmd-label">宝可梦</span>
-              <span class="cmd-sub">切换出战</span>
+              <span class="pm-circle-disc" aria-hidden="true">
+                <span class="pm-circle-icon">⇄</span>
+              </span>
+              <span class="pm-circle-label">宝可梦</span>
             </button>
 
             <button
               type="button"
-              class="nds-cmd-btn cmd-flee"
+              class="pm-circle-cmd pm-circle-bag"
+              disabled={isBusy}
+              onClick={() => switchView('bag')}
+            >
+              <span class="pm-circle-disc" aria-hidden="true">
+                <span class="pm-circle-icon">🎒</span>
+              </span>
+              <span class="pm-circle-label">背包</span>
+            </button>
+
+            <button
+              type="button"
+              class="pm-circle-cmd pm-circle-flee"
               disabled={isBusy}
               onClick={() => {
                 playUiSelect();
                 onEscape();
               }}
             >
-              <span class="cmd-icon">🏃</span>
-              <span class="cmd-label">逃跑</span>
-              <span class="cmd-sub">{isBoss ? '需脱战道具' : '脱离战斗'}</span>
+              <span class="pm-circle-disc" aria-hidden="true">
+                <span class="pm-circle-icon">🏃</span>
+              </span>
+              <span class="pm-circle-label">逃跑</span>
             </button>
           </div>
         )}
 
         {view === 'fight' && activeMon && (
-          <div class="nds-subview-wrap">
-            <div class="nds-subview-bar">
-              <button
-                type="button"
-                class="nds-back-btn"
-                disabled={isBusy}
-                onClick={() => switchView('root')}
-              >
-                ← 指令
-              </button>
-              <span class="nds-subview-title">
-                选择招式{selectedEnemySp ? ` · 目标：${selectedEnemySp.cnName}` : ''}
-              </span>
-            </div>
-            <div class="nds-moves-grid">
+          <div class="nds-subview-wrap pm-fight-view">
+            <div class="pm-moves-grid">
               {activeMon.moves.map((slot, idx) => {
                 if (!slot) return null;
                 const move = getMove(slot.moveId);
@@ -224,39 +250,60 @@ export function BattleCommandDeck({
                     ? null
                     : getTypeEffectiveness(move.type, selectedEnemySp.types);
                 const badge = getEffectivenessBadge(eff);
-                const cat = categoryTag(move.category);
-                const typeColor = BATTLE_TYPE_COLORS[move.type];
+                const palette = PM_MOVE_PALETTE[move.type] ?? PM_MOVE_PALETTE.Normal!;
+                const effText =
+                  badge.tier === 'status'
+                    ? '状态'
+                    : badge.tier === 'immune'
+                      ? '没有效果'
+                      : badge.tier === 'resist'
+                        ? '效果不好'
+                        : badge.tier === 'super' || badge.tier === 'ultra'
+                          ? badge.tier === 'ultra'
+                            ? '效果超绝佳'
+                            : '效果绝佳'
+                          : '有效果';
 
                 return (
                   <button
-                    key={`${slot.moveId}_${idx}`}
+                    key={slot.moveId + '_' + idx}
                     type="button"
-                    class="nds-move-card"
+                    class={'pm-move-capsule eff-' + badge.tier}
                     disabled={isBusy || slot.currentPp <= 0}
-                    style={{ '--move-accent': typeColor } as Record<string, string>}
+                    style={
+                      {
+                        '--mv-top': palette.top,
+                        '--mv-bottom': palette.bottom,
+                        '--mv-border': palette.border,
+                      } as Record<string, string>
+                    }
                     onClick={() => {
                       playUiSelect();
                       onUseMove(slot.moveId);
                     }}
                   >
-                    <div class="move-card-top">
-                      <span class="move-card-name">{move.cnName}</span>
-                      <span class="move-type-badge" style={{ background: typeColor }}>
-                        {POKEMON_TYPE_CN[move.type]}
+                    <span class="pm-move-top">
+                      <span class="pm-move-pp">
+                        PP: {slot.currentPp} / {slot.maxPp}
                       </span>
-                    </div>
-                    <div class="move-card-bottom">
-                      <span class="move-stats-meta">
-                        <span class={`move-cat-tag ${cat.cls}`}>{cat.text}</span>
-                        <span>威 {move.power || '—'}</span>
-                        <span>PP {slot.currentPp}/{slot.maxPp}</span>
-                      </span>
-                      <span class={`move-eff-pill eff-${badge.tier}`}>{badge.shortLabel}</span>
-                    </div>
+                      <span class="pm-move-name">{move.cnName}</span>
+                    </span>
+                    <span class="pm-move-type">{POKEMON_TYPE_CN[move.type]}</span>
+                    <span class="pm-move-eff-strip">{effText}</span>
                   </button>
                 );
               })}
             </div>
+            <button
+              type="button"
+              class="pm-circle-back"
+              disabled={isBusy}
+              onClick={() => switchView('root')}
+              aria-label="返回指令"
+              title="返回指令"
+            >
+              ←
+            </button>
           </div>
         )}
 
@@ -265,11 +312,11 @@ export function BattleCommandDeck({
             <div class="nds-subview-bar">
               <button
                 type="button"
-                class="nds-back-btn"
+                class="nds-back-btn pm-circle-back pm-circle-back-inline"
                 disabled={isBusy}
                 onClick={() => switchView('root')}
               >
-                ← 指令
+                ←
               </button>
               <span class="nds-subview-title">精灵球与战术背包</span>
             </div>
@@ -418,11 +465,11 @@ export function BattleCommandDeck({
             <div class="nds-subview-bar">
               <button
                 type="button"
-                class="nds-back-btn"
+                class="nds-back-btn pm-circle-back pm-circle-back-inline"
                 disabled={isBusy}
                 onClick={() => switchView('root')}
               >
-                ← 指令
+                ←
               </button>
               <span class="nds-subview-title">切换出战宝可梦</span>
             </div>
