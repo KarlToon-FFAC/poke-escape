@@ -1460,3 +1460,182 @@
 .map-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #cbd5e1; margin-top: 8px; }
 .minimap-dot.lg { width: 10px; height: 10px; }
 
+
+
+/* ============================================================================
+ * PokéFrontier (playpokefrontier.com) 1:1 Unified GBA FRLG Portrait Visual Polish
+ * ============================================================================ */
+
+/* Soft circular exploration vision vignette in Raid (center 100% crisp, zero blur) */
+.raid-vision-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(10, 26, 20, 0) 34%,
+    rgba(10, 26, 20, 0.16) 62%,
+    rgba(8, 20, 16, 0.44) 100%
+  );
+}
+
+/* Camp Aurora (Ref 3) crisp white rounded pill badges in front of every building */
+.world-label-building,
+.world-label-npc {
+  background: rgba(255, 255, 255, 0.97) !important;
+  color: #1e293b !important;
+  border: 2px solid #334155 !important;
+  border-radius: 10px !important;
+  padding: 2px 8px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 0 rgba(30, 41, 59, 0.32), inset 0 1px 0 #ffffff !important;
+  gap: 4px !important;
+}
+
+.world-label-beacon {
+  background: #fffbeb !important;
+  color: #92400e !important;
+  border: 2px solid #b45309 !important;
+  border-radius: 10px !important;
+  padding: 2px 8px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 2px 0 rgba(120, 53, 15, 0.3) !important;
+}
+
+/* PokéFrontier (Ref 4) crisp white pill interact prompt with coral-red key badge */
+.interact-banner {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  background: rgba(255, 255, 255, 0.97) !important;
+  color: #1e293b !important;
+  border: 2.5px solid #334155 !important;
+  border-radius: 12px !important;
+  padding: 6px 14px 6px 8px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 3px 0 rgba(30, 41, 59, 0.35), 0 6px 16px rgba(15, 23, 42, 0.22) !important;
+}
+
+.interact-key-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #e05246;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  border: 1.5px solid #991b1b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* PokéFrontier (Ref 2 & Ref 5) Warm Cream Modal + Coral-Red Diagonal-Striped Header */
+.modal-card {
+  background: #faf5e6 !important;
+  border: 2.5px solid #334155 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.42), 0 0 0 2px rgba(255, 255, 255, 0.25) !important;
+  overflow: hidden;
+}
+
+.modal-head {
+  background: repeating-linear-gradient(
+    -45deg,
+    #e05246,
+    #e05246 8px,
+    #d6463a 8px,
+    #d6463a 16px
+  ) !important;
+  color: #ffffff !important;
+  border-bottom: 2.5px solid #991b1b !important;
+  padding: 10px 14px !important;
+}
+
+.modal-head h3 {
+  color: #ffffff !important;
+  text-shadow: 0 1px 0 rgba(127, 29, 29, 0.65);
+  font-weight: 900 !important;
+}
+
+.modal-head .inv-head-val {
+  background: rgba(127, 29, 29, 0.38) !important;
+  color: #fffbeb !important;
+  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+  border-radius: 999px !important;
+  padding: 2px 8px !important;
+  font-weight: 800 !important;
+}
+
+.fullmap-legend,
+.fullmap-legend span {
+  color: #334155 !important;
+  font-weight: 700 !important;
+}
+
+.modal-head .btn-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: #1e293b !important;
+  border: 2px solid #334155 !important;
+  font-weight: 900 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 0 rgba(127, 29, 29, 0.45);
+}
+
+/* FullMap 3-Tier Loot Legend Bar (Ref 2) */
+.fullmap-tier-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #f5efe0;
+  border-bottom: 1.5px solid #cbd5e1;
+}
+
+.tier-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #334155;
+}
+
+.tier-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1.5px solid #1e293b;
+}
+
+.tier-green .tier-dot { background: #22c55e; }
+.tier-amber .tier-dot { background: #f59e0b; }
+.tier-red .tier-dot { background: #ef4444; }
+
+/* Safe Pocket coral/amber highlight inside InventoryModal (Ref 5) */
+.inv-zone-safe {
+  background: #fff7ed !important;
+  border: 2px solid #ea580c !important;
+}
+
+/* Warm cream HUD cards (Ref 1) */
+.hud-map-card,
+.hud-pill-btn,
+.minimap-box,
+.hud-bag-under-map {
+  background: rgba(250, 245, 230, 0.96) !important;
+  border-color: #334155 !important;
+}

@@ -69,11 +69,22 @@ export function buildHideoutStaticLayers(): HideoutStaticLayers {
     ground[y]![38] = OW_TILES.SAND_0;
   }
 
-  // Central Pokémon Town stone plaza connecting all facilities & stalls
-  for (let y = 14; y <= 16; y++) {
-    for (let x = 13; x <= 32; x++) {
-      ground[y]![x] = (x + y) % 2 === 0 ? OW_TILES.STONE_FLOOR : OW_TILES.STONE_TILE;
+  // Camp Aurora clean FRLG light-gray stone plaza & walkways connecting all buildings
+  for (let y = 13; y <= 17; y++) {
+    for (let x = 12; x <= 33; x++) {
+      ground[y]![x] = OW_TILES.STONE_FLOOR;
     }
+  }
+  // North/South connecting plaza ring for lower-row buildings
+  for (let y = 18; y <= 22; y++) {
+    ground[y]![12] = OW_TILES.STONE_FLOOR;
+    ground[y]![13] = OW_TILES.STONE_FLOOR;
+    ground[y]![32] = OW_TILES.STONE_FLOOR;
+    ground[y]![33] = OW_TILES.STONE_FLOOR;
+  }
+  for (let x = 12; x <= 33; x++) {
+    ground[21]![x] = OW_TILES.STONE_FLOOR;
+    ground[22]![x] = OW_TILES.STONE_FLOOR;
   }
   // Clean dirt avenue from central plaza east to departure pier
   for (let x = 33; x <= 38; x++) {

@@ -38,3 +38,11 @@ Pokémon / 宝可梦及相关角色名称与形象版权归 Nintendo / Creatures
 | **Kenney Impact Sounds** | Kenney ([Kenney.nl](https://kenney.nl/assets/impact-sounds)) | **CC0 1.0 (Public Domain)** | `public/assets/audio/sfx/` 高草沙沙声、建筑放置与 Boss 护盾碎裂音效（`grass_rustle`, `build_place`, `shield_break`） |
 | **Kenney Digital Audio** | Kenney ([Kenney.nl](https://kenney.nl/assets/digital-audio)) | **CC0 1.0 (Public Domain)** | `public/assets/audio/sfx/` 坐骑切换、捕获逃脱、升级与逃跑音效（`mount_switch`, `capture_fail`, `level_up`, `flee`） |
 
+## GBA FireRed / LeafGreen (FRLG) Local Overworld & Building Tilesets (`public/assets/frlg/`)
+- **Source**: [pret/pokefirered](https://github.com/pret/pokefirered) (`data/tilesets/primary/general/` and `data/tilesets/secondary/{pallet_town,viridian_city,cerulean_city,celadon_city}/`)
+- **Assets**: `overworld.png`, `poke_extras.png`, `hideout_buildings.png` (64×64 authentic P.C., MART, Kanto houses, Oak's Lab, Gym, Workshop & Tower), built deterministically via `scripts/build_frlg_assets.py`.
+- **Usage**: 100% local repository assets loaded via `import.meta.env.BASE_URL`, zero external image hotlinks. Non-commercial fan project; original Pokémon sprites, tiles, and trademarks belong to Nintendo / Game Freak / Creatures Inc.
+
+## PMD SpriteCollab Overworld Walking Sprites (`public/assets/pmd/`)
+- **Source**: [PMDCollab/SpriteCollab](https://github.com/PMDCollab/SpriteCollab)
+- **Assets**: All 42 MVP Pokédex species (+4 legacy Gen 1 starters/icons, 46 species total) localized in `public/assets/pmd/<4-digit-dexId>/{Walk-Anim.png,AnimData.xml}` with PIL-measured `footBottomRow` & `footOriginY` in `src/game/assets/pmdRegistry.ts`.

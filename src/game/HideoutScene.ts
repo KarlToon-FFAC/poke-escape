@@ -85,6 +85,21 @@ const CAMP_SPEECH_LINES = [
   '听说遗迹深处有传说宝可梦的气息！',
 ];
 
+
+/** Camp Aurora (PokéFrontier) signature guardian PMD Pokémon & crisp pill labels for each building. */
+const CAMP_GUARDIAN_MAP: Readonly<Record<string, { dexId: number; icon: string; shortLabel: string }>> = {
+  pokemon_center: { dexId: 25, icon: '🏥', shortLabel: '宝可梦中心' },
+  ranch_pc: { dexId: 65, icon: '💻', shortLabel: '牧场电脑' },
+  workshop: { dexId: 59, icon: '🔨', shortLabel: '营地工坊' },
+  training_ground: { dexId: 68, icon: '⚔️', shortLabel: '训练场' },
+  locker: { dexId: 143, icon: '📦', shortLabel: '仓库' },
+  intel_desk: { dexId: 149, icon: '🗺️', shortLabel: '情报台' },
+  merchant_akai: { dexId: 123, icon: '🛍️', shortLabel: '市场' },
+  merchant_mei: { dexId: 45, icon: '🍓', shortLabel: '树果摊' },
+  merchant_tieshan: { dexId: 76, icon: '🧱', shortLabel: '建材摊' },
+  merchant_lin: { dexId: 94, icon: '🕶️', shortLabel: '黑市' },
+};
+
 export class HideoutScene extends Phaser.Scene {
   private staticMap!: HideoutStaticLayers;
   private waterLayer!: Phaser.Tilemaps.TilemapLayer;
@@ -130,9 +145,9 @@ export class HideoutScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.cameras.main.setBackgroundColor('#84d49c');
+    this.cameras.main.setBackgroundColor('#73cda4');
     playBgm('hideout');
-    this.cameras.main.setBackgroundColor('#0e1a14');
+    this.cameras.main.setBackgroundColor('#73cda4');
     this.staticMap = buildHideoutStaticLayers();
     this.buildTilemap();
 
@@ -396,14 +411,16 @@ export class HideoutScene extends Phaser.Scene {
           .setDepth(bottomY);
         this.dynamicGroup.add(spr);
 
-        // Register crisp DOM nameplate (replaces blurry Phaser canvas text!)
+        // Register Camp Aurora crisp white rounded pill label right below the doorway guardian
+        const guardian = CAMP_GUARDIAN_MAP[pl.buildingId];
         this.staticLabelAnchors.push({
           id: `b_${pl.buildingId}_${pl.tileX}_${pl.tileY}`,
           kind: meta.category === 'merchant' ? 'npc' : 'building',
-          text: meta.name,
+          icon: guardian?.icon,
+          text: guardian?.shortLabel ?? meta.name,
           accentColor: meta.accentColor,
           worldX: cx,
-          worldY: pl.tileY * TILE_SIZE - 4,
+          worldY: bottomY + 20,
           priority: meta.category === 'facility' ? 80 : 72,
         });
 
@@ -466,7 +483,22 @@ export class HideoutScene extends Phaser.Scene {
         const doorX = (pl.tileX + meta.doorOffsetX) * TILE_SIZE + 8;
         const doorY = (pl.tileY + meta.doorOffsetY) * TILE_SIZE + 4;
 
-        if (meta.npcSpriteKey) {
+        // Camp Aurora signature PMD Pokémon guardian standing on ground shadow at building doorway
+        const gInfo = CAMP_GUARDIAN_MAP[pl.buildingId];
+        if (gInfo) {
+          const gMeta = PMD_BY_DEX.get(resolvePmdSpriteDexId(gInfo.dexId)) ?? PMD_BY_DEX.get(25)!;
+          const gx = doorX;
+          const gy = doorY + 1;
+          const gShadow = this.add.ellipse(gx, gy, 11, 4.5, 0x0a1a12, 0.36).setDepth(gy - 1);
+          const gSpr = this.add
+            .sprite(gx, gy, pmdSheetKey(gMeta.dexId), 0)
+            .setScale(gMeta.displayScale)
+            .setOrigin(0.5, gMeta.footOriginY)
+            .setDepth(gy);
+          gSpr.play(pmdAnimKey(gMeta.dexId, 'down'));
+          this.dynamicGroup.add(gShadow);
+          this.dynamicGroup.add(gSpr);
+        } else if (meta.npcSpriteKey) {
           const npcShadow = this.add.ellipse(doorX, doorY - 4, 10, 4.5, 0x07100c, 0.42).setDepth(doorY - 1);
           const npc = this.add
             .sprite(doorX, doorY - 4, meta.npcSpriteKey, 0)

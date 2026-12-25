@@ -7,8 +7,8 @@ import { createDefaultHideoutState } from '../state/gameStore';
 import { HIDEOUT_CATALOG } from '../state/hideoutCatalog';
 
 describe('PMD SpriteCollab registry & AnimData.xml parser', () => {
-  it('registers all 18 Gen 1 species including Abra line & 4 Legendary Bosses', () => {
-    expect(PMD_SPECIES.length).toBe(18);
+  it('registers all 42 MVP Gen 1 species (+4 legacy = 46) including Abra line & 4 Legendary Bosses', () => {
+    expect(PMD_SPECIES.length).toBe(46);
     expect(PMD_SPECIES.some((s) => s.dexId === 63)).toBe(true);
     expect(PMD_SPECIES.some((s) => s.dexId === 64)).toBe(true);
     expect(PMD_SPECIES.some((s) => s.dexId === 65)).toBe(true);

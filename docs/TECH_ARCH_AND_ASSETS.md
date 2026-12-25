@@ -835,3 +835,12 @@ jobs:
 3. 待前端脚手架 PR 连同 `.github/workflows/deploy-pages.yml` 合入 `main` 后，Actions 将自动执行构建并发布到 <https://karltoon-ffac.github.io/poke-escape/>。
 
 *(附注：若未来有独立域名或 PR 预览链接需求，本项目为纯静态 Vite 构建产物，也可零改动通过 `VITE_BASE_PATH=/` 接入 Cloudflare Pages 或 Vercel 作为补充预览渠道。)*
+
+## 阶段 2：PokéFrontier 风格统一与全量本地化资产清单（2026-12）
+1. **GBA《火红/叶绿》本地图集（`public/assets/frlg/`）**：
+   - 来源：`https://github.com/pret/pokefirered`（`data/tilesets/primary/general/` 及 `pallet_town` / `viridian_city` / `cerulean_city` / `celadon_city` 原生 4bpp tiles + JASC-PAL 调色板 + `metatiles.bin`），由 `scripts/build_frlg_assets.py` 无损合成 `overworld.png`（16×16 地表/水岸/石板广场/沙路/花草）、`poke_extras.png`（16×16 经典高草/尖顶松树/跳崖/宝箱/撤离阵/祭坛）与 `hideout_buildings.png`（10 座 64×64 正统红顶 P.C、蓝顶 MART、民居、研究所、道馆、工坊与高楼）。
+   - 藏身处营地与翠叶林湾大地图 100% 统一走 `public/assets/frlg/`，彻底淘汰旧 Ninja Adventure 建筑与混搭风格。
+2. **全部 42 只 MVP 宝可梦 PMD 大地图走动精灵（`public/assets/pmd/`）**：
+   - 来源：`https://github.com/PMDCollab/SpriteCollab`，全部 42 只 MVP 图鉴宝可梦（外加 4 只经典初代共 46 只）的 `Walk-Anim.png` 与 `AnimData.xml` 已完整入库，并逐帧 PIL 实测 `footOriginY` 固化至 `src/game/assets/pmdRegistry.ts`，确保全部宝可梦双脚稳踩地面阴影。
+3. **非战斗 UI 队伍图标本地化**：
+   - `App.tsx`、`HideoutModals.tsx` 与 `coreAdapter.ts` 全部切换至本地 `public/assets/battle-sprites/icon/{dexId}.png` 与 `front-static/{dexId}.png`，实现非战斗前端 100% 零外链图片。

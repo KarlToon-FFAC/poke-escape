@@ -119,7 +119,7 @@ export class RaidScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.cameras.main.setBackgroundColor('#84d49c');
+    this.cameras.main.setBackgroundColor('#73cda4');
     playBgm('raid');
     this.lastExtractTickSec = -1;
     this.entities = [];
@@ -132,7 +132,7 @@ export class RaidScene extends Phaser.Scene {
     this.tallGrassStepMs = 0;
     this.lastGrassTileX = -1;
     this.lastGrassTileY = -1;
-    this.cameras.main.setBackgroundColor('#0e1a14');
+    this.cameras.main.setBackgroundColor('#73cda4');
     gameStore.bindRaidEntityDefeated((entityId) => {
       const ent = this.entities.find((e) => e.id === entityId);
       if (ent) {

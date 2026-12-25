@@ -11,7 +11,7 @@ import { InventoryModal } from './InventoryModal';
 import { WorldLabelsOverlay } from './WorldLabelsOverlay';
 
 const POKE_ICON_URL = (dexId: number) =>
-  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/${dexId}.png`;
+  `${import.meta.env.BASE_URL ?? './'}assets/battle-sprites/icon/${dexId}.png`;
 
 function hpBarClass(ratio: number): string {
   if (ratio <= 0.25) return 'hp-low';
@@ -115,6 +115,11 @@ export function App() {
             <div class="boot-loading-status">{st.bootStatusText}</div>
           </div>
         </div>
+      )}
+
+      {/* Soft PokéFrontier circular exploration vision ring (raid only, center 100% crisp) */}
+      {!isHideout && st.bootLoaded && !st.activeBattle && (
+        <div class="raid-vision-vignette" aria-hidden="true" />
       )}
 
       {/* Crisp Retina DOM World Labels Layer */}
@@ -289,7 +294,8 @@ export function App() {
             triggerVirtualInteract();
           }}
         >
-          {st.interactPrompt}
+          <span class="interact-key-pill">E</span>
+          <span>{st.interactPrompt.replace(/^\[E\]\s*/, '')}</span>
         </button>
       )}
 
@@ -490,10 +496,15 @@ export function App() {
         <div class="modal-backdrop" onClick={() => gameStore.toggleFullMap(false)}>
           <div class="modal-card wide" onClick={(e) => e.stopPropagation()}>
             <div class="modal-head">
-              <h3>🗺️ 翠叶林湾全图雷达 (160×120)</h3>
+              <h3>🗺️ 翠叶林湾全图 · 战利品分布</h3>
               <button class="btn-close" onClick={() => gameStore.toggleFullMap(false)}>
                 ✕
               </button>
+            </div>
+            <div class="fullmap-tier-bar">
+              <span class="tier-chip tier-green"><i class="tier-dot" />基础战利品 Lv.3-7</span>
+              <span class="tier-chip tier-amber"><i class="tier-dot" />更好战利品 Lv.8-12</span>
+              <span class="tier-chip tier-red"><i class="tier-dot" />稀有战利品 Lv.13-20</span>
             </div>
             <div class="modal-body">
               <div class="fullmap-wrap">
