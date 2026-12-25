@@ -1,4 +1,19 @@
+// Minimal ambient declarations so tsc --noEmit passes without @types/node
+interface NodeFsLike {
+  existsSync(path: string): boolean;
+  statSync(path: string): { size: number };
+  readFileSync(path: string, encoding: 'utf8'): string;
+}
+interface NodePathLike {
+  resolve(...paths: string[]): string;
+}
+const nodeFsModule = 'node:fs';
+const nodePathModule = 'node:path';
+const getProcessCwd = (): string =>
+  (globalThis as unknown as { process?: { cwd?: () => string } }).process?.cwd?.() ?? '.';
+
 import { describe, expect, it } from 'vitest';
+import { SPECIES_LIST } from '../../../core/data/species';
 import {
   BATTLE_ARENAS,
   BATTLE_ITEM_SPRITES,
@@ -6,6 +21,8 @@ import {
   SPECIAL_VFX_SHEETS,
   countPerfectIvs,
   getBattleItemSpriteUrl,
+  getLocalizedBattleSpriteSources,
+  getLocalizedPartyIconSources,
   getEffectivenessBadge,
   getElementalVfx,
   resolveBattleAssetUrl,
@@ -109,5 +126,58 @@ describe('battleAssets — Arenas, Cohesive Ninja Adventure FX, Items & Helpers'
 
     expect(countPerfectIvs({ hp: 31, atk: 20, def: 31, spa: 31, spd: 12, spe: 31 })).toBe(4);
     expect(countPerfectIvs({ hp: 10, atk: 12, def: 14, spa: 16, spd: 18, spe: 20 })).toBe(0);
+  });
+});
+
+describe('localized battle sprites — public/assets/battle-sprites', () => {
+  const SPRITE_DIRS: ReadonlyArray<{ dir: string; ext: string; magic: 'gif' | 'png' }> = [
+    { dir: 'front', ext: 'gif', magic: 'gif' },
+    { dir: 'back', ext: 'gif', magic: 'gif' },
+    { dir: 'shiny-front', ext: 'gif', magic: 'gif' },
+    { dir: 'shiny-back', ext: 'gif', magic: 'gif' },
+    { dir: 'front-static', ext: 'png', magic: 'png' },
+    { dir: 'back-static', ext: 'png', magic: 'png' },
+    { dir: 'icon', ext: 'png', magic: 'png' },
+  ];
+
+  it('ships non-empty local front/back/shiny/static/icon files for every MVP species', async () => {
+    const fs = (await import(/* @vite-ignore */ nodeFsModule)) as unknown as NodeFsLike & {
+      readFileSync(path: string): Uint8Array;
+    };
+    const path = (await import(/* @vite-ignore */ nodePathModule)) as unknown as NodePathLike;
+    const root = path.resolve(getProcessCwd(), 'public', 'assets', 'battle-sprites');
+    expect(SPECIES_LIST.length).toBeGreaterThanOrEqual(42);
+    const missing: string[] = [];
+    for (const sp of SPECIES_LIST) {
+      for (const { dir, ext, magic } of SPRITE_DIRS) {
+        const file = path.resolve(root, dir, `${sp.dexId}.${ext}`);
+        if (!fs.existsSync(file) || fs.statSync(file).size === 0) {
+          missing.push(`${dir}/${sp.dexId}.${ext}`);
+          continue;
+        }
+        const bytes = fs.readFileSync(file);
+        const ok =
+          magic === 'gif'
+            ? bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46
+            : bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+        if (!ok) missing.push(`${dir}/${sp.dexId}.${ext} (bad ${magic} header)`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('resolves battle sprites and party icons to local battle-sprites first, with remote fallback last', () => {
+    const front = getLocalizedBattleSpriteSources(25, 'front');
+    expect(front[0]).toMatch(/assets\/battle-sprites\/front\/25\.gif$/);
+    expect(front[1]).toMatch(/assets\/battle-sprites\/front-static\/25\.png$/);
+    expect(front[front.length - 1]).toContain('raw.githubusercontent.com');
+
+    expect(getLocalizedBattleSpriteSources(150, 'back')[0]).toMatch(/assets\/battle-sprites\/back\/150\.gif$/);
+    expect(getLocalizedBattleSpriteSources(150, 'back', true)[0]).toMatch(/assets\/battle-sprites\/shiny-back\/150\.gif$/);
+    expect(getLocalizedBattleSpriteSources(6, 'front', true)[0]).toMatch(/assets\/battle-sprites\/shiny-front\/6\.gif$/);
+
+    const icon = getLocalizedPartyIconSources(63);
+    expect(icon[0]).toMatch(/assets\/battle-sprites\/icon\/63\.png$/);
+    expect(icon[1]).toMatch(/assets\/battle-sprites\/front-static\/63\.png$/);
   });
 });

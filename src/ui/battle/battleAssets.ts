@@ -548,3 +548,56 @@ export function countPerfectIvs(ivs: SixStats): number {
   if (ivs.spe >= 31) count += 1;
   return count;
 }
+
+const POKEAPI_SPRITES = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon';
+
+/**
+ * Resolves a localized Pokémon sprite URL under public/assets/battle-sprites/
+ * (populated by `node scripts/sync_pokemon_assets.mjs`), respecting Vite BASE_URL.
+ */
+export function resolveBattleSpriteAssetUrl(relativePath: string): string {
+  const base =
+    typeof import.meta !== 'undefined' &&
+    typeof import.meta.env !== 'undefined' &&
+    typeof import.meta.env.BASE_URL === 'string'
+      ? import.meta.env.BASE_URL
+      : '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  const cleanRel = relativePath.replace(/^\/+/, '');
+  return `${normalizedBase}assets/battle-sprites/${cleanRel}`;
+}
+
+/**
+ * Ordered battle sprite sources for a Pokémon: local Gen 5 animated GIF → local static PNG →
+ * remote PokeAPI Gen 5 animated GIF → remote PokeAPI static PNG (emergency fallback for
+ * future IDs not yet synced locally). Consumers advance to the next entry on <img> error.
+ */
+export function getLocalizedBattleSpriteSources(
+  dexId: number,
+  side: 'front' | 'back',
+  isShiny = false,
+): string[] {
+  const animDir = isShiny ? (side === 'back' ? 'shiny-back' : 'shiny-front') : side;
+  const staticDir = side === 'back' ? 'back-static' : 'front-static';
+  const backSeg = side === 'back' ? 'back/' : '';
+  const shinySeg = isShiny ? 'shiny/' : '';
+  return [
+    resolveBattleSpriteAssetUrl(`${animDir}/${dexId}.gif`),
+    resolveBattleSpriteAssetUrl(`${staticDir}/${dexId}.png`),
+    `${POKEAPI_SPRITES}/versions/generation-v/black-white/animated/${backSeg}${shinySeg}${dexId}.gif`,
+    `${POKEAPI_SPRITES}/${backSeg}${dexId}.png`,
+  ];
+}
+
+/**
+ * Ordered party mini-icon sources: local Gen 7 menu icon → local static front sprite →
+ * remote Gen 7 icon → remote static front sprite.
+ */
+export function getLocalizedPartyIconSources(dexId: number): string[] {
+  return [
+    resolveBattleSpriteAssetUrl(`icon/${dexId}.png`),
+    resolveBattleSpriteAssetUrl(`front-static/${dexId}.png`),
+    `${POKEAPI_SPRITES}/versions/generation-vii/icons/${dexId}.png`,
+    `${POKEAPI_SPRITES}/${dexId}.png`,
+  ];
+}

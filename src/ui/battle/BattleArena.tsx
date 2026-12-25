@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { BattleCombatant, PokemonInstance } from '../../core';
-import { getBattleSpriteUrls, getSpeciesSafe } from '../../game/state/coreAdapter';
-import { resolveBattleAssetUrl, type BattleArenaConfig } from './battleAssets';
+import { getSpeciesSafe } from '../../game/state/coreAdapter';
+import { getLocalizedBattleSpriteSources, resolveBattleAssetUrl, type BattleArenaConfig } from './battleAssets';
 import {
   BattleVfxLayer,
   getEnemySlotAnchor,
@@ -24,21 +24,22 @@ function AnimatedBattleSprite({
   alt: string;
   className?: string;
 }) {
-  const urls = getBattleSpriteUrls(dexId, side, isShiny);
-  const [stage, setStage] = useState<0 | 1 | 2>(0);
+  // Local battle-sprites first (animated GIF → static PNG), remote PokeAPI only as emergency fallback.
+  const sources = getLocalizedBattleSpriteSources(dexId, side, isShiny);
+  const [stage, setStage] = useState(0);
 
   useEffect(() => {
     setStage(0);
   }, [dexId, side, isShiny]);
 
-  const src = stage === 0 ? urls.animated : stage === 1 ? urls.staticPng : urls.localFallback;
+  const src = sources[Math.min(stage, sources.length - 1)];
   return (
     <img
       src={src}
       alt={alt}
       class={className ?? 'battle-mon-sprite'}
       onError={() => {
-        if (stage < 2) setStage((s) => (s + 1) as 0 | 1 | 2);
+        if (stage < sources.length - 1) setStage((s) => s + 1);
       }}
     />
   );

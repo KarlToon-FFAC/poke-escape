@@ -1,7 +1,7 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { BattleCombatant, PokemonInstance, StatusCondition } from '../../core';
 import { getSpeciesSafe } from '../../game/state/coreAdapter';
-import { countPerfectIvs } from './battleAssets';
+import { countPerfectIvs, getLocalizedPartyIconSources } from './battleAssets';
 
 const STATUS_META: Readonly<Record<StatusCondition, { text: string; bg: string } | null>> = {
   none: null,
@@ -25,7 +25,8 @@ function clampRatio(cur: number, max: number): number {
 }
 
 /**
- * PokeAPI Gen 8 menu icon (pixel mini-sprite) with fallback to the regular front sprite.
+ * Local Gen 7 party menu mini-icon (public/assets/battle-sprites/icon) with fallback to the
+ * local static front sprite, then remote PokeAPI as an emergency fallback.
  */
 function PartyMiniSprite({
   dexId,
@@ -42,18 +43,20 @@ function PartyMiniSprite({
   selected?: boolean;
   onClick?: () => void;
 }) {
-  const [stage, setStage] = useState<0 | 1>(0);
-  const icon = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/${dexId}.png`;
-  const front = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${dexId}.png`;
+  const sources = getLocalizedPartyIconSources(dexId);
+  const [stage, setStage] = useState(0);
+  useEffect(() => {
+    setStage(0);
+  }, [dexId]);
   const cls = `pm-mini ${fainted ? 'fainted' : ''} ${active ? 'active' : ''} ${selected ? 'selected' : ''}`;
   const img = (
     <img
-      src={stage === 0 ? icon : front}
+      src={sources[Math.min(stage, sources.length - 1)]}
       alt={name}
       class="pm-mini-img"
       draggable={false}
       onError={() => {
-        if (stage === 0) setStage(1);
+        if (stage < sources.length - 1) setStage((s) => s + 1);
       }}
     />
   );
