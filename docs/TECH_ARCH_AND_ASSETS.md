@@ -840,7 +840,17 @@ jobs:
 1. **GBA《火红/叶绿》本地图集（`public/assets/frlg/`）**：
    - 来源：`https://github.com/pret/pokefirered`（`data/tilesets/primary/general/` 及 `pallet_town` / `viridian_city` / `cerulean_city` / `celadon_city` 原生 4bpp tiles + JASC-PAL 调色板 + `metatiles.bin`），由 `scripts/build_frlg_assets.py` 无损合成 `overworld.png`（16×16 地表/水岸/石板广场/沙路/花草）、`poke_extras.png`（16×16 经典高草/尖顶松树/跳崖/宝箱/撤离阵/祭坛）与 `hideout_buildings.png`（10 座 64×64 正统红顶 P.C、蓝顶 MART、民居、研究所、道馆、工坊与高楼）。
    - 藏身处营地与翠叶林湾大地图 100% 统一走 `public/assets/frlg/`，彻底淘汰旧 Ninja Adventure 建筑与混搭风格。
-2. **全部 42 只 MVP 宝可梦 PMD 大地图走动精灵（`public/assets/pmd/`）**：
-   - 来源：`https://github.com/PMDCollab/SpriteCollab`，全部 42 只 MVP 图鉴宝可梦（外加 4 只经典初代共 46 只）的 `Walk-Anim.png` 与 `AnimData.xml` 已完整入库，并逐帧 PIL 实测 `footOriginY` 固化至 `src/game/assets/pmdRegistry.ts`，确保全部宝可梦双脚稳踩地面阴影。
+2. **Gen 1 全部 151 只关都宝可梦 PMD 大地图走动精灵（`public/assets/pmd/`）**：
+   - 来源：`https://github.com/PMDCollab/SpriteCollab`。`public/assets/pmd/` 已覆盖 **Gen 1 全部 151 只宝可梦（全国图鉴 `0001`–`0151`，含小火龙 `0004`、火恐龙 `0005`、喷火龙 `0006`、杰尼龟 `0007`、卡咪龟 `0008`、水箭龟 `0009` 及全部进化链）**，每只目录含 `Walk-Anim.png` 与 `AnimData.xml`。
+   - 同步脚本：`scripts/sync_pmd_assets.mjs`（零依赖 Node 脚本；默认跳过已存在且非空的文件，`--force` 强制重下；默认 8 并发，失败自动重试 3 次；用纯 Node `zlib` 解码 PNG 像素，按 alpha > 16 实测朝下 Walk 帧的落脚底行 `footBottomRow`，并生成 `src/game/assets/pmdManifest.ts`，由 `src/game/assets/pmdRegistry.ts` 导入为 `PMD_SPECIES`）。此前已注册的 46 只保留人工校核过的 `footBottomRow`（含急冻鸟 `0144`、火焰鸟 `0146` 以身体底部而非下探翼尖为准的设定）。
+   - 后续扩展 Gen 2～9：
+     ```bash
+     node scripts/sync_pmd_assets.mjs --from 1 --to 151      # Gen 1（关都）
+     node scripts/sync_pmd_assets.mjs --from 152 --to 251    # Gen 2（城都）
+     node scripts/sync_pmd_assets.mjs --ids 152,155,158      # 指定编号
+     node scripts/sync_pmd_assets.mjs --manifest-only        # 仅重新测量本地文件并重写清单
+     ```
+     清单会收录 `public/assets/pmd/` 下所有已入库的物种，扩展时不会丢失 Gen 1 记录。
+   - 加载：全部通过 `${import.meta.env.BASE_URL}assets/pmd/<4位编号>/Walk-Anim.png` 本地加载，零外部 GitHub Raw 外链，确保全部宝可梦双脚稳踩地面阴影。
 3. **非战斗 UI 队伍图标本地化**：
    - `App.tsx`、`HideoutModals.tsx` 与 `coreAdapter.ts` 全部切换至本地 `public/assets/battle-sprites/icon/{dexId}.png` 与 `front-static/{dexId}.png`，实现非战斗前端 100% 零外链图片。

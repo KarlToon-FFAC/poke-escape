@@ -14,7 +14,7 @@
 
 | 素材包 | 作者 / 来源 | 许可协议 | 覆盖物种 (Gen 1) |
 |---|---|---|---|
-| **PMD SpriteCollab** | PMDCollab 社区贡献者 ([GitHub](https://github.com/PMDCollab/SpriteCollab) · [图鉴站](https://sprites.pmdcollab.org/)) | **CC BY-NC 4.0** (署名-非商业性使用) | `0001` 妙蛙种子、`0004` 小火龙、`0007` 杰尼龟、`0016` 波波、`0025` 皮卡丘、`0043` 走路草、`0054` 可达鸭、`0058` 卡蒂狗、`0129` 鲤鱼王、`0133` 伊布、`0143` 卡比兽、`0144` 急冻鸟、`0145` 闪电鸟、`0146` 火焰鸟、`0150` 超梦 (`public/assets/pmd/*`) |
+| **PMD SpriteCollab** | PMDCollab 社区贡献者 ([GitHub](https://github.com/PMDCollab/SpriteCollab) · [图鉴站](https://sprites.pmdcollab.org/)) | **CC BY-NC 4.0** (署名-非商业性使用) | **Gen 1 全部 151 只关都宝可梦**（全国图鉴 `0001` 妙蛙种子 – `0151` 梦幻，含小火龙 `0004`、杰尼龟 `0007` 及全部进化链）的大地图走动精灵 `Walk-Anim.png` + `AnimData.xml`（`public/assets/pmd/<4位编号>/`） |
 
 ## 3. 版权与免责声明
 
@@ -45,4 +45,6 @@ Pokémon / 宝可梦及相关角色名称与形象版权归 Nintendo / Creatures
 
 ## PMD SpriteCollab Overworld Walking Sprites (`public/assets/pmd/`)
 - **Source**: [PMDCollab/SpriteCollab](https://github.com/PMDCollab/SpriteCollab)
-- **Assets**: All 42 MVP Pokédex species (+4 legacy Gen 1 starters/icons, 46 species total) localized in `public/assets/pmd/<4-digit-dexId>/{Walk-Anim.png,AnimData.xml}` with PIL-measured `footBottomRow` & `footOriginY` in `src/game/assets/pmdRegistry.ts`.
+- **Assets**: **All 151 Gen 1 (Kanto) species, national dex `0001`–`0151`**, localized in `public/assets/pmd/<4-digit-dexId>/{Walk-Anim.png,AnimData.xml}` with pixel-measured `footBottomRow` & `footOriginY` generated into `src/game/assets/pmdManifest.ts` (imported by `src/game/assets/pmdRegistry.ts`).
+- **Sync script**: `node scripts/sync_pmd_assets.mjs --from 1 --to 151` (idempotent, 8 concurrent downloads, 3 retries). Extend to later generations with e.g. `node scripts/sync_pmd_assets.mjs --from 152 --to 251` (Gen 2) or `node scripts/sync_pmd_assets.mjs --ids 152,155,158`; add `--force` to re-download.
+- **Loading**: 100% local via `${import.meta.env.BASE_URL}assets/pmd/<4-digit-dexId>/Walk-Anim.png`, zero external hotlinks.

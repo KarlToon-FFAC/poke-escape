@@ -1,19 +1,86 @@
+// Minimal ambient declarations so tsc --noEmit passes without @types/node
+interface NodeFsLike {
+  existsSync(path: string): boolean;
+  statSync(path: string): { size: number };
+  readFileSync(path: string): Uint8Array;
+  readFileSync(path: string, encoding: 'utf8'): string;
+}
+interface NodePathLike {
+  join(...paths: string[]): string;
+  resolve(...paths: string[]): string;
+}
+const nodeFsModule = 'node:fs';
+const nodePathModule = 'node:path';
+const getProcessCwd = (): string =>
+  (globalThis as unknown as { process?: { cwd?: () => string } }).process?.cwd?.() ?? '.';
+
 import { describe, expect, it } from 'vitest';
 import { BOSS_KEY_BY_SPECIES, CUIYE_LEAF_BAY } from '../../core/types';
-import { PMD_SPECIES, parsePmdAnimXml, vectorToPmdDirection } from '../assets/pmdRegistry';
+import { PMD_BY_DEX, PMD_SPECIES, parsePmdAnimXml, pmdFootOriginY, vectorToPmdDirection } from '../assets/pmdRegistry';
 import { BUILDABLE_RECT, canPlaceHideoutItem } from '../maps/hideoutMapData';
 import { generateRaidMap } from '../maps/raidMapGenerator';
 import { createDefaultHideoutState } from '../state/gameStore';
 import { HIDEOUT_CATALOG } from '../state/hideoutCatalog';
 
 describe('PMD SpriteCollab registry & AnimData.xml parser', () => {
-  it('registers all 42 MVP Gen 1 species (+4 legacy = 46) including Abra line & 4 Legendary Bosses', () => {
-    expect(PMD_SPECIES.length).toBe(46);
+  it('registers all 151 Gen 1 species (0001-0151) including Abra line & 4 Legendary Bosses', () => {
+    expect(PMD_SPECIES.length).toBe(151);
     expect(PMD_SPECIES.some((s) => s.dexId === 63)).toBe(true);
     expect(PMD_SPECIES.some((s) => s.dexId === 64)).toBe(true);
     expect(PMD_SPECIES.some((s) => s.dexId === 65)).toBe(true);
     const bossIds = PMD_SPECIES.filter((s) => s.isBoss).map((s) => s.dexId);
     expect(bossIds).toEqual([144, 145, 146, 150]);
+  });
+
+  it('covers every national dex id 1..151 exactly once, in order, with a 4-digit paddedId', () => {
+    expect(PMD_SPECIES.map((s) => s.dexId)).toEqual(Array.from({ length: 151 }, (_, i) => i + 1));
+    for (const sp of PMD_SPECIES) {
+      expect(sp.paddedId).toBe(String(sp.dexId).padStart(4, '0'));
+      expect(PMD_BY_DEX.get(sp.dexId)).toBe(sp);
+    }
+    // Starter lines explicitly requested by Chelsea
+    for (const id of [1, 4, 5, 6, 7, 8, 9]) expect(PMD_BY_DEX.has(id)).toBe(true);
+    expect(PMD_BY_DEX.get(4)?.cnName).toBe('小火龙');
+    expect(PMD_BY_DEX.get(7)?.cnName).toBe('杰尼龟');
+  });
+
+  it('has a valid local Walk-Anim.png + AnimData.xml for all 151 species and a sane footOriginY in (0, 1]', async () => {
+    const fs = (await import(/* @vite-ignore */ nodeFsModule)) as NodeFsLike;
+    const path = (await import(/* @vite-ignore */ nodePathModule)) as NodePathLike;
+    const root = path.resolve(getProcessCwd(), 'public/assets/pmd');
+    for (const sp of PMD_SPECIES) {
+      const png = path.join(root, sp.paddedId, 'Walk-Anim.png');
+      const xml = path.join(root, sp.paddedId, 'AnimData.xml');
+      expect(fs.existsSync(png), `${sp.paddedId}/Walk-Anim.png`).toBe(true);
+      expect(fs.existsSync(xml), `${sp.paddedId}/AnimData.xml`).toBe(true);
+      expect(fs.statSync(png).size).toBeGreaterThan(0);
+      const bytes = fs.readFileSync(png);
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      expect([...bytes.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      // PNG IHDR width/height must match the registered Walk frame grid
+      const width = view.getUint32(16);
+      const height = view.getUint32(20);
+      expect(width).toBe(sp.walkFrameWidth * sp.walkFramesPerRow);
+      expect(height % sp.walkFrameHeight).toBe(0);
+      const parsed = parsePmdAnimXml(fs.readFileSync(xml, 'utf8'), 'Walk');
+      expect(parsed?.frameWidth).toBe(sp.walkFrameWidth);
+      expect(parsed?.frameHeight).toBe(sp.walkFrameHeight);
+      expect(parsed?.durations.length).toBe(sp.walkFramesPerRow);
+
+      expect(sp.footBottomRow).toBeGreaterThanOrEqual(0);
+      expect(sp.footBottomRow).toBeLessThan(sp.walkFrameHeight);
+      expect(sp.footOriginY).toBeGreaterThan(0);
+      expect(sp.footOriginY).toBeLessThanOrEqual(1);
+      expect(Math.abs(sp.footOriginY - (sp.footBottomRow + 1) / sp.walkFrameHeight)).toBeLessThanOrEqual(0.0001);
+      expect(pmdFootOriginY(sp.dexId)).toBe(sp.footOriginY);
+    }
+  });
+
+  it('keeps the curated grounding of the previously registered species (incl. Articuno & Moltres body bottoms)', () => {
+    expect(PMD_BY_DEX.get(144)?.footBottomRow).toBe(43);
+    expect(PMD_BY_DEX.get(146)?.footBottomRow).toBe(45);
+    expect(PMD_BY_DEX.get(25)?.footOriginY).toBe(0.65);
+    expect(PMD_BY_DEX.get(74)?.footOriginY).toBe(0.6562);
   });
 
   it('parses PMD AnimData.xml format for Pikachu (0025) and Mewtwo (0150)', () => {

@@ -35,7 +35,7 @@ export class BootScene extends Phaser.Scene {
       this.load.spritesheet(m, `${BASE}assets/sprites/${m}.png`, { frameWidth: 16, frameHeight: 32 });
     }
 
-    // All 42 MVP (+4 legacy) Gen 1 PMD SpriteCollab species, 100% local in public/assets/pmd/
+    // All 151 Gen 1 PMD SpriteCollab species (0001-0151), 100% local in public/assets/pmd/
     for (const sp of PMD_SPECIES) {
       this.load.text(`pmd_xml_${sp.dexId}`, `${BASE}assets/pmd/${sp.paddedId}/AnimData.xml`);
       this.load.spritesheet(pmdSheetKey(sp.dexId), `${BASE}assets/pmd/${sp.paddedId}/Walk-Anim.png`, {
