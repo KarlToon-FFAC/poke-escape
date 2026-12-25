@@ -73,3 +73,15 @@ Pokémon / 宝可梦及相关角色名称与形象版权归 Nintendo / Creatures
 - 署名格式："Serene Village - revamped - RPG Tileset [16x16]" by LimeZu (https://limezu.itch.io/serenevillagerevamped), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 - 页面备注预览图中的角色来自作者的 Modern Interiors 素材包；本次下载的 zip 内不含角色文件。
 - 内容：`Serene_Village_16x16/32x32/48x48.png` 主图集，`Animated stuff/`（篝火、门、水波 GIF+PNG），`Construct 3/` 自动图块，`RPG_MAKER_MV/`、`RPG_MAKER_VX_ACE/`、`RPG_MAKER_XP/` 各引擎格式图集。
+
+## 7. 完整道具图标库与属性 / 状态 / UI 图标库
+
+| 素材 | 作者 / 来源 | 许可协议 | 仓库内路径 |
+|---|---|---|---|
+| **PokeAPI 官方道具像素图标（完整精选目录）** | PokeAPI / PokéSprite 社区（[GitHub PokeAPI/sprites](https://github.com/PokeAPI/sprites) `sprites/items/`） | 社区素材库（原形象版权归 Pokémon 官方所有；本项目为免费非营利同人作品） | `public/assets/items/*.png`：共 **295** 个 PNG（原有 54 个保持不变 + 新增 241 个），涵盖全部精灵球、药品/营养剂、经典树果、进化石与进化道具、携带道具（含 18 属性强化道具）、宝物/化石/碎片、重要物品、18 属性 TM；分类索引见 `public/assets/items/INDEX.md` |
+| **Pokémon Type SVG Icons（18 属性图标）** | duiker101（[GitHub duiker101/pokemon-type-svg-icons](https://github.com/duiker101/pokemon-type-svg-icons)） | 仓库**未附带 LICENSE 文件**，GitHub 未检测到许可；README 写明 “Very simple set of SVG icons for Pokemon types for any use.”（任务说明中记为 MIT，但仓库内无法核实，故按 README 原文记录） | `public/assets/ui-icons/types/*.svg`（18 个） |
+| **Ninja Adventure Asset Pack（状态与 UI 像素图标）** | Pixel-boy & AAA（[itch.io](https://pixel-boy.itch.io/ninja-adventure-asset-pack)） | **CC0 1.0 Universal (Public Domain)**（素材包内 `LICENSE.txt` 原文为 “CC0 1.0 Universal”） | `public/assets/ui-icons/status/*.png`（10 个：psn / tox / brn / par / slp / frz / fnt / physical / special / status）、`public/assets/ui-icons/ui/*.png`（20 个：heart、coin、backpack、chest、key、compass、sword、shield、star、settings、music、sound 等）；索引见 `public/assets/ui-icons/INDEX.md` |
+
+- 同步脚本：`node scripts/sync_item_assets.mjs`（默认精选全目录 + UI 图标，幂等跳过已有文件）；`--all` 拉取 PokeAPI `sprites/items/` 下全部 2,258 个扁平 PNG；`--items a,b` 指定 slug；`--force` 强制重下；`--concurrency 12`；`--dry-run`；`--skip-ui`；`--ninja-pack <zip>` 从官方 itch.io 素材包 zip 重新提取状态/UI 图标。
+- 命名说明：PokeAPI 中极光船票的文件名为 `auroraticket.png`（非 `aurora-ticket`），本地沿用 PokeAPI slug 以保持与现有文件命名一致。
+- 同包替代说明：Ninja Adventure 素材包内没有指南针与齿轮图标，`ui/compass.png` 使用同包“视野之眼”（`Items/Symbol/Vision.png`），`ui/settings.png` 使用同包“修理工具”（`Items/Equipment/Tool/Repair.png`），以保持同一画师、同一像素风格。
