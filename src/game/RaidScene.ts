@@ -21,8 +21,12 @@ import {
   type RaidMapData,
   type ShortcutNode,
 } from './maps/raidMapGenerator';
-import { gameStore, type EncounterPreviewRequest } from './state/gameStore';
-import { BOSS_KEY_CATALOG } from './state/hideoutCatalog';
+import { gameStore } from './state/gameStore';
+import {
+  getItemDefSafe,
+  rollLootCrateDrops,
+  rollTallGrassEncounter,
+} from './state/coreAdapter';
 
 interface ActivePatrolEntity {
   id: string;
@@ -43,21 +47,6 @@ interface ActivePatrolEntity {
   aiTimer: number;
   lowFreqTimer: number;
 }
-
-const LOOT_ITEM_TABLE: Record<string, { name: string; score: number }> = {
-  poke_ball: { name: '精灵球', score: 20 },
-  great_ball: { name: '超级球', score: 45 },
-  ultra_ball: { name: '高级球', score: 85 },
-  potion: { name: '伤药', score: 25 },
-  super_potion: { name: '好伤药', score: 50 },
-  hyper_potion: { name: '厉害伤药', score: 90 },
-  oran_berry: { name: '橙橙果', score: 20 },
-  sitrus_berry: { name: '文柚果', score: 55 },
-  stardust: { name: '星星沙子', score: 110 },
-  nugget: { name: '金珠', score: 180 },
-  rare_relic: { name: '古代遗迹碎片', score: 240 },
-  ancient_core: { name: '远古能量核心', score: 340 },
-};
 
 export class RaidScene extends Phaser.Scene {
   private mapData!: RaidMapData;
@@ -92,6 +81,7 @@ export class RaidScene extends Phaser.Scene {
 
   private hudSyncTimer = 0;
   private encounterCooldownMs = 0;
+  private tallGrassStepMs = 0;
 
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keys!: {
@@ -117,6 +107,19 @@ export class RaidScene extends Phaser.Scene {
     this.activeExtractPoint = null;
     this.extractElapsedMs = 0;
     this.encounterCooldownMs = 0;
+    this.tallGrassStepMs = 0;
+    gameStore.bindRaidEntityDefeated((entityId) => {
+      const ent = this.entities.find((e) => e.id === entityId);
+      if (ent) {
+        ent.defeated = true;
+        ent.sprite.setVisible(false);
+        ent.label?.setVisible(false);
+      }
+      this.encounterCooldownMs = 1800;
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      gameStore.bindRaidEntityDefeated(null);
+    });
 
     this.mapData = generateRaidMap(Date.now());
     this.buildSixLayerTilemap();
@@ -193,29 +196,7 @@ export class RaidScene extends Phaser.Scene {
       ESC: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC),
     };
 
-    // Wire encounter resolution & boss unlock callbacks
-    gameStore.bindEncounterResolve((outcome, req: EncounterPreviewRequest) => {
-      if (!this.scene.isActive('raid')) return;
-      this.encounterCooldownMs = 1800;
-      if (outcome === 'victory' || outcome === 'capture') {
-        const ent = this.entities.find((e) => e.id === req.entityId);
-        if (ent) {
-          ent.defeated = true;
-          ent.sprite.setVisible(false);
-          ent.label?.setVisible(false);
-        }
-      }
-    });
-
-    gameStore.bindBossUnlock((bossId: string) => {
-      const ent = this.entities.find((e) => e.id === bossId);
-      if (ent) ent.unlockedBoss = true;
-      this.syncBossListToHud();
-    });
-
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      gameStore.bindEncounterResolve(null);
-      gameStore.bindBossUnlock(null);
       gameStore.setInteractPrompt(null);
     });
 
@@ -483,35 +464,24 @@ export class RaidScene extends Phaser.Scene {
     this.openedLootIds.add(lp.lootId);
     this.propsLayer.putTileAt(EX_OFFSET + EX_TILES.POKECRATE_OPEN + 1, lp.x, lp.y);
 
-    const def = LOOT_ITEM_TABLE[lp.itemId] ?? { name: '补给物资', score: 40 };
-    gameStore.addBagItem({ itemId: lp.itemId, name: def.name, quantity: 1, score: def.score });
+    const zone = getZoneAtTile(lp.x, lp.y);
+    const activeBossDexIds = this.mapData.bossSpawns.map((b) => b.dexId);
+    const drops = rollLootCrateDrops(lp.itemId, zone.riskTier, activeBossDexIds);
+
+    let totalScore = 0;
+    const labels: string[] = [];
+    for (const d of drops) {
+      const def = getItemDefSafe(d.itemId);
+      gameStore.addRaidItem(d.itemId, d.quantity, d.toSafePocket);
+      totalScore += def.score * d.quantity;
+      labels.push(`${def.name}×${d.quantity}${d.toSafePocket ? '(安全口袋)' : ''}`);
+    }
+
     gameStore.updateRaidHud({
-      raidScore: gameStore.state.raidHud.raidScore + def.score,
+      raidScore: gameStore.state.raidHud.raidScore + totalScore,
       lootCount: gameStore.state.raidHud.lootCount + 1,
     });
-
-    // High-risk zones (riskTier >= 2) have a 35% chance to drop a Boss Seal Key / Chamber Card!
-    const zone = getZoneAtTile(lp.x, lp.y);
-    if (zone.riskTier >= 2 && Math.random() < 0.35) {
-      const activeBossKeys = this.mapData.bossSpawns
-        .map((b) => BOSS_KEY_CATALOG.find((k) => k.itemId === b.requiredKeyItemId))
-        .filter((k): k is NonNullable<typeof k> => Boolean(k));
-      const pool = activeBossKeys.length > 0 ? activeBossKeys : [...BOSS_KEY_CATALOG];
-      const dropped = pool[Math.floor(Math.random() * pool.length)]!;
-      gameStore.addBagItem(
-        {
-          itemId: dropped.itemId,
-          name: dropped.name,
-          quantity: 1,
-          score: 200,
-          isBossKey: true,
-        },
-        true
-      );
-      gameStore.showToast(`搜刮获得 ${def.name} + 稀有掉落【${dropped.name}】(已入安全口袋)！`, 3400);
-    } else {
-      gameStore.showToast(`搜刮获得：${def.name} (+${def.score} 积分)`);
-    }
+    gameStore.showToast(`搜刮补给箱：${labels.join(' + ')} (+${totalScore}分)`, 3400);
   }
 
   private updateVisibleWaterAnim(delta: number): void {
@@ -650,7 +620,7 @@ export class RaidScene extends Phaser.Scene {
 
     // Freeze action when any modal is open
     const st = gameStore.state;
-    if (st.activeEncounter || st.activeBossGate || st.activeSettlement || st.fullMapOpen || st.bagModalOpen) {
+    if (st.activeBattle || st.activeEncounter || st.activeBossGate || st.activeSettlement || st.fullMapOpen || st.bagModalOpen || st.settingsOpen) {
       this.player.play(`trainer_idle_${this.playerDir}`, true);
       return;
     }
@@ -746,6 +716,28 @@ export class RaidScene extends Phaser.Scene {
         if (this.grassSwayTimer >= 180) {
           this.grassSwayTimer = 0;
           this.grassSwayFrame = 1 - this.grassSwayFrame;
+        }
+        if (this.encounterCooldownMs <= 0) {
+          this.tallGrassStepMs += delta;
+          if (this.tallGrassStepMs >= 2600) {
+            this.tallGrassStepMs = 0;
+            if (Math.random() < 0.35) {
+              const zone = getZoneAtTile(pTx, pTy);
+              const wild = rollTallGrassEncounter(zone.riskTier);
+              this.encounterCooldownMs = 3500;
+              gameStore.triggerEncounter({
+                entityId: `grass_${Date.now()}`,
+                dexId: wild.dexId,
+                cnName: wild.cnName,
+                level: wild.level,
+                isElite: wild.isElite,
+                isBoss: false,
+                zoneName: zone.name,
+                anchor: { x: this.player.x, y: this.player.y },
+                engageRadiusPx: ENGAGE_RADIUS_PX,
+              });
+            }
+          }
         }
       }
       this.grassFgOverlay

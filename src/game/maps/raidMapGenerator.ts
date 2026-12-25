@@ -385,11 +385,11 @@ export function generateRaidMap(runSeed = Date.now()): RaidMapData {
   // 11. Loot Crates (24 PokéCrates across all 6 zones; high-risk zones can drop Boss Keys!)
   const lootDefs: [number, number, string][] = [
     [28, 96, 'poke_ball'], [42, 92, 'potion'], [18, 86, 'oran_berry'], [48, 100, 'great_ball'],
-    [66, 98, 'great_ball'], [84, 96, 'super_potion'], [72, 76, 'stardust'], [92, 82, 'ultra_ball'],
-    [18, 56, 'great_ball'], [34, 48, 'nugget'], [54, 62, 'super_potion'], [24, 74, 'sitrus_berry'],
-    [138, 78, 'ultra_ball'], [148, 66, 'nugget'], [136, 48, 'hyper_potion'], [152, 84, 'stardust'],
-    [18, 16, 'rare_relic'], [36, 14, 'ultra_ball'], [58, 16, 'rare_relic'], [70, 24, 'hyper_potion'],
-    [98, 22, 'ancient_core'], [118, 18, 'rare_relic'], [138, 26, 'ancient_core'], [108, 34, 'ultra_ball'],
+    [66, 98, 'great_ball'], [84, 96, 'super_potion'], [72, 76, 'star_piece'], [92, 82, 'ultra_ball'],
+    [18, 56, 'great_ball'], [34, 48, 'nugget'], [54, 62, 'super_potion'], [24, 74, 'oran_berry'],
+    [138, 78, 'ultra_ball'], [148, 66, 'nugget'], [136, 48, 'full_restore'], [152, 84, 'star_piece'],
+    [18, 16, 'ancient_fossil'], [36, 14, 'ultra_ball'], [58, 16, 'ancient_fossil'], [70, 24, 'full_restore'],
+    [98, 22, 'mat_energy_core'], [118, 18, 'ancient_fossil'], [138, 26, 'mat_energy_core'], [108, 34, 'ultra_ball'],
   ];
   const lootPoints: LootPoint[] = lootDefs.map(([x, y, itemId], idx) => {
     water[y]![x] = -1;
@@ -409,7 +409,9 @@ export function generateRaidMap(runSeed = Date.now()): RaidMapData {
     [48, 68, 143, 22, true], [60, 50, 43, 13, false],
     [136, 86, 54, 16, false], [146, 72, 58, 18, false], [138, 56, 133, 19, true],
     [20, 20, 16, 22, false], [48, 18, 58, 25, true], [64, 24, 143, 28, true],
-    [100, 26, 4, 26, false], [116, 28, 25, 27, true], [136, 20, 143, 30, true],
+    [100, 26, 58, 26, false], [116, 28, 25, 27, true], [136, 20, 143, 30, true],
+    // Psychic Abra / Kadabra / Alakazam line in Ruins & Highland
+    [88, 36, 63, 18, false], [96, 34, 64, 24, false], [112, 20, 65, 32, true], [56, 16, 65, 31, true],
   ];
   const patrolSpawns: PatrolSpawn[] = patrolCandidates.map(([x, y, dexId, level, isElite], idx) => {
     water[y]![x] = -1;
