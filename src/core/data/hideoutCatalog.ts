@@ -1,9 +1,11 @@
 import type {
+  PokemonType,
   HideoutBuildingFootprint,
   HideoutBuildingId,
   HideoutFacilityId,
   HideoutMerchantId,
 } from '../types';
+import type { SpeciesTier } from './species';
 
 export interface MaterialCost {
   itemId: string;
@@ -27,6 +29,30 @@ export interface HideoutCatalogEntry extends HideoutBuildingFootprint {
   unlockBossDexId?: 144 | 145 | 146 | 150;
 }
 
+/**
+ * Palworld-style worker gate for high-tier recipes. At least `minWorkers`
+ * (default 1) of the participating workers must EACH satisfy every listed condition.
+ */
+export interface CraftingWorkerRequirement {
+  minWorkers?: number;
+  /** Minimum species base stat total. */
+  minBst?: number;
+  /** Minimum species tier (Low < Mid < High < Legendary). */
+  minSpeciesTier?: SpeciesTier;
+  /** Minimum number of IV = 31 stats. */
+  minPerfectIvCount?: number;
+  /** Minimum sum of the six IVs (max 186). */
+  minIvSum?: number;
+  /** At least one of these types must match (species type, or learnset move type when allowMoveTypeAffinity). */
+  requiredTypes?: readonly PokemonType[];
+  /**
+   * MVP roster has no non-legendary Psychic species, so recipes may also accept a worker
+   * whose learnset contains a move of one of the required types ("属性契合").
+   */
+  allowMoveTypeAffinity?: boolean;
+  summary?: string;
+}
+
 export interface WorkshopRecipe {
   recipeId: string;
   outputItemId: string;
@@ -35,7 +61,14 @@ export interface WorkshopRecipe {
   goldCost: number;
   materials: readonly MaterialCost[];
   description: string;
+  /** Optional high-tier worker gate (see CraftingWorkerRequirement). */
+  workerRequirement?: CraftingWorkerRequirement;
+  /** Elemental affinity used for the crafting type-match bonus (defaults to workerRequirement.requiredTypes). */
+  affinityTypes?: readonly PokemonType[];
 }
+
+/** Alias used by the worker crafting API. */
+export type CraftingRecipe = WorkshopRecipe;
 
 function fp(
   buildingId: HideoutBuildingId,
@@ -339,6 +372,12 @@ export const WORKSHOP_RECIPES: readonly WorkshopRecipe[] = [
     requiredWorkshopLevel: 2,
     goldCost: 400,
     materials: [{ itemId: 'mat_iron_scrap', quantity: 3 }, { itemId: 'mat_precision_parts', quantity: 1 }],
+    workerRequirement: {
+      minWorkers: 1,
+      minBst: 400,
+      minPerfectIvCount: 1,
+      summary: '需至少 1 只 BST ≥ 400 且至少 1 项 31V 的宝可梦参与制作。',
+    },
     description: '合成单人 Boss 战强制脱战逃脱按键。',
   },
   {
@@ -348,6 +387,13 @@ export const WORKSHOP_RECIPES: readonly WorkshopRecipe[] = [
     requiredWorkshopLevel: 3,
     goldCost: 900,
     materials: [{ itemId: 'mat_iron_scrap', quantity: 4 }, { itemId: 'mat_precision_parts', quantity: 2 }],
+    workerRequirement: {
+      minWorkers: 1,
+      minBst: 450,
+      minSpeciesTier: 'Mid',
+      minPerfectIvCount: 1,
+      summary: '需至少 1 只中阶以上（BST ≥ 450）且至少 1 项 31V 的宝可梦参与制作。',
+    },
     description: '打造 2 枚高级球。',
   },
 
@@ -375,6 +421,15 @@ export const WORKSHOP_RECIPES: readonly WorkshopRecipe[] = [
       { itemId: 'mat_ruin_slate', quantity: 2 },
       { itemId: 'mat_alpha_trophy', quantity: 2 },
     ],
+    workerRequirement: {
+      minWorkers: 1,
+      minBst: 500,
+      minSpeciesTier: 'Mid',
+      minPerfectIvCount: 2,
+      requiredTypes: ['Ice'],
+      summary: '需至少 1 只冰系中阶以上（BST ≥ 500）且至少 2 项 31V 的宝可梦参与制作。',
+    },
+    affinityTypes: ['Ice'],
     description: '合成「冰羽封印石」，开启传说 Boss 急冻鸟挑战。',
   },
   {
@@ -388,6 +443,15 @@ export const WORKSHOP_RECIPES: readonly WorkshopRecipe[] = [
       { itemId: 'mat_ruin_slate', quantity: 2 },
       { itemId: 'mat_alpha_trophy', quantity: 2 },
     ],
+    workerRequirement: {
+      minWorkers: 1,
+      minBst: 450,
+      minSpeciesTier: 'Mid',
+      minPerfectIvCount: 2,
+      requiredTypes: ['Electric'],
+      summary: '需至少 1 只电系中阶以上（BST ≥ 450）且至少 2 项 31V 的宝可梦参与制作。',
+    },
+    affinityTypes: ['Electric'],
     description: '合成「雷鸣密匙」，开启传说 Boss 闪电鸟挑战。',
   },
   {
@@ -401,6 +465,15 @@ export const WORKSHOP_RECIPES: readonly WorkshopRecipe[] = [
       { itemId: 'mat_ruin_slate', quantity: 2 },
       { itemId: 'mat_alpha_trophy', quantity: 2 },
     ],
+    workerRequirement: {
+      minWorkers: 1,
+      minBst: 500,
+      minSpeciesTier: 'High',
+      minPerfectIvCount: 2,
+      requiredTypes: ['Fire'],
+      summary: '需至少 1 只火系高阶（BST ≥ 500）且至少 2 项 31V 的宝可梦参与制作。',
+    },
+    affinityTypes: ['Fire'],
     description: '合成「炽炎纹章」，开启传说 Boss 火焰鸟挑战。',
   },
   {
@@ -416,7 +489,58 @@ export const WORKSHOP_RECIPES: readonly WorkshopRecipe[] = [
       { itemId: 'mat_energy_core', quantity: 2 },
       { itemId: 'mat_gene_sample', quantity: 2 },
     ],
+    workerRequirement: {
+      minWorkers: 1,
+      minBst: 480,
+      minSpeciesTier: 'Mid',
+      minPerfectIvCount: 3,
+      requiredTypes: ['Psychic'],
+      allowMoveTypeAffinity: true,
+      summary: '需至少 1 只超能系（或掌握超能力招式）中阶以上（BST ≥ 480）且至少 3 项 31V 的宝可梦参与制作。',
+    },
+    affinityTypes: ['Psychic'],
     description: '集齐三神鸟羽徽、能量核心与头目基因样本，合成终极隐藏 Boss 超梦「基因密钥」。',
+  },
+  // High-tier breeding consumables (Palworld-style worker gates)
+  {
+    recipeId: 'craft_gene_catalyst',
+    outputItemId: 'gene_catalyst',
+    outputQuantity: 1,
+    requiredWorkshopLevel: 3,
+    goldCost: 1200,
+    materials: [
+      { itemId: 'mat_gene_sample', quantity: 2 },
+      { itemId: 'mat_energy_core', quantity: 1 },
+      { itemId: 'mat_ruin_slate', quantity: 2 },
+    ],
+    workerRequirement: {
+      minWorkers: 1,
+      minBst: 480,
+      minSpeciesTier: 'Mid',
+      minPerfectIvCount: 2,
+      summary: '需至少 1 只中阶以上（BST ≥ 480）且至少 2 项 31V 的宝可梦参与制作。',
+    },
+    description: '自制「基因催化剂」，繁育高危耗材（不可纯金币购买）。',
+  },
+  {
+    recipeId: 'craft_gene_lock_single',
+    outputItemId: 'gene_lock_single',
+    outputQuantity: 1,
+    requiredWorkshopLevel: 3,
+    goldCost: 1800,
+    materials: [
+      { itemId: 'mat_gene_sample', quantity: 3 },
+      { itemId: 'mat_energy_core', quantity: 1 },
+      { itemId: 'mat_precision_parts', quantity: 2 },
+    ],
+    workerRequirement: {
+      minWorkers: 1,
+      minBst: 500,
+      minSpeciesTier: 'Mid',
+      minPerfectIvCount: 3,
+      summary: '需至少 1 只中阶以上（BST ≥ 500）且至少 3 项 31V 的宝可梦参与制作。',
+    },
+    description: '合成「基因锁·单」，锁定繁育子代 1 项遗传个体值。',
   },
 ] as const;
 

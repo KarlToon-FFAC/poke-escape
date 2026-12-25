@@ -167,12 +167,26 @@ export interface HideoutPlacement {
   tileX: number;
   tileY: number;
   level: number;
+  /**
+   * Optional mirror of the Pokémon instanceIds assigned to this production facility
+   * (Palworld-style worker crafting). Source of truth is HideoutState.facilityWorkers;
+   * kept in sync by the worker assignment helpers. Absent on legacy saves.
+   */
+  assignedWorkerIds?: string[];
 }
+
+/** Production facility -> assigned worker Pokémon instanceIds. */
+export type FacilityWorkerAssignments = Partial<Record<HideoutFacilityId, string[]>>;
 
 export interface HideoutState {
   placements: HideoutPlacement[];
   pavings: HideoutPlacement[];
   unlockedBuildingIds: HideoutBuildingId[];
+  /**
+   * Optional Palworld-style facility worker assignments (facilityId -> Pokémon instanceIds).
+   * Optional so legacy serialized saves remain valid; treated as empty when absent.
+   */
+  facilityWorkers?: FacilityWorkerAssignments;
 }
 
 export type HideoutInteractionKind = 'facility' | 'merchant';

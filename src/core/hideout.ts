@@ -248,6 +248,12 @@ export function removeBuilding(
     return { ok: false, reason: 'BUILDING_NOT_FOUND' };
   }
   const [removed] = list.splice(idx, 1);
+  // Demolishing a production facility releases its assigned workers (Palworld-style crafting).
+  if (removed && !list.some((p) => p.buildingId === buildingId)) {
+    if (state.facilityWorkers) {
+      delete state.facilityWorkers[buildingId as HideoutFacilityId];
+    }
+  }
   if (storedLevels && removed) {
     storedLevels[buildingId] = Math.max(storedLevels[buildingId] ?? 1, removed.level);
   }

@@ -1,6 +1,6 @@
 # 《宝可梦搜打撤》（Poke-Escape）MVP 玩法与数值设计文档
 
-> **版本**：v1.2.0-MVP（大地图、神兽硬门槛、房卡钥匙与自由建造藏身处正式版）  
+> **版本**：v1.3.0-MVP（新增藏身处帕鲁式宝可梦派驻制作、个体值制作加成与高阶配方工匠门槛）  
 > **对应仓库**：`KarlToon-FFAC/poke-escape`  
 > **适用范围**：MVP 第一阶段（Gen 1 精选 39 只宝可梦生态含 4 只传说随机 Boss + 160×160 大地图「翠叶林湾」+ Boss 房卡门槛 + 可走动自由建造与装饰藏身处；后续主题图规划：「暖岩矿谷」「海风电厂湾」「星辉古迹」）
 > **文档定位**：工程级系统与数值设计规范，前端、后端与配置表开发可直接依据本文档编写 TypeScript 数据结构、JSON 配置与结算逻辑。本文档所有核心数值均已通过 `/workspace/poke-escape-docs/verify_numbers.py` 验算，保证 100% 公式一致。
@@ -14,6 +14,7 @@
 - [第 3 章：数值体系、个体值（0–31）、闪光与防无限繁殖](#第-3-章数值体系个体值031闪光与防无限繁殖)
 - [第 4 章：MVP 第一张地图「翠叶林湾」（Gen 1 生态）](#第-4-章mvp-第一张地图翠叶林湾gen-1-生态)
 - [第 5 章：家园（藏身处）6 设施、4 商人 与任务系统](#第-5-章家园藏身处6-设施4-商人-与任务系统)
+- [5.4 藏身处帕鲁式宝可梦派驻制作系统](#54-藏身处帕鲁式宝可梦派驻制作系统palworld-style-worker-crafting)
 - [第 6 章：背包、安全口袋、局内捕获与破产救助规则](#第-6-章背包安全口袋局内捕获与破产救助规则)
 - [第 7 章：开发可直接落地的核心数据结构（TypeScript / JSON Schema 蓝图）](#第-7-章开发可直接落地的核心数据结构typescript--json-schema-蓝图)
 
@@ -617,6 +618,121 @@ $$P_{\text{catch}} = \text{clamp}\left(\frac{3 \cdot \text{HP}_{\max} - 2 \cdot 
    - `Q07 绝境救援`（联机可选/单人可用「带出 1 个遗迹失落球盒」替代）：带出 1 个迷失球盒 → 奖励护林员好感大幅提升。
    - `Q08 狂潮见证`：在 Phase 3/4 存活并完成 1 次 **≥ 1000 分终局有效撤离** → 解锁**安全口袋终极扩容至 `2×2`（4 格）**。
 2. **每日 / 循环悬赏任务**：每天刷新 3 个随机悬赏（击败指定生态、捕获 2V+ 宝可梦、带出指定大金/材料、达成 600 分有效撤离），奖励金币、商人好感与基因研究点数。
+
+---
+
+### 5.4 藏身处帕鲁式宝可梦派驻制作系统（Palworld-style Worker Crafting）
+
+> 实现文件：`src/core/crafting.ts`（纯 TypeScript，零 Phaser/DOM 依赖）；单元测试：`src/core/__tests__/craftingWorkers.test.ts`。
+
+#### 1. 生产设施派驻规则
+
+- **可派驻设施**：仅 3 类生产设施支持从**队伍或电脑（PC）**派驻宝可梦参与制作/生产：
+  - `workshop`（精灵球 / 道具工坊）——参与工坊配方制作，工匠加成在此结算；
+  - `ranch_pc`（牧场与精灵电脑）——牧场打工位；
+  - `training_ground`（训练场）——协助特训与器材维护。
+  - 其余设施（`pokemon_center`、`locker`、`intel_desk`）、商人驻点、铺装与装饰的派驻位恒为 `0`。
+- **派驻位随等级增加**：生产设施 Lv.1 = `1` 位，Lv.2 = `2` 位，Lv.3 = `3` 位（`getFacilityWorkerCapacity(facilityId, level)`）。
+- **唯一派驻**：同一只宝可梦同一时间只能派驻在 1 个设施；需先撤回才能改派。
+- **派驻期间不随队出征**：出发码头编队时调用 `validateSquadForRaid(hideout, squadPokemonIds)`，若队伍中含已派驻宝可梦则拒绝出发，并返回中文原因，例如「宝可梦 lapras1 正在「精灵球/道具工坊」派驻制作，派驻期间不能随队出征，请先撤回。」
+- **拆除释放**：拆除生产设施时，该设施的派驻宝可梦自动全部撤回（不会被“锁死”）。
+
+**存档结构（向后兼容旧存档）**：
+
+```typescript
+interface HideoutState {
+  placements: HideoutPlacement[];
+  pavings: HideoutPlacement[];
+  unlockedBuildingIds: HideoutBuildingId[];
+  /** 新增（可选）：设施 -> 派驻宝可梦 instanceId 列表，旧存档缺省视为空 */
+  facilityWorkers?: Partial<Record<HideoutFacilityId, string[]>>;
+}
+
+interface HideoutPlacement {
+  buildingId: HideoutBuildingId;
+  tileX: number;
+  tileY: number;
+  level: number;
+  /** 新增（可选）：facilityWorkers 的镜像，便于 HideoutScene 直接读取建筑上的派驻列表 */
+  assignedWorkerIds?: string[];
+}
+```
+
+示例：`"facilityWorkers": { "workshop": ["lapras_001", "raichu_003"] }`
+
+#### 2. 个体值（IV）制作加成公式与上限（`evaluateCraftingBonus(recipe, workers)`）
+
+记 `ivRatio = IV总和 / 186`，`pRatio = 31V数量 / 6`。每只工匠先计算自身贡献：
+
+| 加成项 | 单只工匠贡献公式 | 上限 |
+| :--- | :--- | :---: |
+| 材料节省率 `materialSaveRate` | `0.16×ivRatio + 0.10×pRatio` + 防御 31V `+0.04` + 特防 31V `+0.04` + 属性契合 `+0.01` | **35%** |
+| 额外产出暴击率 `extraYieldCritChance` | `0.08×ivRatio + 0.14×pRatio` + 特攻 31V `+0.06` + 攻击 31V `+0.05` + 属性契合 `+0.07` | **40%** |
+| 效率加成 `speedBonus` | `0.50×ivRatio + 0.25×pRatio` + 速度 31V `+0.15` + 属性契合 `+0.05` | — |
+| 品质评分 `qualityScore` | `55×ivRatio + 35×pRatio` + 属性契合 `+10` | 100 |
+
+- **多工匠递减叠加**：按综合强度排序，主力工匠贡献 `100%`，第 2 只 `50%`，第 3 只 `25%`；每多 1 只协助工匠效率额外 `+0.10`（最多计 2 只）。
+- **效率倍率** `speedMultiplier = clamp(1 + ΣspeedBonus, 1.0, 2.2)`。
+- **品质档位** `qualityBonus`：`< 30` 普通 `standard`；`30–59` 精良 `fine`；`60–84` 大师 `masterwork`；`≥ 85` 传说 `legendary`。
+- **属性契合** `matchedTypeBonus`：至少 1 只工匠的属性（基因密钥额外允许“掌握对应属性招式”）匹配配方的 `affinityTypes`（默认取 `workerRequirement.requiredTypes`）。
+- **实际结算**：材料消耗 `= max(1, ceil(原数量 × (1 − 材料节省率)))`（每种材料至少消耗 1）；制作成功后以 `extraYieldCritChance` 概率额外产出 `+1`。效率倍率供前端制作排队/进度条使用（合成周期仍以“有效撤离”为结算单位）。
+- 返回 `breakdown: string[]` 中文明细，前端可直接逐行展示。
+
+**实测对照（`craft_poke_ball`，单只工匠，无属性契合）**：
+
+| 工匠个体值 | 材料节省率 | 额外产出暴击率 | 效率倍率 | 品质评分 | 品质档位 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| 无工匠 | 0% | 0% | ×1.00 | 0 | 普通 |
+| 全 8（低 IV） | 4.1% | 2.1% | ×1.13 | 14.2 | 普通 |
+| 全 15 | 7.7% | 3.9% | ×1.24 | 26.6 | 普通 |
+| 全 20 | 10.3% | 5.2% | ×1.32 | 35.5 | 精良 |
+| 全 26 | 13.4% | 6.7% | ×1.42 | 46.1 | 精良 |
+| 3 项 31V（HP/攻/防 31，其余 20） | 22.2% | 18.6% | ×1.54 | 62.7 | 大师 |
+| **6V（全 31）** | **34.0%** | **33.0%** | **×1.90** | **90** | **传说** |
+| 6V ×3 只 | 35.0%（上限） | 40.0%（上限） | ×2.20（上限） | 100 | 传说 |
+| 拉普拉斯 6V 制作冰羽封印石（冰系契合） | 35.0% | 40.0% | ×1.95 | 100 | 传说 |
+
+低 IV（全 8）与 6V 工匠的差距非常直观：材料节省约 `4% → 34%`，额外产出约 `2% → 33%`，品质从普通跃升至传说。
+
+#### 3. 高阶配方 `workerRequirement` 门槛总表
+
+判定规则：参与制作的工匠中，至少 `minWorkers`（默认 1）只**同一只**宝可梦满足全部条件（种族值 BST、分层、31V 数量、IV 总和、属性）。
+
+| 配方 (`recipeId`) | 产出 | 工坊等级 | `minBst` | `minSpeciesTier` | `minPerfectIvCount` | 属性要求 | MVP 可胜任宝可梦示例 |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- | :--- |
+| `craft_eject_button` | 逃脱按键（Boss 单人脱战装置） | Lv.2 | 400 | — | 1 | — | 拉达（BST 413）、耿鬼、怪力等高 V 个体 |
+| `craft_ultra_ball` | 高级球 ×2 | Lv.3 | 450 | Mid | 1 | — | 雷丘、哥达鸭、风速狗、拉普拉斯等 |
+| `craft_gene_catalyst` | 基因催化剂（繁育催化核心） | Lv.3 | 480 | Mid | 2 | — | 雷丘、霸王花、耿鬼、快龙等 |
+| `craft_gene_lock_single` | 基因锁·单 | Lv.3 | 500 | Mid | 3 | — | 哥达鸭、耿鬼、拉普拉斯、卡比兽等 |
+| `craft_key_articuno_seal` | 冰羽封印石（急冻鸟） | Lv.2 | 500 | Mid | 2 | **冰系** | **拉普拉斯**（水/冰，High，BST 535）、急冻鸟（捕获后） |
+| `craft_key_zapdos_seal` | 雷鸣密匙（闪电鸟） | Lv.2 | 450 | Mid | 2 | **电系** | **雷丘**（电，Mid，BST 485）、闪电鸟（捕获后） |
+| `craft_key_moltres_seal` | 炽炎纹章（火焰鸟） | Lv.2 | 500 | High | 2 | **火系** | **风速狗**（火，High，BST 555）、火焰鸟（捕获后） |
+| `craft_key_mewtwo_gene` | 基因密钥（超梦） | Lv.3 | 480 | Mid | 3 | **超能力系**（或掌握超能力招式） | **耿鬼**（掌握「精神强念」，BST 500）、**哥达鸭**（掌握「精神强念」，BST 500）、超梦（捕获后） |
+
+> **MVP 物种池说明**：首批 39 只 Gen 1 宝可梦中，非传说的超能力系宝可梦为 0 只（唯一超能力系是超梦本身）。若基因密钥严格要求超能力**属性**，在捕获超梦前将无法合成，形成死循环。因此该配方开启 `allowMoveTypeAffinity: true`，允许**技能池中含超能力系招式**（念力 / 精神强念）的耿鬼、哥达鸭作为“超能契合”工匠；巴大蝶虽会念力，但 BST 395 且为 Low，仍不满足门槛。其余三鸟配方均有对应属性的非传说宝可梦可胜任。基础配方（精灵球、战术烟雾弹、古殿石钥）不设工匠门槛，保证前期可正常制作。
+
+#### 4. 前端场景（`HideoutScene`）纯函数接口契约
+
+| 接口 | 说明 |
+| :--- | :--- |
+| `getFacilityWorkerCapacity(facilityId, level): number` | 设施派驻位数量 |
+| `assignWorkerToFacility(hideout, facilityId, pokemonId): AssignWorkerResult` | 派驻；失败返回 `reason` 与中文 `message` |
+| `unassignWorkerFromFacility(hideout, facilityId, pokemonId): UnassignWorkerResult` | 撤回派驻 |
+| `getAssignedWorkerIds(hideout, facilityId?): string[]` | 查询某设施或全部派驻 |
+| `isPokemonAssignedAsWorker(hideout, pokemonId): boolean` | 是否处于派驻中 |
+| `getWorkerFacility(hideout, pokemonId): HideoutFacilityId \| null` | 派驻所在设施 |
+| `releaseFacilityWorkers(hideout, facilityId): string[]` | 释放某设施全部派驻 |
+| `validateSquadForRaid(hideout, squadPokemonIds): { ok, blockedPokemonIds, reasons }` | 出征编队校验 |
+| `evaluateCraftingBonus(recipe, workers): CraftingBonusResult` | IV 制作加成与中文明细 |
+| `checkWorkerRequirement(worker, requirement): string[]` | 单只工匠门槛缺口（空数组 = 合格） |
+| `canCraftRecipe(state, recipeId, workerIds?): CanCraftRecipeResult` | 综合校验；省略 `workerIds` 时使用工坊当前派驻工匠 |
+| `craftRecipeWithWorkers(state, recipeId, workerIds?, rng?): CraftWithWorkersResult` | 执行制作（扣材料/金币、结算节省与额外产出） |
+| `computeDiscountedMaterials(materials, saveRate): MaterialCost[]` | 节省后的实际材料消耗 |
+| `listWorkerGatedRecipes(): WorkshopRecipe[]` | 列出所有带工匠门槛的配方 |
+
+`CraftingState = { hideout: HideoutState; stash: GridItemPlacement[]; gold: number; party: PokemonInstance[]; pcBox?: PokemonInstance[] }`（与 `SavePayload` 兼容，金币需单独传入）。
+
+`CanCraftRecipeResult = { ok, recipeId, missingMaterials, missingGold, facilityError, unmetWorkerRequirements: string[], matchedWorkerIds: string[], workerIds, bonus, messages: string[] }`，其中 `unmetWorkerRequirements` 与 `messages` 均为可直接展示的中文缺口说明（未派驻工匠、属性不符、BST 过低、分层不足、31V 数量不足等）。
 
 ---
 
