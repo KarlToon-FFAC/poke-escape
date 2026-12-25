@@ -1,100 +1,104 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   COMMAND_COUNTDOWN_MS,
-  ITEMS_BY_ID,
-  POKEMON_TYPE_CN,
-  calcCatchProbability,
   getMove,
   getTypeEffectiveness,
   type BattleCombatant,
-  type PokemonType,
-  type StatusCondition,
+  type BattleLogEntry,
 } from '../core';
-import {
-  getBattleSpriteUrls,
-  getItemDefSafe,
-  getSpeciesSafe,
-} from '../game/state/coreAdapter';
+import { getSpeciesSafe } from '../game/state/coreAdapter';
 import { gameStore, type UIStateSnapshot } from '../game/state/gameStore';
-
-type CmdTab = 'fight' | 'ball' | 'item' | 'switch';
-
-const TYPE_COLORS: Record<PokemonType, string> = {
-  Normal: '#a8a77a',
-  Fire: '#ee8130',
-  Water: '#6390f0',
-  Grass: '#7ac74c',
-  Electric: '#f7d02c',
-  Ice: '#96d9d6',
-  Fighting: '#c22e28',
-  Poison: '#a33ea1',
-  Ground: '#e2bf65',
-  Flying: '#a98ff3',
-  Psychic: '#f95587',
-  Bug: '#a6b91a',
-  Rock: '#b6a136',
-  Ghost: '#735797',
-  Dragon: '#6f35fc',
-};
-
-const STATUS_BADGE: Record<StatusCondition, { text: string; bg: string } | null> = {
-  none: null,
-  poison: { text: '中毒', bg: '#9333ea' },
-  paralysis: { text: '麻痹', bg: '#ca8a04' },
-  burn: { text: '灼伤', bg: '#dc2626' },
-  sleep: { text: '睡眠', bg: '#475569' },
-  freeze: { text: '冰冻', bg: '#0284c7' },
-};
-
-function hpBarColor(ratio: number): string {
-  if (ratio > 0.5) return '#22c55e';
-  if (ratio > 0.2) return '#eab308';
-  return '#ef4444';
-}
-
-function PokemonSprite({
-  dexId,
-  side,
-  isShiny,
-  alt,
-  className,
-}: {
-  dexId: number;
-  side: 'front' | 'back';
-  isShiny?: boolean;
-  alt: string;
-  className?: string;
-}) {
-  const urls = getBattleSpriteUrls(dexId, side, isShiny);
-  const [stage, setStage] = useState<0 | 1 | 2>(0);
-
-  useEffect(() => {
-    setStage(0);
-  }, [dexId, side, isShiny]);
-
-  const src = stage === 0 ? urls.animated : stage === 1 ? urls.staticPng : urls.localFallback;
-  return (
-    <img
-      src={src}
-      alt={alt}
-      class={className ?? 'battle-sprite-img'}
-      onError={() => {
-        if (stage < 2) setStage((s) => (s + 1) as 0 | 1 | 2);
-      }}
-    />
-  );
-}
+import { BattleArena } from './battle/BattleArena';
+import {
+  getEffectivenessBadge,
+  getElementalVfx,
+  selectBattleArena,
+} from './battle/battleAssets';
+import {
+  isBattleAudioMuted,
+  playBallThrow,
+  playBallWobble,
+  playCaptureFail,
+  playCaptureSuccess,
+  playFlee,
+  playHeal,
+  playHit,
+  playMoveLaunch,
+  playShieldBreak,
+  playShieldDeploy,
+  playUiSelect,
+  setBattleAudioMuted,
+} from './battle/battleAudio';
+import { BattleCommandDeck, type CommandView } from './battle/BattleCommandDeck';
+import { BattleHudCards } from './battle/BattleHudCards';
+import type {
+  ActiveCaptureVfx,
+  ActiveHealVfx,
+  ActiveShieldVfx,
+  ActiveSkillVfx,
+} from './battle/BattleVfxLayer';
+import './battle/battleVfx.css';
 
 export function BattleOverlay({ st }: { st: UIStateSnapshot }) {
   const session = st.activeBattle;
   const req = st.activeEncounter;
-  const [tab, setTab] = useState<CmdTab>('fight');
+
+  const [cmdView, setCmdView] = useState<CommandView>('root');
   const [remainingMs, setRemainingMs] = useState<number>(COMMAND_COUNTDOWN_MS);
+  const [muted, setMuted] = useState<boolean>(() => isBattleAudioMuted());
+
+  // VFX choreography state
+  const [isBusy, setIsBusy] = useState(false);
+  const [narrationOverride, setNarrationOverride] = useState<string | null>(null);
+  const [playerLunge, setPlayerLunge] = useState(false);
+  const [playerHitFlash, setPlayerHitFlash] = useState(false);
+  const [enemyHitEntityId, setEnemyHitEntityId] = useState<string | null>(null);
+  const [enemyLungeEntityId, setEnemyLungeEntityId] = useState<string | null>(null);
+  const [shakeLevel, setShakeLevel] = useState<0 | 1 | 2>(0);
+  const [skillVfx, setSkillVfx] = useState<ActiveSkillVfx | null>(null);
+  const [captureVfx, setCaptureVfx] = useState<ActiveCaptureVfx | null>(null);
+  const [shieldVfx, setShieldVfx] = useState<ActiveShieldVfx | null>(null);
+  const [healVfx, setHealVfx] = useState<ActiveHealVfx | null>(null);
+
+  const timersRef = useRef<number[]>([]);
+  const vfxIdRef = useRef(1);
+
+  const clearChoreographyTimers = () => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  };
+
+  const schedule = (fn: () => void, delayMs: number) => {
+    const id = window.setTimeout(fn, delayMs);
+    timersRef.current.push(id);
+  };
+
+  // Cleanup timers on unmount or new battle
+  useEffect(() => {
+    clearChoreographyTimers();
+    setCmdView('root');
+    setIsBusy(false);
+    setNarrationOverride(null);
+    setSkillVfx(null);
+    setCaptureVfx(null);
+    setShieldVfx(null);
+    setHealVfx(null);
+    setPlayerLunge(false);
+    setPlayerHitFlash(false);
+    setEnemyHitEntityId(null);
+    setEnemyLungeEntityId(null);
+    setShakeLevel(0);
+    return () => clearChoreographyTimers();
+  }, [session?.state.battleId]);
 
   const turnNum = session?.state.turn ?? 1;
   const isEnded = session?.state.phase === 'ENDED';
+  const fastMode = Boolean(st.save.payload.settings?.fastBattleAnim);
+  const speedScale = fastMode ? 0.55 : 1;
 
-  // 20s simultaneous command countdown (solo resolves immediately on click; auto-moves at 0)
+  // 20s simultaneous command countdown (auto-moves at 0)
   useEffect(() => {
     if (!session || isEnded) return;
     setRemainingMs(COMMAND_COUNTDOWN_MS);
@@ -113,450 +117,500 @@ export function BattleOverlay({ st }: { st: UIStateSnapshot }) {
     return () => window.clearInterval(timer);
   }, [session?.state.battleId, turnNum, isEnded]);
 
+  const enemies: BattleCombatant[] = useMemo(() => {
+    if (!session) return [];
+    return session.state.enemyEntityIds
+      .map((id) => session.enemies[id])
+      .filter((e): e is BattleCombatant => Boolean(e));
+  }, [session, session?.state.turn, session?.logs.length]);
+
+  const primaryEnemy = enemies[0] ?? null;
+  const primaryEnemySp = primaryEnemy ? getSpeciesSafe(primaryEnemy.pokemon.dexId) : null;
+
+  const arena = useMemo(
+    () =>
+      selectBattleArena({
+        zoneName: req?.zoneName,
+        isBoss: req?.isBoss || primaryEnemy?.isLegendaryBoss,
+        primaryEnemyDexId: primaryEnemy?.pokemon.dexId,
+        enemyTypes: primaryEnemySp?.types,
+      }),
+    [req?.zoneName, req?.isBoss, primaryEnemy?.isLegendaryBoss, primaryEnemy?.pokemon.dexId],
+  );
+
   if (!session || !req) return null;
 
   const playerSlot = session.players['player_local'];
-  const activeMon = playerSlot?.party[playerSlot.activeSlotIndex];
-  const activeSp = activeMon ? getSpeciesSafe(activeMon.dexId) : null;
-
-  const enemies: BattleCombatant[] = session.state.enemyEntityIds
-    .map((id) => session.enemies[id])
-    .filter((e): e is BattleCombatant => Boolean(e));
+  const activeMon = playerSlot?.party[playerSlot.activeSlotIndex] ?? null;
 
   const selectedEnemy =
     enemies.find((e) => e.entityId === st.battleSelectedEnemyId && !e.fainted && !e.capturedByPlayerId) ??
     enemies.find((e) => !e.fainted && !e.capturedByPlayerId) ??
-    enemies[0];
+    enemies[0] ??
+    null;
 
-  const selectedEnemySp = selectedEnemy ? getSpeciesSafe(selectedEnemy.pokemon.dexId) : null;
-
-  // Gather available balls & items from current raid bag + safe pocket
-  const allInv = [...st.bagItems, ...st.safePocketItems];
+  // Aggregate backpack + safe pocket item counts
   const itemCounts = new Map<string, number>();
-  for (const it of allInv) {
+  for (const it of [...st.bagItems, ...st.safePocketItems]) {
     itemCounts.set(it.itemId, (itemCounts.get(it.itemId) ?? 0) + it.quantity);
   }
 
-  const ballIds = ['poke_ball', 'great_ball', 'ultra_ball', 'heavy_ball', 'timer_ball', 'master_ball'].filter(
-    (id) => (itemCounts.get(id) ?? 0) > 0,
-  );
-  const bagItemIds = ['oran_berry', 'potion', 'super_potion', 'full_restore', 'antidote', 'paralyze_heal'].filter(
-    (id) => (itemCounts.get(id) ?? 0) > 0,
-  );
-  const hasSmokeBomb = (itemCounts.get('smoke_bomb') ?? 0) > 0;
-  const hasEjectButton = (itemCounts.get('eject_button') ?? 0) > 0;
+  /**
+   * Plays enemy counter-attack visual choreography if the new turn logs include enemy damage.
+   */
+  const playEnemyCounterFromLogs = (newLogs: BattleLogEntry[], startDelayMs: number) => {
+    const enemyHitLog = newLogs.find(
+      (l) =>
+        l.actorId !== 'player_local' &&
+        (l.code === 'ENEMY_ATTACK' || (typeof l.value === 'number' && l.targetId === 'player_local')),
+    );
+    if (!enemyHitLog) return startDelayMs;
+
+    const enemyIdx = Math.max(
+      0,
+      enemies.findIndex((e) => e.entityId === enemyHitLog.actorId),
+    );
+    const attacker = enemies[enemyIdx] ?? enemies[0];
+    const attackerSp = attacker ? getSpeciesSafe(attacker.pokemon.dexId) : null;
+    const moveType = attackerSp?.types[0] ?? 'Normal';
+    const vfxCfg = getElementalVfx(moveType);
+
+    schedule(() => {
+      setNarrationOverride(enemyHitLog.detail);
+      if (attacker) setEnemyLungeEntityId(attacker.entityId);
+      playMoveLaunch(vfxCfg.soundProfile);
+      setSkillVfx({
+        id: ++vfxIdRef.current,
+        side: 'enemy-to-player',
+        targetEnemyIndex: enemyIdx,
+        enemyCount: Math.max(1, enemies.length),
+        moveType,
+        damage: enemyHitLog.value ?? null,
+        effectiveness: 'neutral',
+      });
+    }, startDelayMs);
+
+    schedule(() => {
+      setEnemyLungeEntityId(null);
+      setPlayerHitFlash(true);
+      setShakeLevel(1);
+      playHit('neutral');
+    }, startDelayMs + Math.round(210 * speedScale));
+
+    schedule(() => {
+      setPlayerHitFlash(false);
+      setShakeLevel(0);
+    }, startDelayMs + Math.round(520 * speedScale));
+
+    schedule(() => {
+      setSkillVfx(null);
+    }, startDelayMs + Math.round(740 * speedScale));
+
+    return startDelayMs + Math.round(780 * speedScale);
+  };
+
+  /**
+   * Plays Boss shield deploy / break VFX if emitted in this turn's logs.
+   */
+  const playShieldEventsFromLogs = (
+    newLogs: BattleLogEntry[],
+    targetIdx: number,
+    startDelayMs: number,
+  ): number => {
+    let cursor = startDelayMs;
+    const brokenLog = newLogs.find((l) => l.code === 'BOSS_SHIELD_BROKEN');
+    if (brokenLog) {
+      schedule(() => {
+        setNarrationOverride(brokenLog.detail);
+        setShakeLevel(2);
+        playShieldBreak();
+        setShieldVfx({
+          id: ++vfxIdRef.current,
+          kind: 'break',
+          targetEnemyIndex: targetIdx,
+          enemyCount: Math.max(1, enemies.length),
+          bannerText: '💥 护盾击破！',
+        });
+      }, cursor);
+      schedule(() => {
+        setShakeLevel(0);
+        setShieldVfx(null);
+      }, cursor + Math.round(620 * speedScale));
+      cursor += Math.round(660 * speedScale);
+    }
+
+    const deployLog = newLogs.find((l) => l.code === 'BOSS_SHIELD_TRIGGERED');
+    if (deployLog) {
+      schedule(() => {
+        setNarrationOverride(deployLog.detail);
+        playShieldDeploy();
+        setShieldVfx({
+          id: ++vfxIdRef.current,
+          kind: 'deploy',
+          targetEnemyIndex: targetIdx,
+          enemyCount: Math.max(1, enemies.length),
+          bannerText: '🛡️ 阶段护盾展开！',
+        });
+      }, cursor);
+      schedule(() => {
+        setShieldVfx(null);
+      }, cursor + Math.round(620 * speedScale));
+      cursor += Math.round(660 * speedScale);
+    }
+
+    return cursor;
+  };
+
+  const handleUseMove = (moveId: string) => {
+    if (isBusy || !selectedEnemy) return;
+    clearChoreographyTimers();
+    const prevLogCount = session.logs.length;
+    const targetIdx = Math.max(
+      0,
+      enemies.findIndex((e) => e.entityId === selectedEnemy.entityId),
+    );
+    const targetSp = getSpeciesSafe(selectedEnemy.pokemon.dexId);
+    const move = getMove(moveId);
+    const effMult =
+      move.category === 'status' ? null : getTypeEffectiveness(move.type, targetSp.types);
+    const badge = getEffectivenessBadge(effMult);
+    const vfxCfg = getElementalVfx(move.type);
+
+    gameStore.submitPlayerBattleCommand({
+      type: 'move',
+      moveId,
+      targetEnemyId: selectedEnemy.entityId,
+    });
+
+    const newLogs = session.logs.slice(prevLogCount);
+    const atkLog = newLogs.find((l) => l.code === 'PLAYER_ATTACK');
+    const effTier: ActiveSkillVfx['effectiveness'] =
+      badge.tier === 'ultra' || badge.tier === 'super'
+        ? 'super'
+        : badge.tier === 'immune'
+          ? 'immune'
+          : badge.tier === 'resist'
+            ? 'resist'
+            : badge.tier === 'status'
+              ? 'status'
+              : 'neutral';
+
+    setIsBusy(true);
+    setCmdView('root');
+    setPlayerLunge(true);
+    setNarrationOverride(atkLog?.detail ?? `使用了 ${move.cnName}！`);
+    playMoveLaunch(vfxCfg.soundProfile);
+
+    setSkillVfx({
+      id: ++vfxIdRef.current,
+      side: 'player-to-enemy',
+      targetEnemyIndex: targetIdx,
+      enemyCount: Math.max(1, enemies.length),
+      moveType: move.type,
+      damage: atkLog?.value ?? null,
+      effectiveness: effTier,
+      calloutText:
+        effTier === 'super' || effTier === 'resist' || effTier === 'immune'
+          ? badge.label
+          : undefined,
+    });
+
+    schedule(() => {
+      setPlayerLunge(false);
+      setEnemyHitEntityId(selectedEnemy.entityId);
+      setShakeLevel(effTier === 'super' ? 2 : vfxCfg.shakeIntensity);
+      if (effTier !== 'status') {
+        playHit(effTier);
+      }
+    }, Math.round(200 * speedScale));
+
+    schedule(() => {
+      setEnemyHitEntityId(null);
+      setShakeLevel(0);
+    }, Math.round(520 * speedScale));
+
+    schedule(() => {
+      setSkillVfx(null);
+    }, Math.round(700 * speedScale));
+
+    let nextCursor = Math.round(720 * speedScale);
+    nextCursor = playShieldEventsFromLogs(newLogs, targetIdx, nextCursor);
+    nextCursor = playEnemyCounterFromLogs(newLogs, nextCursor);
+
+    schedule(() => {
+      setNarrationOverride(null);
+      setIsBusy(false);
+    }, nextCursor);
+  };
+
+  const handleThrowBall = (itemId: string) => {
+    if (isBusy || !selectedEnemy) return;
+    clearChoreographyTimers();
+    const prevLogCount = session.logs.length;
+    const targetIdx = Math.max(
+      0,
+      enemies.findIndex((e) => e.entityId === selectedEnemy.entityId),
+    );
+
+    gameStore.submitPlayerBattleCommand({
+      type: 'throw_ball',
+      itemId,
+      targetEnemyId: selectedEnemy.entityId,
+    });
+
+    const newLogs = session.logs.slice(prevLogCount);
+    const caught = newLogs.some((l) => l.code === 'CAPTURE_SUCCESS');
+    const refunded = newLogs.some((l) => l.code === 'CAPTURE_REFUNDED');
+    const wobbles: 1 | 2 | 3 = caught ? 3 : refunded ? 1 : 2;
+    const capId = ++vfxIdRef.current;
+
+    setIsBusy(true);
+    setCmdView('root');
+    setNarrationOverride('投出了精灵球！');
+    playBallThrow();
+
+    // Stage 1: Parabola throw
+    setCaptureVfx({
+      id: capId,
+      ballItemId: itemId,
+      targetEnemyIndex: targetIdx,
+      enemyCount: Math.max(1, enemies.length),
+      wobbles,
+      caught,
+      stage: 'throw',
+    });
+
+    // Stage 2: Red absorption beam
+    const tAbsorb = Math.round(420 * speedScale);
+    schedule(() => {
+      setCaptureVfx((prev) => (prev ? { ...prev, stage: 'absorb' } : null));
+    }, tAbsorb);
+
+    // Stage 3: Rhythmic 1-3 wobbles with audio ticks
+    const tWobble = Math.round(760 * speedScale);
+    schedule(() => {
+      setCaptureVfx((prev) => (prev ? { ...prev, stage: 'wobble' } : null));
+      setNarrationOverride('精灵球正在晃动...');
+      for (let w = 0; w < wobbles; w++) {
+        schedule(() => playBallWobble(), Math.round(w * 320 * speedScale));
+      }
+    }, tWobble);
+
+    // Stage 4: Result burst or pop-out
+    const tResult = tWobble + Math.round((wobbles * 320 + 180) * speedScale);
+    schedule(() => {
+      setCaptureVfx((prev) => (prev ? { ...prev, stage: 'result' } : null));
+      if (caught) {
+        playCaptureSuccess();
+        setNarrationOverride(
+          newLogs.find((l) => l.code === 'CAPTURE_SUCCESS')?.detail ?? '捕获成功！',
+        );
+      } else {
+        playCaptureFail();
+        setNarrationOverride(
+          newLogs.find((l) => l.code === 'CAPTURE_FAILED' || l.code === 'CAPTURE_REFUNDED')
+            ?.detail ?? '差一点！宝可梦挣脱了！',
+        );
+      }
+    }, tResult);
+
+    const tDone = tResult + Math.round(880 * speedScale);
+    schedule(() => {
+      setCaptureVfx(null);
+    }, tDone);
+
+    let nextCursor = tDone;
+    if (!caught) {
+      nextCursor = playEnemyCounterFromLogs(newLogs, nextCursor);
+    }
+
+    schedule(() => {
+      setNarrationOverride(null);
+      setIsBusy(false);
+    }, nextCursor);
+  };
+
+  const handleUseItem = (itemId: string) => {
+    if (isBusy) return;
+    clearChoreographyTimers();
+    const prevLogCount = session.logs.length;
+
+    gameStore.submitPlayerBattleCommand({
+      type: 'use_item',
+      itemId,
+    });
+
+    const newLogs = session.logs.slice(prevLogCount);
+    const isEscapeItem = itemId === 'smoke_bomb' || itemId === 'eject_button';
+
+    setIsBusy(true);
+    setCmdView('root');
+
+    if (isEscapeItem) {
+      playFlee();
+      setNarrationOverride(newLogs[0]?.detail ?? '使用了脱战道具，正在撤离！');
+      schedule(() => {
+        setNarrationOverride(null);
+        setIsBusy(false);
+      }, Math.round(620 * speedScale));
+      return;
+    }
+
+    playHeal();
+    setHealVfx({
+      id: ++vfxIdRef.current,
+      amountText: 'HP 回复！',
+    });
+    setNarrationOverride(newLogs[0]?.detail ?? '使用了回复道具！');
+
+    schedule(() => {
+      setHealVfx(null);
+    }, Math.round(580 * speedScale));
+
+    const nextCursor = playEnemyCounterFromLogs(newLogs, Math.round(620 * speedScale));
+    schedule(() => {
+      setNarrationOverride(null);
+      setIsBusy(false);
+    }, nextCursor);
+  };
+
+  const handleSwitchMon = (slotIndex: number) => {
+    if (isBusy) return;
+    clearChoreographyTimers();
+    const prevLogCount = session.logs.length;
+    gameStore.submitPlayerBattleCommand({
+      type: 'switch',
+      switchToSlotIndex: slotIndex,
+    });
+    const newLogs = session.logs.slice(prevLogCount);
+    setIsBusy(true);
+    setCmdView('root');
+    setNarrationOverride(newLogs[0]?.detail ?? '切换了出战宝可梦！');
+    const nextCursor = playEnemyCounterFromLogs(newLogs, Math.round(450 * speedScale));
+    schedule(() => {
+      setNarrationOverride(null);
+      setIsBusy(false);
+    }, nextCursor);
+  };
+
+  const handleEscape = () => {
+    if (isBusy) return;
+    clearChoreographyTimers();
+    const prevLogCount = session.logs.length;
+    gameStore.submitPlayerBattleCommand({ type: 'escape' });
+    const newLogs = session.logs.slice(prevLogCount);
+    playFlee();
+    setIsBusy(true);
+    setCmdView('root');
+    setNarrationOverride(newLogs[0]?.detail ?? '尝试脱离战斗...');
+    const nextCursor = playEnemyCounterFromLogs(newLogs, Math.round(480 * speedScale));
+    schedule(() => {
+      setNarrationOverride(null);
+      setIsBusy(false);
+    }, nextCursor);
+  };
+
+  const handleToggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    setBattleAudioMuted(next);
+    if (!next) playUiSelect();
+  };
 
   const countdownPct = Math.round((remainingMs / COMMAND_COUNTDOWN_MS) * 100);
-  const recentLogs = session.logs.slice(-6).reverse();
+  const recentLogs = session.logs.slice(-4).reverse();
 
   return (
-    <div class="modal-backdrop battle-backdrop">
-      <div class="battle-shell">
-        {/* Top Header */}
-        <div class="battle-topbar">
-          <div class="battle-title-group">
-            <span class="badge-pill">{session.state.coopScale}</span>
-            <span class="battle-zone-tag">
-              {req.isBoss ? '👑 传说神兽战' : req.isElite ? '⚡ 精英遭遇战' : '🌿 野外遭遇战'} · {req.zoneName}
+    <div class="battle-vfx-backdrop">
+      <div class="battle-vfx-shell">
+        {/* Compact Slate-Gold Top Header Bar */}
+        <header class="battle-vfx-topbar">
+          <div class="battle-topbar-left">
+            <span class="battle-scale-badge">{session.state.coopScale}</span>
+            <span class="battle-biome-badge">
+              {req.isBoss ? '👑 神兽圣战' : req.isElite ? '⚡ 精英遭遇' : '◆ 野外遭遇'} · {arena.label}
             </span>
-            <span class="battle-turn-pill">第 {session.state.turn} 回合</span>
-          </div>
-          {!isEnded && (
-            <div class="battle-timer-wrap" title="同时选招倒计时（单机选完即刻结算）">
-              <div class="battle-timer-bar">
-                <div class="battle-timer-fill" style={{ width: `${countdownPct}%` }} />
-              </div>
-              <span class="battle-timer-sec">{Math.ceil(remainingMs / 1000)}s</span>
-            </div>
-          )}
-        </div>
-
-        {/* NDS Pixel Battle Stage */}
-        <div class="battle-stage">
-          {/* Enemies Row (supports 1v1 ~ 4v4 target click) */}
-          <div class="battle-enemies-row">
-            {enemies.map((en) => {
-              const sp = getSpeciesSafe(en.pokemon.dexId);
-              const hpRatio = en.pokemon.maxHp > 0 ? en.pokemon.currentHp / en.pokemon.maxHp : 0;
-              const isSelected = selectedEnemy?.entityId === en.entityId;
-              const isDead = en.fainted || Boolean(en.capturedByPlayerId);
-              const stBadge = STATUS_BADGE[en.pokemon.statusCondition];
-              return (
-                <button
-                  key={en.entityId}
-                  type="button"
-                  class={`enemy-card ${isSelected ? 'selected' : ''} ${isDead ? 'dead' : ''}`}
-                  onClick={() => !isDead && gameStore.selectBattleTarget(en.entityId)}
-                >
-                  <div class="combatant-hud">
-                    <div class="combatant-name-row">
-                      <strong>
-                        {en.isLegendaryBoss ? '👑 ' : en.isLeader ? '★ ' : ''}
-                        {sp.cnName}
-                      </strong>
-                      <span class="lv-tag">Lv.{en.pokemon.level}</span>
-                    </div>
-                    <div class="type-row">
-                      {sp.types.map((t) => (
-                        <span key={t} class="type-pill" style={{ background: TYPE_COLORS[t] }}>
-                          {POKEMON_TYPE_CN[t]}
-                        </span>
-                      ))}
-                      {stBadge && (
-                        <span class="type-pill" style={{ background: stBadge.bg }}>
-                          {stBadge.text}
-                        </span>
-                      )}
-                      {en.capturedByPlayerId && <span class="type-pill" style={{ background: '#10b981' }}>已收服</span>}
-                    </div>
-                    <div class="nds-hp-track">
-                      <div
-                        class="nds-hp-fill"
-                        style={{ width: `${Math.max(0, Math.min(100, hpRatio * 100))}%`, background: hpBarColor(hpRatio) }}
-                      />
-                    </div>
-                    <div class="hp-num">
-                      HP {en.pokemon.currentHp}/{en.pokemon.maxHp}
-                    </div>
-                    {en.isLegendaryBoss && en.bossShieldRemaining > 0 && (
-                      <div class="boss-shield-bar">
-                        🛡️ 神兽护盾：{en.bossShieldRemaining}/{en.bossShieldMaxPoints}
-                      </div>
-                    )}
-                  </div>
-                  <div class="sprite-platform enemy-platform">
-                    <PokemonSprite
-                      dexId={en.pokemon.dexId}
-                      side="front"
-                      isShiny={en.pokemon.isShiny}
-                      alt={sp.cnName}
-                      className="battle-sprite-img enemy-sprite"
-                    />
-                  </div>
-                </button>
-              );
-            })}
+            <span class="battle-turn-badge">T{session.state.turn}</span>
           </div>
 
-          {/* Player Active Pokémon Row */}
-          {activeMon && activeSp && (
-            <div class="battle-player-row">
-              <div class="sprite-platform player-platform">
-                <PokemonSprite
-                  dexId={activeMon.dexId}
-                  side="back"
-                  isShiny={activeMon.isShiny}
-                  alt={activeSp.cnName}
-                  className="battle-sprite-img player-sprite"
-                />
-              </div>
-              <div class="player-hud-card">
-                <div class="combatant-name-row">
-                  <strong>{activeMon.nickname || activeSp.cnName}</strong>
-                  <span class="lv-tag">Lv.{activeMon.level}</span>
+          <div class="battle-topbar-right">
+            {!isEnded && (
+              <div class="battle-countdown-pill" title="同时选招倒计时">
+                <div class="battle-countdown-track">
+                  <div class="battle-countdown-fill" style={{ width: `${countdownPct}%` }} />
                 </div>
-                <div class="type-row">
-                  {activeSp.types.map((t) => (
-                    <span key={t} class="type-pill" style={{ background: TYPE_COLORS[t] }}>
-                      {POKEMON_TYPE_CN[t]}
-                    </span>
-                  ))}
-                  {STATUS_BADGE[activeMon.statusCondition] && (
-                    <span
-                      class="type-pill"
-                      style={{ background: STATUS_BADGE[activeMon.statusCondition]!.bg }}
-                    >
-                      {STATUS_BADGE[activeMon.statusCondition]!.text}
-                    </span>
-                  )}
-                </div>
-                <div class="nds-hp-track">
-                  <div
-                    class="nds-hp-fill"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, (activeMon.currentHp / Math.max(1, activeMon.maxHp)) * 100))}%`,
-                      background: hpBarColor(activeMon.currentHp / Math.max(1, activeMon.maxHp)),
-                    }}
-                  />
-                </div>
-                <div class="hp-num-row">
-                  <span>
-                    HP {activeMon.currentHp}/{activeMon.maxHp}
-                  </span>
-                  <span class="party-dots">
-                    {playerSlot.party.map((m, idx) => (
-                      <span
-                        key={m.instanceId}
-                        class={`party-dot ${m.currentHp > 0 ? 'alive' : 'fainted'} ${idx === playerSlot.activeSlotIndex ? 'active' : ''}`}
-                        title={`${getSpeciesSafe(m.dexId).cnName} (${m.currentHp}/${m.maxHp})`}
-                      />
-                    ))}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Battle Log Strip */}
-        <div class="battle-log-box">
-          {recentLogs.length === 0 ? (
-            <div class="battle-log-line">遭遇了 {req.cnName}！请选择招式、投球或战术道具。</div>
-          ) : (
-            recentLogs.map((l, i) => (
-              <div key={`${l.turn}_${i}`} class="battle-log-line">
-                <span class="log-turn">[T{l.turn}]</span> {l.detail}
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Post-Battle Summary OR Command Deck */}
-        {st.battlePostSummary ? (
-          <div class="battle-summary-card">
-            <h4>{st.battlePostSummary.title}</h4>
-            <ul class="summary-list">
-              {st.battlePostSummary.details.map((d, i) => (
-                <li key={i}>{d}</li>
-              ))}
-            </ul>
-            {st.battlePostSummary.lootDrops && st.battlePostSummary.lootDrops.length > 0 && (
-              <div class="summary-drops">
-                战利品：
-                {st.battlePostSummary.lootDrops.map((d) => (
-                  <span key={d.itemId} class="drop-chip">
-                    {d.name} ×{d.quantity}
-                  </span>
-                ))}
+                <span class="battle-countdown-sec">{Math.ceil(remainingMs / 1000)}s</span>
               </div>
             )}
-            <button class="btn-primary full-width" onClick={() => gameStore.closeBattleOverlay()}>
-              {st.battlePostSummary.outcome === 'wiped_out' ? '返回藏身处宝可梦中心' : '继续探索翠叶林湾'}
+            <button
+              type="button"
+              class="battle-mute-btn"
+              onClick={handleToggleMute}
+              title={muted ? '开启战斗音效' : '静音战斗音效'}
+            >
+              {muted ? '🔇' : '🔊'}
             </button>
           </div>
-        ) : (
-          <div class="battle-cmd-deck">
-            <div class="battle-cmd-tabs">
-              <button class={`cmd-tab ${tab === 'fight' ? 'active' : ''}`} onClick={() => setTab('fight')}>
-                ⚔️ 招式
-              </button>
-              <button class={`cmd-tab ${tab === 'ball' ? 'active' : ''}`} onClick={() => setTab('ball')}>
-                🔴 投球 ({ballIds.reduce((a, id) => a + (itemCounts.get(id) ?? 0), 0)})
-              </button>
-              <button class={`cmd-tab ${tab === 'item' ? 'active' : ''}`} onClick={() => setTab('item')}>
-                💊 道具 ({bagItemIds.length})
-              </button>
-              <button class={`cmd-tab ${tab === 'switch' ? 'active' : ''}`} onClick={() => setTab('switch')}>
-                🔄 换宠 / 逃跑
-              </button>
-            </div>
+        </header>
 
-            {tab === 'fight' && activeMon && (
-              <div class="moves-grid">
-                {activeMon.moves.map((slot, idx) => {
-                  if (!slot) return null;
-                  const move = getMove(slot.moveId);
-                  const eff =
-                    move.category === 'status' || !selectedEnemySp
-                      ? null
-                      : getTypeEffectiveness(move.type, selectedEnemySp.types);
-                  const effLabel =
-                    eff === null
-                      ? '变化'
-                      : eff === 0
-                        ? '无效 0×'
-                        : eff >= 2
-                          ? `效果绝佳 ${eff}×`
-                          : eff < 1
-                            ? `效果不好 ${eff}×`
-                            : '普通 1×';
-                  const effClass =
-                    eff === null
-                      ? 'eff-status'
-                      : eff === 0
-                        ? 'eff-zero'
-                        : eff >= 2
-                          ? 'eff-super'
-                          : eff < 1
-                            ? 'eff-resist'
-                            : 'eff-neutral';
-                  return (
-                    <button
-                      key={`${slot.moveId}_${idx}`}
-                      class="move-btn"
-                      disabled={slot.currentPp <= 0}
-                      onClick={() =>
-                        gameStore.submitPlayerBattleCommand({
-                          type: 'move',
-                          moveId: slot.moveId,
-                          targetEnemyId: selectedEnemy?.entityId,
-                        })
-                      }
-                    >
-                      <div class="move-btn-top">
-                        <strong>{move.cnName}</strong>
-                        <span class="type-pill" style={{ background: TYPE_COLORS[move.type] }}>
-                          {POKEMON_TYPE_CN[move.type]}
-                        </span>
-                      </div>
-                      <div class="move-btn-bottom">
-                        <span>
-                          威力 {move.power || '—'} · PP {slot.currentPp}/{slot.maxPp}
-                        </span>
-                        <span class={`eff-badge ${effClass}`}>{effLabel}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+        {/* Upper Viewport: Authentic Pixel-Art Biome Arena + Sprites + VFX + NDS Nameplates */}
+        <BattleArena
+          arena={arena}
+          enemies={enemies}
+          selectedEnemyId={selectedEnemy?.entityId ?? null}
+          onSelectEnemy={(id) => {
+            playUiSelect();
+            gameStore.selectBattleTarget(id);
+          }}
+          playerMon={activeMon}
+          playerAttackerLunge={playerLunge}
+          playerHitFlash={playerHitFlash}
+          enemyHitEntityId={enemyHitEntityId}
+          enemyLungeEntityId={enemyLungeEntityId}
+          shakeLevel={shakeLevel}
+          skillVfx={skillVfx}
+          captureVfx={captureVfx}
+          shieldVfx={shieldVfx}
+          healVfx={healVfx}
+        >
+          <BattleHudCards
+            enemies={enemies}
+            selectedEnemy={selectedEnemy}
+            onSelectEnemy={(id) => {
+              playUiSelect();
+              gameStore.selectBattleTarget(id);
+            }}
+            playerMon={activeMon}
+            party={playerSlot?.party ?? []}
+            activeSlotIndex={playerSlot?.activeSlotIndex ?? 0}
+          />
+        </BattleArena>
 
-            {tab === 'ball' && (
-              <div class="battle-list-grid">
-                {ballIds.length === 0 ? (
-                  <div class="empty-tip">背包内已无精灵球！请回家园工坊合成或向商人购买。</div>
-                ) : (
-                  ballIds.map((id) => {
-                    const def = ITEMS_BY_ID[id] ?? getItemDefSafe(id);
-                    const count = itemCounts.get(id) ?? 0;
-                    const estRate =
-                      selectedEnemy && selectedEnemySp
-                        ? Math.round(
-                            calcCatchProbability({
-                              baseCatchRate: selectedEnemySp.baseCatchRate,
-                              currentHp: selectedEnemy.pokemon.currentHp,
-                              maxHp: selectedEnemy.pokemon.maxHp,
-                              ballMult: id === 'master_ball' ? 255 : (def.ballMultiplier ?? 1),
-                              status: selectedEnemy.pokemon.statusCondition,
-                              isLegendaryBoss: selectedEnemy.isLegendaryBoss,
-                              shieldBroken: selectedEnemy.bossShieldRemaining <= 0,
-                            }) * 100,
-                          )
-                        : 0;
-                    return (
-                      <button
-                        key={id}
-                        class="battle-item-btn"
-                        onClick={() =>
-                          gameStore.submitPlayerBattleCommand({
-                            type: 'throw_ball',
-                            itemId: id,
-                            targetEnemyId: selectedEnemy?.entityId,
-                          })
-                        }
-                      >
-                        <div>
-                          <strong>{def.name}</strong> ×{count}
-                        </div>
-                        <span class="catch-est">
-                          {selectedEnemy && selectedEnemy.bossShieldRemaining > 0
-                            ? '需先破盾'
-                            : `预估捕获率 ${estRate}%`}
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            )}
-
-            {tab === 'item' && (
-              <div class="battle-list-grid">
-                {bagItemIds.length === 0 && !hasSmokeBomb && !hasEjectButton ? (
-                  <div class="empty-tip">暂无可用回复道具或战术道具。</div>
-                ) : (
-                  <>
-                    {bagItemIds.map((id) => {
-                      const def = getItemDefSafe(id);
-                      const count = itemCounts.get(id) ?? 0;
-                      return (
-                        <button
-                          key={id}
-                          class="battle-item-btn"
-                          onClick={() =>
-                            gameStore.submitPlayerBattleCommand({
-                              type: 'use_item',
-                              itemId: id,
-                            })
-                          }
-                        >
-                          <div>
-                            <strong>{def.name}</strong> ×{count}
-                          </div>
-                          <span class="item-sub">{def.description.slice(0, 18)}</span>
-                        </button>
-                      );
-                    })}
-                    {hasSmokeBomb && (
-                      <button
-                        class="battle-item-btn tactical"
-                        onClick={() => gameStore.submitPlayerBattleCommand({ type: 'smoke_bomb', itemId: 'smoke_bomb' })}
-                      >
-                        <div>
-                          <strong>战术烟雾弹</strong> ×{itemCounts.get('smoke_bomb')}
-                        </div>
-                        <span class="item-sub">Boss 战强制全队脱战</span>
-                      </button>
-                    )}
-                    {hasEjectButton && (
-                      <button
-                        class="battle-item-btn tactical"
-                        onClick={() =>
-                          gameStore.submitPlayerBattleCommand({ type: 'eject_button', itemId: 'eject_button' })
-                        }
-                      >
-                        <div>
-                          <strong>逃脱按键</strong> ×{itemCounts.get('eject_button')}
-                        </div>
-                        <span class="item-sub">单人强制脱战</span>
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-
-            {tab === 'switch' && playerSlot && (
-              <div class="battle-switch-wrap">
-                <div class="battle-list-grid">
-                  {playerSlot.party.map((mon, idx) => {
-                    const sp = getSpeciesSafe(mon.dexId);
-                    const isCurrent = idx === playerSlot.activeSlotIndex;
-                    return (
-                      <button
-                        key={mon.instanceId}
-                        class={`battle-item-btn ${isCurrent ? 'active-slot' : ''}`}
-                        disabled={isCurrent || mon.currentHp <= 0}
-                        onClick={() =>
-                          gameStore.submitPlayerBattleCommand({
-                            type: 'switch',
-                            switchToSlotIndex: idx,
-                          })
-                        }
-                      >
-                        <div>
-                          <strong>
-                            {mon.nickname || sp.cnName} Lv.{mon.level}
-                          </strong>
-                        </div>
-                        <span class="item-sub">
-                          HP {mon.currentHp}/{mon.maxHp}{' '}
-                          {isCurrent ? '(出战中)' : mon.currentHp <= 0 ? '(濒死)' : ''}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <button
-                  class="btn-danger full-width"
-                  onClick={() => gameStore.submitPlayerBattleCommand({ type: 'escape' })}
-                >
-                  🏃 尝试逃离战斗 {req.isBoss ? '（传说 Boss 需用烟雾弹/逃脱按键）' : ''}
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+        {/* Lower Viewport: Warm Cream Dialogue Box + NDS 4-Command Deck */}
+        <BattleCommandDeck
+          view={cmdView}
+          onChangeView={setCmdView}
+          isBusy={isBusy}
+          isBoss={req.isBoss}
+          encounterName={req.cnName}
+          activeMon={activeMon}
+          party={playerSlot?.party ?? []}
+          activeSlotIndex={playerSlot?.activeSlotIndex ?? 0}
+          selectedEnemy={selectedEnemy}
+          itemCounts={itemCounts}
+          recentLogs={recentLogs}
+          narrationOverride={narrationOverride}
+          postSummary={st.battlePostSummary}
+          onUseMove={handleUseMove}
+          onThrowBall={handleThrowBall}
+          onUseItem={handleUseItem}
+          onSwitchMon={handleSwitchMon}
+          onEscape={handleEscape}
+          onCloseSummary={() => {
+            playUiSelect();
+            gameStore.closeBattleOverlay();
+          }}
+        />
       </div>
     </div>
   );
