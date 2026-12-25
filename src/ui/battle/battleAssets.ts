@@ -552,7 +552,38 @@ export function countPerfectIvs(ivs: SixStats): number {
 const POKEAPI_SPRITES = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon';
 
 /**
- * Resolves a localized Pokémon sprite URL under public/assets/battle-sprites/
+ * National Dex generation for a dex id (Gen 1: 1–151, Gen 2: 152–251, Gen 3: 252–386, Gen 4: 387–493,
+ * Gen 5: 494–649, Gen 6: 650–721, Gen 7: 722–809, Gen 8: 810–905, Gen 9: 906+).
+ * Local battle sprites live under public/assets/battle-sprites/gen{N}/{subdir}/.
+ */
+export function dexToGen(dexId: number): number {
+  if (dexId <= 151) return 1;
+  if (dexId <= 251) return 2;
+  if (dexId <= 386) return 3;
+  if (dexId <= 493) return 4;
+  if (dexId <= 649) return 5;
+  if (dexId <= 721) return 6;
+  if (dexId <= 809) return 7;
+  if (dexId <= 905) return 8;
+  return 9;
+}
+
+export type BattleSpriteSubdir =
+  | 'front'
+  | 'back'
+  | 'front-shiny'
+  | 'back-shiny'
+  | 'front-static'
+  | 'back-static'
+  | 'icon';
+
+/** Relative path (under public/assets/battle-sprites/) of a localized sprite, e.g. `gen2/icon/152.png`. */
+export function battleSpriteRelPath(dexId: number, subdir: BattleSpriteSubdir, ext: 'gif' | 'png'): string {
+  return `gen${dexToGen(dexId)}/${subdir}/${dexId}.${ext}`;
+}
+
+/**
+ * Resolves a localized Pokémon sprite URL under public/assets/battle-sprites/ (gen{N}/ subfolders)
  * (populated by `node scripts/sync_pokemon_assets.mjs`), respecting Vite BASE_URL.
  */
 export function resolveBattleSpriteAssetUrl(relativePath: string): string {
@@ -577,13 +608,13 @@ export function getLocalizedBattleSpriteSources(
   side: 'front' | 'back',
   isShiny = false,
 ): string[] {
-  const animDir = isShiny ? (side === 'back' ? 'shiny-back' : 'shiny-front') : side;
-  const staticDir = side === 'back' ? 'back-static' : 'front-static';
+  const animDir: BattleSpriteSubdir = isShiny ? (side === 'back' ? 'back-shiny' : 'front-shiny') : side;
+  const staticDir: BattleSpriteSubdir = side === 'back' ? 'back-static' : 'front-static';
   const backSeg = side === 'back' ? 'back/' : '';
   const shinySeg = isShiny ? 'shiny/' : '';
   return [
-    resolveBattleSpriteAssetUrl(`${animDir}/${dexId}.gif`),
-    resolveBattleSpriteAssetUrl(`${staticDir}/${dexId}.png`),
+    resolveBattleSpriteAssetUrl(battleSpriteRelPath(dexId, animDir, 'gif')),
+    resolveBattleSpriteAssetUrl(battleSpriteRelPath(dexId, staticDir, 'png')),
     `${POKEAPI_SPRITES}/versions/generation-v/black-white/animated/${backSeg}${shinySeg}${dexId}.gif`,
     `${POKEAPI_SPRITES}/${backSeg}${dexId}.png`,
   ];
@@ -595,8 +626,8 @@ export function getLocalizedBattleSpriteSources(
  */
 export function getLocalizedPartyIconSources(dexId: number): string[] {
   return [
-    resolveBattleSpriteAssetUrl(`icon/${dexId}.png`),
-    resolveBattleSpriteAssetUrl(`front-static/${dexId}.png`),
+    resolveBattleSpriteAssetUrl(battleSpriteRelPath(dexId, 'icon', 'png')),
+    resolveBattleSpriteAssetUrl(battleSpriteRelPath(dexId, 'front-static', 'png')),
     `${POKEAPI_SPRITES}/versions/generation-vii/icons/${dexId}.png`,
     `${POKEAPI_SPRITES}/${dexId}.png`,
   ];

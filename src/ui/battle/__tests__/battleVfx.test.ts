@@ -22,6 +22,8 @@ import {
   getBattleItemSpriteUrl,
   getLocalizedBattleSpriteSources,
   getLocalizedPartyIconSources,
+  dexToGen,
+  battleSpriteRelPath,
   getEffectivenessBadge,
   getElementalVfx,
   resolveBattleAssetUrl,
@@ -128,32 +130,43 @@ describe('battleAssets — Arenas, Cohesive Ninja Adventure FX, Items & Helpers'
   });
 });
 
-describe('localized battle sprites — public/assets/battle-sprites', () => {
+describe('localized battle sprites — public/assets/battle-sprites/gen{N}', () => {
   const SPRITE_DIRS: ReadonlyArray<{ dir: string; ext: string; magic: 'gif' | 'png' }> = [
     { dir: 'front', ext: 'gif', magic: 'gif' },
     { dir: 'back', ext: 'gif', magic: 'gif' },
-    { dir: 'shiny-front', ext: 'gif', magic: 'gif' },
-    { dir: 'shiny-back', ext: 'gif', magic: 'gif' },
+    { dir: 'front-shiny', ext: 'gif', magic: 'gif' },
+    { dir: 'back-shiny', ext: 'gif', magic: 'gif' },
     { dir: 'front-static', ext: 'png', magic: 'png' },
     { dir: 'back-static', ext: 'png', magic: 'png' },
     { dir: 'icon', ext: 'png', magic: 'png' },
   ];
+  const genOf = (dexId: number): number =>
+    dexId <= 151 ? 1 : dexId <= 251 ? 2 : dexId <= 386 ? 3 : dexId <= 493 ? 4 : dexId <= 649 ? 5 : 0;
 
-  it('ships non-empty local front/back/shiny/static/icon files for all 151 Gen 1 Pokémon (#001–#151)', async () => {
+  it('maps national dex ids to generations via dexToGen at every generation boundary', () => {
+    expect([1, 151, 152, 251, 252, 386, 387, 493, 494, 649, 650, 721, 722, 809, 810, 905, 906].map(dexToGen)).toEqual([
+      1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9,
+    ]);
+    expect(battleSpriteRelPath(152, 'icon', 'png')).toBe('gen2/icon/152.png');
+    expect(battleSpriteRelPath(649, 'back-shiny', 'gif')).toBe('gen5/back-shiny/649.gif');
+  });
+
+  it('ships non-empty local front/back/shiny/static/icon files for all 649 Gen 1–5 Pokémon (#001–#649) under gen{N}/', async () => {
     const fs = (await import(/* @vite-ignore */ nodeFsModule)) as unknown as NodeFsLike & {
       readFileSync(path: string): Uint8Array;
     };
     const path = (await import(/* @vite-ignore */ nodePathModule)) as unknown as NodePathLike;
     const root = path.resolve(getProcessCwd(), 'public', 'assets', 'battle-sprites');
-    const gen1DexIds = Array.from({ length: 151 }, (_, i) => i + 1);
+    const dexIds = Array.from({ length: 649 }, (_, i) => i + 1);
     const missing: string[] = [];
     let checked = 0;
-    for (const dexId of gen1DexIds) {
+    for (const dexId of dexIds) {
       for (const { dir, ext, magic } of SPRITE_DIRS) {
         checked += 1;
-        const file = path.resolve(root, dir, `${dexId}.${ext}`);
+        const rel = `gen${genOf(dexId)}/${dir}/${dexId}.${ext}`;
+        const file = path.resolve(root, rel);
         if (!fs.existsSync(file) || fs.statSync(file).size === 0) {
-          missing.push(`${dir}/${dexId}.${ext}`);
+          missing.push(rel);
           continue;
         }
         const bytes = fs.readFileSync(file);
@@ -161,25 +174,29 @@ describe('localized battle sprites — public/assets/battle-sprites', () => {
           magic === 'gif'
             ? bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46
             : bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
-        if (!ok) missing.push(`${dir}/${dexId}.${ext} (bad ${magic} header)`);
+        if (!ok) missing.push(`${rel} (bad ${magic} header)`);
       }
     }
-    expect(checked).toBe(151 * 7);
+    expect(checked).toBe(649 * 7);
     expect(missing).toEqual([]);
   });
 
-  it('resolves battle sprites and party icons to local battle-sprites first, with remote fallback last', () => {
+  it('resolves battle sprites and party icons to local gen{N} battle-sprites first, with remote fallback last', () => {
     const front = getLocalizedBattleSpriteSources(25, 'front');
-    expect(front[0]).toMatch(/assets\/battle-sprites\/front\/25\.gif$/);
-    expect(front[1]).toMatch(/assets\/battle-sprites\/front-static\/25\.png$/);
+    expect(front[0]).toMatch(/assets\/battle-sprites\/gen1\/front\/25\.gif$/);
+    expect(front[1]).toMatch(/assets\/battle-sprites\/gen1\/front-static\/25\.png$/);
     expect(front[front.length - 1]).toContain('raw.githubusercontent.com');
 
-    expect(getLocalizedBattleSpriteSources(150, 'back')[0]).toMatch(/assets\/battle-sprites\/back\/150\.gif$/);
-    expect(getLocalizedBattleSpriteSources(150, 'back', true)[0]).toMatch(/assets\/battle-sprites\/shiny-back\/150\.gif$/);
-    expect(getLocalizedBattleSpriteSources(6, 'front', true)[0]).toMatch(/assets\/battle-sprites\/shiny-front\/6\.gif$/);
+    expect(getLocalizedBattleSpriteSources(150, 'back')[0]).toMatch(/assets\/battle-sprites\/gen1\/back\/150\.gif$/);
+    expect(getLocalizedBattleSpriteSources(150, 'back', true)[0]).toMatch(/assets\/battle-sprites\/gen1\/back-shiny\/150\.gif$/);
+    expect(getLocalizedBattleSpriteSources(6, 'front', true)[0]).toMatch(/assets\/battle-sprites\/gen1\/front-shiny\/6\.gif$/);
+    expect(getLocalizedBattleSpriteSources(252, 'front')[0]).toMatch(/assets\/battle-sprites\/gen3\/front\/252\.gif$/);
+    expect(getLocalizedBattleSpriteSources(494, 'back', true)[0]).toMatch(/assets\/battle-sprites\/gen5\/back-shiny\/494\.gif$/);
 
     const icon = getLocalizedPartyIconSources(63);
-    expect(icon[0]).toMatch(/assets\/battle-sprites\/icon\/63\.png$/);
-    expect(icon[1]).toMatch(/assets\/battle-sprites\/front-static\/63\.png$/);
+    expect(icon[0]).toMatch(/assets\/battle-sprites\/gen1\/icon\/63\.png$/);
+    expect(icon[1]).toMatch(/assets\/battle-sprites\/gen1\/front-static\/63\.png$/);
+    expect(getLocalizedPartyIconSources(152)[0]).toMatch(/assets\/battle-sprites\/gen2\/icon\/152\.png$/);
   });
 });
+

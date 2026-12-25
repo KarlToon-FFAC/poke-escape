@@ -17,7 +17,10 @@
  *                                                       #  official itch.io pack "Ninja Adventure - Asset Pack.zip"
  *
  * Output:
- *   public/assets/items/{slug}.png        PokeAPI/sprites sprites/items (flat, same naming as the existing files)
+ *   public/assets/items/{slug}.png                 core items referenced by the game (kept at root)
+ *   public/assets/items/{category}/{slug}.png      all other PokeAPI items, by category:
+ *       balls/ medicine/ berries/ evolution/ held/ treasures/ key-items/ tms/ other/
+ *   scripts/item_asset_categories.json             slug -> [category, first generation] lookup
  *   public/assets/items/INDEX.md          generated catalog grouped by category
  *   public/assets/ui-icons/types/*.svg    duiker101/pokemon-type-svg-icons (18 types)
  *   public/assets/ui-icons/status/*.png   Pixel-boy & AAA "Ninja Adventure Asset Pack" (CC0)
@@ -89,6 +92,54 @@ export const ITEM_CATEGORIES = [
 
 /** Local slug -> PokeAPI source slug when they differ. */
 const SOURCE_ALIAS = {};
+
+/* ------------------------------------------------------------------------------------------
+ * Categorized layout (按类别分门别类):
+ *   public/assets/items/{slug}.png              core items referenced by the game (kept at root)
+ *   public/assets/items/{category}/{slug}.png   every other PokeAPI item, category ∈
+ *       balls | medicine | berries | evolution | held | treasures | key-items | tms | other
+ * Category + first-generation attribution come from scripts/item_asset_categories.json.
+ * ------------------------------------------------------------------------------------------ */
+const LAYOUT_FILE = path.join(SCRIPT_DIR, 'item_asset_categories.json');
+export const ITEM_DIRS = ['balls', 'medicine', 'berries', 'evolution', 'held', 'treasures', 'key-items', 'tms', 'other'];
+const layout = JSON.parse(await readFile(LAYOUT_FILE, 'utf8'));
+const CORE_ROOT = new Set(layout.coreRoot);
+
+function heuristicCategory(slug) {
+  if (/^(tm|hm|tr)[-\\d]/.test(slug) || /^tm\\d+$/.test(slug)) return 'tms';
+  if (slug.endsWith('-ball') && !['iron-ball', 'smoke-ball', 'light-ball'].includes(slug)) return 'balls';
+  if (slug.endsWith('-berry')) return 'berries';
+  return 'other';
+}
+
+/** Category directory for a slug (used for non-core items). */
+export function itemCategory(slug) {
+  const entry = layout.items[slug];
+  return entry ? entry[0] : heuristicCategory(slug);
+}
+
+/** First generation the item appears in according to PokeAPI item_game_indices, or null if unknown. */
+export function itemGeneration(slug) {
+  const entry = layout.items[slug];
+  return entry ? entry[1] : null;
+}
+
+export function isCoreRootItem(slug) {
+  return CORE_ROOT.has(slug);
+}
+
+/** Path of an item PNG relative to public/assets/items/. */
+export function itemRelPath(slug) {
+  return CORE_ROOT.has(slug) ? `${slug}.png` : `${itemCategory(slug)}/${slug}.png`;
+}
+
+/** Find an existing copy of a slug anywhere in the items tree (root or any category dir). */
+async function findExistingItem(slug) {
+  for (const rel of [`${slug}.png`, ...ITEM_DIRS.map((d) => `${d}/${slug}.png`)]) {
+    if (await readIfValid(path.join(ITEMS_DIR, rel), 'png')) return rel;
+  }
+  return null;
+}
 
 const TYPES = 'normal fire water grass electric ice fighting poison ground flying psychic bug rock ghost dragon dark steel fairy'.split(' ');
 
@@ -254,7 +305,22 @@ async function listAllPokeApiItems() {
 
 async function syncDownloads(jobs, opts, stats) {
   await runPool(jobs, opts.concurrency, async (job) => {
-    if (!opts.force && (await readIfValid(job.file, job.kind))) {
+    if (job.slug && !opts.force) {
+      if (await readIfValid(job.file, job.kind)) {
+        stats.skipped++;
+        return;
+      }
+      // Migrate a copy that still sits in the legacy flat location (or a stale category dir).
+      const existing = await findExistingItem(job.slug);
+      if (existing && existing !== job.rel) {
+        if (!opts.dryRun) {
+          await mkdir(path.dirname(job.file), { recursive: true });
+          await rename(path.join(ITEMS_DIR, existing), job.file);
+        }
+        stats.migrated = (stats.migrated ?? 0) + 1;
+        return;
+      }
+    } else if (!job.slug && !opts.force && (await readIfValid(job.file, job.kind))) {
       stats.skipped++;
       return;
     }
@@ -371,58 +437,101 @@ async function pngInfo(file) {
   return { ok, size: buf.length, w, h };
 }
 
+/** Every item PNG in the tree: [{ slug, rel, dir }] where dir is '' for root or a category dir. */
+async function listItemFiles() {
+  const out = [];
+  for (const f of await listFiles(ITEMS_DIR, '.png')) out.push({ slug: f.slice(0, -4), rel: f, dir: '' });
+  for (const d of ITEM_DIRS) {
+    for (const f of await listFiles(path.join(ITEMS_DIR, d), '.png')) out.push({ slug: f.slice(0, -4), rel: `${d}/${f}`, dir: d });
+  }
+  return out;
+}
+
+const DIR_TITLES = {
+  balls: '精灵球 Poké Balls',
+  medicine: '药品 / 回复 / 营养剂 Medicine, Recovery & Vitamins',
+  berries: '树果 Berries',
+  evolution: '进化道具与超级石 Evolution Items & Mega Stones',
+  held: '携带道具 Held Items',
+  treasures: '宝物 / 化石 / 碎片 / 糖果 Treasures, Fossils, Shards & Candies',
+  'key-items': '重要物品与探索道具 Key Items & Exploration',
+  tms: '招式学习器 / 秘传学习器 / 招式记录 TMs, HMs & TRs',
+  other: '其他 Other（邮件、野餐/三明治食材、TM 材料、未使用道具等）',
+};
+
+const GEN_LABEL = (g) => (g ? `Gen ${g}` : '未标注');
+
 async function writeItemsIndex() {
-  const files = await listFiles(ITEMS_DIR, '.png');
-  const present = new Set(files.map((f) => f.slice(0, -4)));
-  const categorized = new Set();
+  const entries = await listItemFiles();
   const lines = [];
   lines.push('# 道具图标库索引 Item Icon Library Index');
   lines.push('');
-  lines.push('> 自动生成：`node scripts/sync_item_assets.mjs`。所有图标来自 [PokeAPI/sprites](https://github.com/PokeAPI/sprites) `sprites/items/`，文件名与 PokeAPI 道具 slug 一致，路径为 `public/assets/items/{slug}.png`。');
+  lines.push('> 自动生成：`node scripts/sync_item_assets.mjs`。所有图标来自 [PokeAPI/sprites](https://github.com/PokeAPI/sprites) `sprites/items/`，文件名与 PokeAPI 道具 slug 一致。');
+  lines.push('');
+  lines.push('## 目录结构（按类别分门别类）');
+  lines.push('');
+  lines.push('- 根目录 `public/assets/items/{slug}.png`：游戏当前引用的核心道具（`src/game/assets/itemIcons.ts` 与 `src/ui/battle/battleAssets.ts` 中引用的全部文件名），保持原路径不变，避免破坏现有引用。');
+  lines.push('- 分类子目录 `public/assets/items/{category}/{slug}.png`：其余全部 PokeAPI 道具，按类别放入 `balls/`、`medicine/`、`berries/`、`evolution/`、`held/`、`treasures/`、`key-items/`、`tms/`、`other/`。');
+  lines.push('- 类别与「首次出现世代」来自 [PokeAPI/pokeapi](https://github.com/PokeAPI/pokeapi) `data/v2/csv`（`items.csv`、`item_categories.csv`、`item_game_indices.csv`），查找表为 `scripts/item_asset_categories.json`。PokeAPI 数据中没有对应条目的图标变体（如 `tm-fire`、`hm-water`、配色变体）标为「未标注」。');
+  lines.push('- 核心道具即使属于某一类别也保留在根目录，下表「类别」列给出其所属类别。');
   lines.push('');
   let totalBytes = 0;
   let invalid = 0;
   const info = new Map();
-  for (const f of files) {
-    const i = await pngInfo(path.join(ITEMS_DIR, f));
-    info.set(f, i);
+  for (const e of entries) {
+    const i = await pngInfo(path.join(ITEMS_DIR, e.rel));
+    info.set(e.rel, i);
     totalBytes += i.size;
     if (!i.ok) invalid++;
   }
-  lines.push(`- 图标总数：**${files.length}** 个 PNG，合计 **${fmtBytes(totalBytes)}**`);
+  const rootEntries = entries.filter((e) => e.dir === '');
+  lines.push(`- 图标总数：**${entries.length}** 个 PNG，合计 **${fmtBytes(totalBytes)}**（根目录核心道具 ${rootEntries.length} 个 + 分类子目录 ${entries.length - rootEntries.length} 个）`);
   lines.push(`- PNG 文件头校验：${invalid === 0 ? '全部通过 ✅' : `${invalid} 个异常 ❌`}`);
-  lines.push('- 重新同步 / 扩充：`node scripts/sync_item_assets.mjs`（精选全目录）、`--all`（PokeAPI 全部道具）、`--items a,b`（指定 slug）、`--force`（强制重下）');
+  lines.push('- 重新同步 / 扩充：`node scripts/sync_item_assets.mjs`（精选全目录）、`--all`（PokeAPI 全部道具）、`--items a,b`（指定 slug）、`--force`（强制重下）；脚本会按上述布局写入，并把遗留在根目录的非核心道具迁移到对应分类目录。');
   lines.push('');
-  for (const cat of ITEM_CATEGORIES) {
-    const rows = cat.items.filter((s) => present.has(s));
-    const missing = cat.items.filter((s) => !present.has(s));
-    lines.push(`## ${cat.title}（${rows.length}）`);
-    lines.push('');
-    lines.push('| 图标 | 文件 | 尺寸 | 大小 |');
-    lines.push('|---|---|---|---|');
-    for (const s of rows) {
-      categorized.add(s);
-      const i = info.get(`${s}.png`);
-      const alias = s === 'auroraticket' ? ' （Aurora Ticket）' : '';
-      lines.push(`| ![${s}](${s}.png) | \`${s}.png\`${alias} | ${i.w}×${i.h} | ${i.size} B |`);
-    }
-    if (missing.length) lines.push(`\n缺失：${missing.map((m) => `\`${m}\``).join(', ')}`);
-    lines.push('');
+
+  lines.push('## 目录与世代统计');
+  lines.push('');
+  const gens = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  lines.push(`| 目录 | 说明 | 文件数 | 体积 | ${gens.map((g) => `Gen ${g}`).join(' | ')} | 未标注 |`);
+  lines.push(`|---|---|---|---|${gens.map(() => '---').join('|')}|---|`);
+  const groups = [['', '根目录：游戏核心道具 Core items used by the game'], ...ITEM_DIRS.map((d) => [d, DIR_TITLES[d]])];
+  for (const [d, title] of groups) {
+    const rows = entries.filter((e) => e.dir === d);
+    const bytes = rows.reduce((n, e) => n + info.get(e.rel).size, 0);
+    const gc = (g) => rows.filter((e) => itemGeneration(e.slug) === g).length;
+    lines.push(`| \`${d ? `${d}/` : './'}\` | ${title} | ${rows.length} | ${fmtBytes(bytes)} | ${gens.map(gc).join(' | ')} | ${gc(null)} |`);
   }
-  const extra = [...present].filter((s) => !categorized.has(s));
-  if (extra.length) {
-    lines.push(`## 其他 / 项目专用道具 Other & project-specific（${extra.length}）`);
+  {
+    const gc = (g) => entries.filter((e) => itemGeneration(e.slug) === g).length;
+    lines.push(`| **合计** | | **${entries.length}** | **${fmtBytes(totalBytes)}** | ${gens.map((g) => `**${gc(g)}**`).join(' | ')} | **${gc(null)}** |`);
+  }
+  lines.push('');
+
+  lines.push(`## 根目录核心道具 Core items（${rootEntries.length}）`);
+  lines.push('');
+  lines.push('| 图标 | 文件 | 类别 | 首次出现世代 | 尺寸 | 大小 |');
+  lines.push('|---|---|---|---|---|---|');
+  for (const e of rootEntries) {
+    const i = info.get(e.rel);
+    lines.push(`| ![${e.slug}](${e.rel}) | \`${e.rel}\` | ${itemCategory(e.slug)} | ${GEN_LABEL(itemGeneration(e.slug))} | ${i.w}×${i.h} | ${i.size} B |`);
+  }
+  lines.push('');
+
+  for (const d of ITEM_DIRS) {
+    const rows = entries.filter((e) => e.dir === d);
+    lines.push(`## ${d}/ — ${DIR_TITLES[d]}（${rows.length}）`);
     lines.push('');
-    lines.push('| 图标 | 文件 | 尺寸 | 大小 |');
-    lines.push('|---|---|---|---|');
-    for (const s of extra) {
-      const i = info.get(`${s}.png`);
-      lines.push(`| ![${s}](${s}.png) | \`${s}.png\` | ${i.w}×${i.h} | ${i.size} B |`);
+    lines.push('| 图标 | 文件 | 首次出现世代 | 尺寸 | 大小 |');
+    lines.push('|---|---|---|---|---|');
+    for (const e of rows) {
+      const i = info.get(e.rel);
+      lines.push(`| ![${e.slug}](${e.rel}) | \`${e.rel}\` | ${GEN_LABEL(itemGeneration(e.slug))} | ${i.w}×${i.h} | ${i.size} B |`);
     }
     lines.push('');
   }
   await writeFile(path.join(ITEMS_DIR, 'INDEX.md'), lines.join('\n'));
-  return { count: files.length, bytes: totalBytes, invalid };
+  return { count: entries.length, bytes: totalBytes, invalid };
 }
 
 async function writeUiIndex() {
@@ -483,7 +592,9 @@ async function main() {
   else slugs = [...new Set(ITEM_CATEGORIES.flatMap((c) => c.items))];
 
   const itemJobs = slugs.map((slug) => ({
-    file: path.join(ITEMS_DIR, `${slug}.png`),
+    slug,
+    rel: itemRelPath(slug),
+    file: path.join(ITEMS_DIR, itemRelPath(slug)),
     url: `${POKEAPI_ITEMS}/${SOURCE_ALIAS[slug] ?? slug}.png`,
     kind: 'png',
   }));

@@ -13,13 +13,21 @@
  *   node scripts/sync_pokemon_assets.mjs --dry-run           # only print what would be fetched
  *
  * Output (public/assets/battle-sprites/):
+ * Files are organized by National Dex generation: gen1/ (1–151), gen2/ (152–251), gen3/ (252–386),
+ * gen4/ (387–493), gen5/ (494–649), … Each gen{N}/ holds the 7 subdirectories:
  *   front/{id}.gif         Gen 5 B/W animated front   (fallback: Showdown animated front)
  *   back/{id}.gif          Gen 5 B/W animated back    (fallback: Showdown animated back)
- *   shiny-front/{id}.gif   Gen 5 B/W animated shiny front (fallback: Showdown shiny front)
- *   shiny-back/{id}.gif    Gen 5 B/W animated shiny back  (fallback: Showdown shiny back)
+ *   front-shiny/{id}.gif   Gen 5 B/W animated shiny front (fallback: Showdown shiny front)
+ *   back-shiny/{id}.gif    Gen 5 B/W animated shiny back  (fallback: Showdown shiny back)
  *   front-static/{id}.png  static front pixel sprite
  *   back-static/{id}.png   static back pixel sprite
  *   icon/{id}.png          Gen 7 menu mini-icon (fallback: Gen 8 Sword/Shield icon, then static front)
+ *
+ * Example: public/assets/battle-sprites/gen2/front-shiny/152.gif
+ *
+ * Legacy flat layout migration: if a file still sits in an old flat directory (front/, back/,
+ * shiny-front/, shiny-back/, front-static/, back-static/, icon/ directly under battle-sprites/),
+ * it is moved into gen{N}/{subdir}/ instead of being downloaded again.
  *
  * Idempotent: existing non-empty files are skipped unless --force is given.
  */
@@ -36,6 +44,19 @@ const POKEAPI = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprite
 const GEN5 = `${POKEAPI}/versions/generation-v/black-white/animated`;
 const SHOWDOWN = `${POKEAPI}/other/showdown`;
 
+/** National Dex generation (Gen 1: 1–151, Gen 2: 152–251, Gen 3: 252–386, Gen 4: 387–493, Gen 5: 494–649, …). */
+export function dexToGen(dexId) {
+  if (dexId <= 151) return 1;
+  if (dexId <= 251) return 2;
+  if (dexId <= 386) return 3;
+  if (dexId <= 493) return 4;
+  if (dexId <= 649) return 5;
+  if (dexId <= 721) return 6;
+  if (dexId <= 809) return 7;
+  if (dexId <= 905) return 8;
+  return 9;
+}
+
 /** @typedef {{ dir: string, ext: string, sources: string[], label: string }} AssetSpec */
 
 /** @returns {AssetSpec[]} */
@@ -44,15 +65,17 @@ function assetSpecs(id) {
     { dir: 'front', ext: 'gif', label: 'front', sources: [`${GEN5}/${id}.gif`, `${SHOWDOWN}/${id}.gif`] },
     { dir: 'back', ext: 'gif', label: 'back', sources: [`${GEN5}/back/${id}.gif`, `${SHOWDOWN}/back/${id}.gif`] },
     {
-      dir: 'shiny-front',
+      dir: 'front-shiny',
       ext: 'gif',
-      label: 'shiny-front',
+      label: 'front-shiny',
+      legacyDir: 'shiny-front',
       sources: [`${GEN5}/shiny/${id}.gif`, `${SHOWDOWN}/shiny/${id}.gif`],
     },
     {
-      dir: 'shiny-back',
+      dir: 'back-shiny',
       ext: 'gif',
-      label: 'shiny-back',
+      label: 'back-shiny',
+      legacyDir: 'shiny-back',
       sources: [`${GEN5}/back/shiny/${id}.gif`, `${SHOWDOWN}/back/shiny/${id}.gif`],
     },
     { dir: 'front-static', ext: 'png', label: 'front-static', sources: [`${POKEAPI}/${id}.png`] },
@@ -197,11 +220,16 @@ async function main() {
   const jobs = [];
   for (const id of ids) {
     for (const spec of assetSpecs(id)) {
-      jobs.push({ id, spec, file: path.join(OUT_DIR, spec.dir, `${id}.${spec.ext}`) });
+      jobs.push({
+        id,
+        spec,
+        file: path.join(OUT_DIR, `gen${dexToGen(id)}`, spec.dir, `${id}.${spec.ext}`),
+        legacyFile: path.join(OUT_DIR, spec.legacyDir ?? spec.dir, `${id}.${spec.ext}`),
+      });
     }
   }
 
-  const stats = { downloaded: 0, skipped: 0, failed: 0, fallback: 0, bytes: 0 };
+  const stats = { downloaded: 0, skipped: 0, migrated: 0, failed: 0, fallback: 0, bytes: 0 };
   const failures = [];
   const fallbacks = [];
   let cursor = 0;
@@ -212,6 +240,12 @@ async function main() {
       const rel = path.relative(OUT_DIR, job.file);
       if (!opts.force && (await isNonEmptyFile(job.file))) {
         stats.skipped++;
+        continue;
+      }
+      if (!opts.force && !opts.dryRun && (await isNonEmptyFile(job.legacyFile))) {
+        await mkdir(path.dirname(job.file), { recursive: true });
+        await rename(job.legacyFile, job.file);
+        stats.migrated++;
         continue;
       }
       if (opts.dryRun) {
@@ -258,7 +292,7 @@ async function main() {
   let totalFiles = 0;
   for (const id of ids) {
     for (const spec of assetSpecs(id)) {
-      const f = path.join(OUT_DIR, spec.dir, `${id}.${spec.ext}`);
+      const f = path.join(OUT_DIR, `gen${dexToGen(id)}`, spec.dir, `${id}.${spec.ext}`);
       try {
         const s = await stat(f);
         if (s.size > 0) {
@@ -282,7 +316,7 @@ async function main() {
   const mb = (n) => (n / 1024 / 1024).toFixed(2);
   console.log(
     `\nSummary: ${ids.length} species, ${jobs.length} expected files | downloaded ${stats.downloaded} (${mb(stats.bytes)} MB)` +
-      ` | skipped ${stats.skipped} | fallback ${stats.fallback} | failed ${stats.failed}`,
+      ` | skipped ${stats.skipped} | migrated ${stats.migrated} | fallback ${stats.fallback} | failed ${stats.failed}`,
   );
   console.log(`On disk for these species: ${totalFiles}/${jobs.length} files, ${mb(totalBytes)} MB`);
   if (stats.failed > 0 || (!opts.dryRun && totalFiles < jobs.length)) process.exitCode = 1;

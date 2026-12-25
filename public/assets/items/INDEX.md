@@ -1,348 +1,2338 @@
 # 道具图标库索引 Item Icon Library Index
 
-> 自动生成：`node scripts/sync_item_assets.mjs`。所有图标来自 [PokeAPI/sprites](https://github.com/PokeAPI/sprites) `sprites/items/`，文件名与 PokeAPI 道具 slug 一致，路径为 `public/assets/items/{slug}.png`。
+> 自动生成：`node scripts/sync_item_assets.mjs`。所有图标来自 [PokeAPI/sprites](https://github.com/PokeAPI/sprites) `sprites/items/`，文件名与 PokeAPI 道具 slug 一致。
 
-- 图标总数：**295** 个 PNG，合计 **103,984 B (101.5 KiB)**
+## 目录结构（按类别分门别类）
+
+- 根目录 `public/assets/items/{slug}.png`：游戏当前引用的核心道具（`src/game/assets/itemIcons.ts` 与 `src/ui/battle/battleAssets.ts` 中引用的全部文件名），保持原路径不变，避免破坏现有引用。
+- 分类子目录 `public/assets/items/{category}/{slug}.png`：其余全部 PokeAPI 道具，按类别放入 `balls/`、`medicine/`、`berries/`、`evolution/`、`held/`、`treasures/`、`key-items/`、`tms/`、`other/`。
+- 类别与「首次出现世代」来自 [PokeAPI/pokeapi](https://github.com/PokeAPI/pokeapi) `data/v2/csv`（`items.csv`、`item_categories.csv`、`item_game_indices.csv`），查找表为 `scripts/item_asset_categories.json`。PokeAPI 数据中没有对应条目的图标变体（如 `tm-fire`、`hm-water`、配色变体）标为「未标注」。
+- 核心道具即使属于某一类别也保留在根目录，下表「类别」列给出其所属类别。
+
+- 图标总数：**2258** 个 PNG，合计 **14,460,383 B (14121.5 KiB)**（根目录核心道具 55 个 + 分类子目录 2203 个）
 - PNG 文件头校验：全部通过 ✅
-- 重新同步 / 扩充：`node scripts/sync_item_assets.mjs`（精选全目录）、`--all`（PokeAPI 全部道具）、`--items a,b`（指定 slug）、`--force`（强制重下）
+- 重新同步 / 扩充：`node scripts/sync_item_assets.mjs`（精选全目录）、`--all`（PokeAPI 全部道具）、`--items a,b`（指定 slug）、`--force`（强制重下）；脚本会按上述布局写入，并把遗留在根目录的非核心道具迁移到对应分类目录。
 
-## 精灵球 Poké Balls（27）
+## 目录与世代统计
 
-| 图标 | 文件 | 尺寸 | 大小 |
-|---|---|---|---|
-| ![poke-ball](poke-ball.png) | `poke-ball.png` | 30×30 | 256 B |
-| ![great-ball](great-ball.png) | `great-ball.png` | 30×30 | 301 B |
-| ![ultra-ball](ultra-ball.png) | `ultra-ball.png` | 30×30 | 287 B |
-| ![master-ball](master-ball.png) | `master-ball.png` | 30×30 | 298 B |
-| ![safari-ball](safari-ball.png) | `safari-ball.png` | 30×30 | 305 B |
-| ![nest-ball](nest-ball.png) | `nest-ball.png` | 30×30 | 290 B |
-| ![net-ball](net-ball.png) | `net-ball.png` | 30×30 | 301 B |
-| ![dive-ball](dive-ball.png) | `dive-ball.png` | 30×30 | 289 B |
-| ![luxury-ball](luxury-ball.png) | `luxury-ball.png` | 30×30 | 293 B |
-| ![premier-ball](premier-ball.png) | `premier-ball.png` | 30×30 | 239 B |
-| ![quick-ball](quick-ball.png) | `quick-ball.png` | 30×30 | 296 B |
-| ![timer-ball](timer-ball.png) | `timer-ball.png` | 30×30 | 290 B |
-| ![dusk-ball](dusk-ball.png) | `dusk-ball.png` | 30×30 | 302 B |
-| ![heal-ball](heal-ball.png) | `heal-ball.png` | 30×30 | 303 B |
-| ![fast-ball](fast-ball.png) | `fast-ball.png` | 30×30 | 283 B |
-| ![level-ball](level-ball.png) | `level-ball.png` | 30×30 | 289 B |
-| ![lure-ball](lure-ball.png) | `lure-ball.png` | 30×30 | 295 B |
-| ![heavy-ball](heavy-ball.png) | `heavy-ball.png` | 30×30 | 299 B |
-| ![love-ball](love-ball.png) | `love-ball.png` | 30×30 | 281 B |
-| ![friend-ball](friend-ball.png) | `friend-ball.png` | 30×30 | 288 B |
-| ![moon-ball](moon-ball.png) | `moon-ball.png` | 30×30 | 297 B |
-| ![beast-ball](beast-ball.png) | `beast-ball.png` | 30×30 | 321 B |
-| ![repeat-ball](repeat-ball.png) | `repeat-ball.png` | 30×30 | 294 B |
-| ![dream-ball](dream-ball.png) | `dream-ball.png` | 30×30 | 271 B |
-| ![cherish-ball](cherish-ball.png) | `cherish-ball.png` | 30×30 | 263 B |
-| ![park-ball](park-ball.png) | `park-ball.png` | 30×30 | 263 B |
-| ![sport-ball](sport-ball.png) | `sport-ball.png` | 30×30 | 273 B |
+| 目录 | 说明 | 文件数 | 体积 | Gen 1 | Gen 2 | Gen 3 | Gen 4 | Gen 5 | Gen 6 | Gen 7 | Gen 8 | Gen 9 | 未标注 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `./` | 根目录：游戏核心道具 Core items used by the game | 55 | 14,887 B (14.5 KiB) | 21 | 15 | 2 | 9 | 5 | 1 | 0 | 0 | 0 | 2 |
+| `balls/` | 精灵球 Poké Balls | 31 | 16,560 B (16.2 KiB) | 1 | 7 | 5 | 5 | 1 | 0 | 1 | 11 | 0 | 0 |
+| `medicine/` | 药品 / 回复 / 营养剂 Medicine, Recovery & Vitamins | 107 | 110,700 B (108.1 KiB) | 27 | 7 | 3 | 2 | 29 | 2 | 20 | 9 | 7 | 1 |
+| `berries/` | 树果 Berries | 45 | 14,869 B (14.5 KiB) | 0 | 9 | 26 | 2 | 0 | 2 | 6 | 0 | 0 | 0 |
+| `evolution/` | 进化道具与超级石 Evolution Items & Mega Stones | 126 | 470,909 B (459.9 KiB) | 1 | 2 | 0 | 8 | 1 | 49 | 1 | 14 | 4 | 46 |
+| `held/` | 携带道具 Held Items | 260 | 666,289 B (650.7 KiB) | 1 | 23 | 23 | 75 | 31 | 7 | 57 | 31 | 11 | 1 |
+| `treasures/` | 宝物 / 化石 / 碎片 / 糖果 Treasures, Fossils, Shards & Candies | 447 | 763,051 B (745.2 KiB) | 0 | 7 | 7 | 1 | 12 | 2 | 92 | 306 | 20 | 0 |
+| `key-items/` | 重要物品与探索道具 Key Items & Exploration | 268 | 467,482 B (456.5 KiB) | 19 | 12 | 43 | 58 | 21 | 31 | 18 | 37 | 15 | 14 |
+| `tms/` | 招式学习器 / 秘传学习器 / 招式记录 TMs, HMs & TRs | 358 | 3,857,753 B (3767.3 KiB) | 60 | 3 | 0 | 37 | 3 | 5 | 0 | 101 | 129 | 20 |
+| `other/` | 其他 Other（邮件、野餐/三明治食材、TM 材料、未使用道具等） | 561 | 8,077,883 B (7888.6 KiB) | 0 | 8 | 12 | 22 | 19 | 28 | 77 | 32 | 362 | 1 |
+| **合计** | | **2258** | **14,460,383 B (14121.5 KiB)** | **130** | **93** | **121** | **219** | **122** | **127** | **272** | **541** | **548** | **85** |
 
-## 药品 / 回复 / 营养剂 Medicine, Recovery & Vitamins（47）
+## 根目录核心道具 Core items（55）
 
-| 图标 | 文件 | 尺寸 | 大小 |
-|---|---|---|---|
-| ![potion](potion.png) | `potion.png` | 30×30 | 300 B |
-| ![super-potion](super-potion.png) | `super-potion.png` | 30×30 | 300 B |
-| ![hyper-potion](hyper-potion.png) | `hyper-potion.png` | 30×30 | 300 B |
-| ![max-potion](max-potion.png) | `max-potion.png` | 30×30 | 299 B |
-| ![full-restore](full-restore.png) | `full-restore.png` | 30×30 | 299 B |
-| ![fresh-water](fresh-water.png) | `fresh-water.png` | 30×30 | 281 B |
-| ![soda-pop](soda-pop.png) | `soda-pop.png` | 30×30 | 280 B |
-| ![lemonade](lemonade.png) | `lemonade.png` | 30×30 | 285 B |
-| ![moomoo-milk](moomoo-milk.png) | `moomoo-milk.png` | 30×30 | 296 B |
-| ![antidote](antidote.png) | `antidote.png` | 30×30 | 261 B |
-| ![burn-heal](burn-heal.png) | `burn-heal.png` | 30×30 | 261 B |
-| ![ice-heal](ice-heal.png) | `ice-heal.png` | 30×30 | 261 B |
-| ![awakening](awakening.png) | `awakening.png` | 30×30 | 261 B |
-| ![paralyze-heal](paralyze-heal.png) | `paralyze-heal.png` | 30×30 | 261 B |
-| ![full-heal](full-heal.png) | `full-heal.png` | 30×30 | 271 B |
-| ![lava-cookie](lava-cookie.png) | `lava-cookie.png` | 30×30 | 278 B |
-| ![revive](revive.png) | `revive.png` | 30×30 | 177 B |
-| ![max-revive](max-revive.png) | `max-revive.png` | 30×30 | 254 B |
-| ![revival-herb](revival-herb.png) | `revival-herb.png` | 30×30 | 277 B |
-| ![energy-powder](energy-powder.png) | `energy-powder.png` | 30×30 | 231 B |
-| ![energy-root](energy-root.png) | `energy-root.png` | 30×30 | 268 B |
-| ![heal-powder](heal-powder.png) | `heal-powder.png` | 30×30 | 231 B |
-| ![ether](ether.png) | `ether.png` | 30×30 | 294 B |
-| ![max-ether](max-ether.png) | `max-ether.png` | 30×30 | 294 B |
-| ![elixir](elixir.png) | `elixir.png` | 30×30 | 294 B |
-| ![max-elixir](max-elixir.png) | `max-elixir.png` | 30×30 | 294 B |
-| ![x-attack](x-attack.png) | `x-attack.png` | 30×30 | 305 B |
-| ![x-defense](x-defense.png) | `x-defense.png` | 30×30 | 305 B |
-| ![x-sp-atk](x-sp-atk.png) | `x-sp-atk.png` | 30×30 | 305 B |
-| ![x-sp-def](x-sp-def.png) | `x-sp-def.png` | 30×30 | 305 B |
-| ![x-speed](x-speed.png) | `x-speed.png` | 30×30 | 305 B |
-| ![x-accuracy](x-accuracy.png) | `x-accuracy.png` | 30×30 | 305 B |
-| ![dire-hit](dire-hit.png) | `dire-hit.png` | 30×30 | 305 B |
-| ![guard-spec](guard-spec.png) | `guard-spec.png` | 30×30 | 305 B |
-| ![hp-up](hp-up.png) | `hp-up.png` | 30×30 | 286 B |
-| ![protein](protein.png) | `protein.png` | 30×30 | 288 B |
-| ![iron](iron.png) | `iron.png` | 30×30 | 288 B |
-| ![calcium](calcium.png) | `calcium.png` | 30×30 | 288 B |
-| ![zinc](zinc.png) | `zinc.png` | 30×30 | 288 B |
-| ![carbos](carbos.png) | `carbos.png` | 30×30 | 288 B |
-| ![pp-up](pp-up.png) | `pp-up.png` | 30×30 | 293 B |
-| ![pp-max](pp-max.png) | `pp-max.png` | 30×30 | 287 B |
-| ![rare-candy](rare-candy.png) | `rare-candy.png` | 30×30 | 272 B |
-| ![ability-capsule](ability-capsule.png) | `ability-capsule.png` | 30×30 | 254 B |
-| ![ability-patch](ability-patch.png) | `ability-patch.png` | 64×64 | 717 B |
-| ![bottle-cap](bottle-cap.png) | `bottle-cap.png` | 30×30 | 229 B |
-| ![gold-bottle-cap](gold-bottle-cap.png) | `gold-bottle-cap.png` | 30×30 | 229 B |
+| 图标 | 文件 | 类别 | 首次出现世代 | 尺寸 | 大小 |
+|---|---|---|---|---|---|
+| ![ability-capsule](ability-capsule.png) | `ability-capsule.png` | medicine | Gen 6 | 30×30 | 254 B |
+| ![antidote](antidote.png) | `antidote.png` | medicine | Gen 1 | 30×30 | 261 B |
+| ![basement-key](basement-key.png) | `basement-key.png` | key-items | Gen 2 | 30×30 | 236 B |
+| ![card-key](card-key.png) | `card-key.png` | key-items | Gen 1 | 30×30 | 230 B |
+| ![charcoal](charcoal.png) | `charcoal.png` | held | Gen 2 | 30×30 | 250 B |
+| ![clever-wing](clever-wing.png) | `clever-wing.png` | medicine | Gen 5 | 30×30 | 231 B |
+| ![destiny-knot](destiny-knot.png) | `destiny-knot.png` | held | Gen 4 | 30×30 | 285 B |
+| ![dna-splicers](dna-splicers.png) | `dna-splicers.png` | key-items | Gen 5 | 30×30 | 275 B |
+| ![dubious-disc](dubious-disc.png) | `dubious-disc.png` | evolution | Gen 4 | 30×30 | 273 B |
+| ![eject-button](eject-button.png) | `eject-button.png` | held | Gen 5 | 30×30 | 259 B |
+| ![escape-rope](escape-rope.png) | `escape-rope.png` | key-items | Gen 1 | 30×30 | 246 B |
+| ![everstone](everstone.png) | `everstone.png` | held | Gen 2 | 30×30 | 250 B |
+| ![fire-stone](fire-stone.png) | `fire-stone.png` | evolution | Gen 1 | 30×30 | 330 B |
+| ![focus-sash](focus-sash.png) | `focus-sash.png` | held | Gen 4 | 30×30 | 278 B |
+| ![full-restore](full-restore.png) | `full-restore.png` | medicine | Gen 1 | 30×30 | 299 B |
+| ![great-ball](great-ball.png) | `great-ball.png` | balls | Gen 1 | 30×30 | 301 B |
+| ![hard-stone](hard-stone.png) | `hard-stone.png` | held | Gen 2 | 30×30 | 256 B |
+| ![heavy-ball](heavy-ball.png) | `heavy-ball.png` | balls | Gen 2 | 30×30 | 299 B |
+| ![helix-fossil](helix-fossil.png) | `helix-fossil.png` | key-items | Gen 1 | 30×30 | 319 B |
+| ![hyper-potion](hyper-potion.png) | `hyper-potion.png` | medicine | Gen 1 | 30×30 | 300 B |
+| ![iron-ball](iron-ball.png) | `iron-ball.png` | held | Gen 4 | 30×30 | 242 B |
+| ![kings-rock](kings-rock.png) | `kings-rock.png` | held | Gen 2 | 30×30 | 306 B |
+| ![leaf-stone](leaf-stone.png) | `leaf-stone.png` | evolution | Gen 1 | 30×30 | 332 B |
+| ![leftovers](leftovers.png) | `leftovers.png` | held | Gen 2 | 30×30 | 264 B |
+| ![life-orb](life-orb.png) | `life-orb.png` | held | Gen 4 | 30×30 | 218 B |
+| ![lift-key](lift-key.png) | `lift-key.png` | key-items | Gen 1 | 24×24 | 244 B |
+| ![lucky-egg](lucky-egg.png) | `lucky-egg.png` | held | Gen 2 | 30×30 | 213 B |
+| ![magnet](magnet.png) | `magnet.png` | held | Gen 2 | 30×30 | 278 B |
+| ![master-ball](master-ball.png) | `master-ball.png` | balls | Gen 1 | 30×30 | 298 B |
+| ![miracle-seed](miracle-seed.png) | `miracle-seed.png` | held | Gen 2 | 30×30 | 234 B |
+| ![muscle-wing](muscle-wing.png) | `muscle-wing.png` | medicine | Gen 5 | 30×30 | 231 B |
+| ![never-melt-ice](never-melt-ice.png) | `never-melt-ice.png` | held | Gen 2 | 30×30 | 262 B |
+| ![nugget](nugget.png) | `nugget.png` | treasures | Gen 1 | 30×30 | 229 B |
+| ![odd-keystone](odd-keystone.png) | `odd-keystone.png` | key-items | Gen 4 | 30×30 | 285 B |
+| ![oran-berry](oran-berry.png) | `oran-berry.png` | berries | Gen 2 | 30×30 | 275 B |
+| ![paralyze-heal](paralyze-heal.png) | `paralyze-heal.png` | medicine | Gen 1 | 30×30 | 261 B |
+| ![poke-ball](poke-ball.png) | `poke-ball.png` | balls | Gen 1 | 30×30 | 256 B |
+| ![potion](potion.png) | `potion.png` | medicine | Gen 1 | 30×30 | 300 B |
+| ![power-band](power-band.png) | `power-band.png` | held | Gen 4 | 30×30 | 311 B |
+| ![premier-ball](premier-ball.png) | `premier-ball.png` | balls | Gen 3 | 30×30 | 239 B |
+| ![revive](revive.png) | `revive.png` | medicine | Gen 1 | 30×30 | 177 B |
+| ![seal-case](seal-case.png) | `seal-case.png` | key-items | Gen 4 | 30×30 | 275 B |
+| ![secret-key](secret-key.png) | `secret-key.png` | key-items | Gen 1 | 30×30 | 249 B |
+| ![smoke-ball](smoke-ball.png) | `smoke-ball.png` | held | Gen 2 | 30×30 | 269 B |
+| ![star-piece](star-piece.png) | `star-piece.png` | treasures | Gen 2 | 30×30 | 226 B |
+| ![super-potion](super-potion.png) | `super-potion.png` | medicine | Gen 1 | 30×30 | 300 B |
+| ![swift-wing](swift-wing.png) | `swift-wing.png` | medicine | Gen 5 | 30×30 | 231 B |
+| ![thunder-stone](thunder-stone.png) | `thunder-stone.png` | evolution | Gen 1 | 30×30 | 298 B |
+| ![timer-ball](timer-ball.png) | `timer-ball.png` | balls | Gen 3 | 30×30 | 290 B |
+| ![tm-electric](tm-electric.png) | `tm-electric.png` | tms | 未标注 | 30×30 | 339 B |
+| ![tm-ice](tm-ice.png) | `tm-ice.png` | tms | 未标注 | 30×30 | 368 B |
+| ![ultra-ball](ultra-ball.png) | `ultra-ball.png` | balls | Gen 1 | 30×30 | 287 B |
+| ![up-grade](up-grade.png) | `up-grade.png` | evolution | Gen 2 | 30×30 | 280 B |
+| ![water-stone](water-stone.png) | `water-stone.png` | evolution | Gen 1 | 30×30 | 309 B |
+| ![works-key](works-key.png) | `works-key.png` | key-items | Gen 4 | 30×30 | 279 B |
 
-## 经典树果 Berries（35）
+## balls/ — 精灵球 Poké Balls（31）
 
-| 图标 | 文件 | 尺寸 | 大小 |
-|---|---|---|---|
-| ![oran-berry](oran-berry.png) | `oran-berry.png` | 30×30 | 275 B |
-| ![sitrus-berry](sitrus-berry.png) | `sitrus-berry.png` | 30×30 | 274 B |
-| ![pecha-berry](pecha-berry.png) | `pecha-berry.png` | 30×30 | 265 B |
-| ![cheri-berry](cheri-berry.png) | `cheri-berry.png` | 30×30 | 325 B |
-| ![chesto-berry](chesto-berry.png) | `chesto-berry.png` | 30×30 | 282 B |
-| ![rawst-berry](rawst-berry.png) | `rawst-berry.png` | 30×30 | 293 B |
-| ![aspear-berry](aspear-berry.png) | `aspear-berry.png` | 30×30 | 294 B |
-| ![persim-berry](persim-berry.png) | `persim-berry.png` | 30×30 | 289 B |
-| ![lum-berry](lum-berry.png) | `lum-berry.png` | 30×30 | 243 B |
-| ![leppa-berry](leppa-berry.png) | `leppa-berry.png` | 30×30 | 274 B |
-| ![figy-berry](figy-berry.png) | `figy-berry.png` | 30×30 | 288 B |
-| ![wiki-berry](wiki-berry.png) | `wiki-berry.png` | 30×30 | 298 B |
-| ![mago-berry](mago-berry.png) | `mago-berry.png` | 30×30 | 269 B |
-| ![aguav-berry](aguav-berry.png) | `aguav-berry.png` | 30×30 | 296 B |
-| ![iapapa-berry](iapapa-berry.png) | `iapapa-berry.png` | 30×30 | 298 B |
-| ![liechi-berry](liechi-berry.png) | `liechi-berry.png` | 30×30 | 302 B |
-| ![ganlon-berry](ganlon-berry.png) | `ganlon-berry.png` | 30×30 | 294 B |
-| ![salac-berry](salac-berry.png) | `salac-berry.png` | 30×30 | 297 B |
-| ![petaya-berry](petaya-berry.png) | `petaya-berry.png` | 30×30 | 329 B |
-| ![apicot-berry](apicot-berry.png) | `apicot-berry.png` | 30×30 | 280 B |
-| ![lansat-berry](lansat-berry.png) | `lansat-berry.png` | 30×30 | 304 B |
-| ![starf-berry](starf-berry.png) | `starf-berry.png` | 30×30 | 292 B |
-| ![enigma-berry](enigma-berry.png) | `enigma-berry.png` | 30×30 | 285 B |
-| ![yache-berry](yache-berry.png) | `yache-berry.png` | 30×30 | 283 B |
-| ![chople-berry](chople-berry.png) | `chople-berry.png` | 30×30 | 277 B |
-| ![shuca-berry](shuca-berry.png) | `shuca-berry.png` | 30×30 | 271 B |
-| ![coba-berry](coba-berry.png) | `coba-berry.png` | 30×30 | 254 B |
-| ![occa-berry](occa-berry.png) | `occa-berry.png` | 30×30 | 252 B |
-| ![passho-berry](passho-berry.png) | `passho-berry.png` | 30×30 | 272 B |
-| ![wacan-berry](wacan-berry.png) | `wacan-berry.png` | 30×30 | 267 B |
-| ![rindo-berry](rindo-berry.png) | `rindo-berry.png` | 30×30 | 244 B |
-| ![haban-berry](haban-berry.png) | `haban-berry.png` | 30×30 | 291 B |
-| ![colbur-berry](colbur-berry.png) | `colbur-berry.png` | 30×30 | 254 B |
-| ![babiri-berry](babiri-berry.png) | `babiri-berry.png` | 30×30 | 284 B |
-| ![roseli-berry](roseli-berry.png) | `roseli-berry.png` | 30×30 | 277 B |
+| 图标 | 文件 | 首次出现世代 | 尺寸 | 大小 |
+|---|---|---|---|---|
+| ![beast-ball](balls/beast-ball.png) | `balls/beast-ball.png` | Gen 7 | 30×30 | 321 B |
+| ![cherish-ball](balls/cherish-ball.png) | `balls/cherish-ball.png` | Gen 4 | 30×30 | 263 B |
+| ![dive-ball](balls/dive-ball.png) | `balls/dive-ball.png` | Gen 3 | 30×30 | 289 B |
+| ![dream-ball](balls/dream-ball.png) | `balls/dream-ball.png` | Gen 5 | 30×30 | 271 B |
+| ![dusk-ball](balls/dusk-ball.png) | `balls/dusk-ball.png` | Gen 4 | 30×30 | 302 B |
+| ![fast-ball](balls/fast-ball.png) | `balls/fast-ball.png` | Gen 2 | 30×30 | 283 B |
+| ![friend-ball](balls/friend-ball.png) | `balls/friend-ball.png` | Gen 2 | 30×30 | 288 B |
+| ![heal-ball](balls/heal-ball.png) | `balls/heal-ball.png` | Gen 4 | 30×30 | 303 B |
+| ![lafeather-ball](balls/lafeather-ball.png) | `balls/lafeather-ball.png` | Gen 8 | 32×32 | 980 B |
+| ![lagigaton-ball](balls/lagigaton-ball.png) | `balls/lagigaton-ball.png` | Gen 8 | 32×32 | 1023 B |
+| ![lagreat-ball](balls/lagreat-ball.png) | `balls/lagreat-ball.png` | Gen 8 | 32×32 | 1005 B |
+| ![laheavy-ball](balls/laheavy-ball.png) | `balls/laheavy-ball.png` | Gen 8 | 32×32 | 984 B |
+| ![lajet-ball](balls/lajet-ball.png) | `balls/lajet-ball.png` | Gen 8 | 32×32 | 1003 B |
+| ![laleaden-ball](balls/laleaden-ball.png) | `balls/laleaden-ball.png` | Gen 8 | 32×32 | 985 B |
+| ![laorigin-ball](balls/laorigin-ball.png) | `balls/laorigin-ball.png` | Gen 8 | 32×32 | 958 B |
+| ![lapoke-ball](balls/lapoke-ball.png) | `balls/lapoke-ball.png` | Gen 8 | 32×32 | 919 B |
+| ![lastrange-ball](balls/lastrange-ball.png) | `balls/lastrange-ball.png` | Gen 8 | 32×32 | 885 B |
+| ![laultra-ball](balls/laultra-ball.png) | `balls/laultra-ball.png` | Gen 8 | 32×32 | 1017 B |
+| ![lawing-ball](balls/lawing-ball.png) | `balls/lawing-ball.png` | Gen 8 | 32×32 | 1004 B |
+| ![level-ball](balls/level-ball.png) | `balls/level-ball.png` | Gen 2 | 30×30 | 289 B |
+| ![love-ball](balls/love-ball.png) | `balls/love-ball.png` | Gen 2 | 30×30 | 281 B |
+| ![lure-ball](balls/lure-ball.png) | `balls/lure-ball.png` | Gen 2 | 30×30 | 295 B |
+| ![luxury-ball](balls/luxury-ball.png) | `balls/luxury-ball.png` | Gen 3 | 30×30 | 293 B |
+| ![moon-ball](balls/moon-ball.png) | `balls/moon-ball.png` | Gen 2 | 30×30 | 297 B |
+| ![nest-ball](balls/nest-ball.png) | `balls/nest-ball.png` | Gen 3 | 30×30 | 290 B |
+| ![net-ball](balls/net-ball.png) | `balls/net-ball.png` | Gen 3 | 30×30 | 301 B |
+| ![park-ball](balls/park-ball.png) | `balls/park-ball.png` | Gen 2 | 30×30 | 263 B |
+| ![quick-ball](balls/quick-ball.png) | `balls/quick-ball.png` | Gen 4 | 30×30 | 296 B |
+| ![repeat-ball](balls/repeat-ball.png) | `balls/repeat-ball.png` | Gen 3 | 30×30 | 294 B |
+| ![safari-ball](balls/safari-ball.png) | `balls/safari-ball.png` | Gen 1 | 30×30 | 305 B |
+| ![sport-ball](balls/sport-ball.png) | `balls/sport-ball.png` | Gen 4 | 30×30 | 273 B |
 
-## 进化石与进化道具 Evolution Stones & Items（27）
+## medicine/ — 药品 / 回复 / 营养剂 Medicine, Recovery & Vitamins（107）
 
-| 图标 | 文件 | 尺寸 | 大小 |
-|---|---|---|---|
-| ![fire-stone](fire-stone.png) | `fire-stone.png` | 30×30 | 330 B |
-| ![water-stone](water-stone.png) | `water-stone.png` | 30×30 | 309 B |
-| ![thunder-stone](thunder-stone.png) | `thunder-stone.png` | 30×30 | 298 B |
-| ![leaf-stone](leaf-stone.png) | `leaf-stone.png` | 30×30 | 332 B |
-| ![moon-stone](moon-stone.png) | `moon-stone.png` | 30×30 | 281 B |
-| ![sun-stone](sun-stone.png) | `sun-stone.png` | 30×30 | 304 B |
-| ![shiny-stone](shiny-stone.png) | `shiny-stone.png` | 30×30 | 290 B |
-| ![dusk-stone](dusk-stone.png) | `dusk-stone.png` | 30×30 | 271 B |
-| ![dawn-stone](dawn-stone.png) | `dawn-stone.png` | 30×30 | 263 B |
-| ![ice-stone](ice-stone.png) | `ice-stone.png` | 30×30 | 306 B |
-| ![oval-stone](oval-stone.png) | `oval-stone.png` | 30×30 | 254 B |
-| ![everstone](everstone.png) | `everstone.png` | 30×30 | 250 B |
-| ![kings-rock](kings-rock.png) | `kings-rock.png` | 30×30 | 306 B |
-| ![metal-coat](metal-coat.png) | `metal-coat.png` | 30×30 | 233 B |
-| ![dragon-scale](dragon-scale.png) | `dragon-scale.png` | 30×30 | 246 B |
-| ![up-grade](up-grade.png) | `up-grade.png` | 30×30 | 280 B |
-| ![dubious-disc](dubious-disc.png) | `dubious-disc.png` | 30×30 | 273 B |
-| ![electirizer](electirizer.png) | `electirizer.png` | 30×30 | 250 B |
-| ![magmarizer](magmarizer.png) | `magmarizer.png` | 30×30 | 258 B |
-| ![protector](protector.png) | `protector.png` | 30×30 | 267 B |
-| ![reaper-cloth](reaper-cloth.png) | `reaper-cloth.png` | 30×30 | 282 B |
-| ![razor-claw](razor-claw.png) | `razor-claw.png` | 30×30 | 253 B |
-| ![razor-fang](razor-fang.png) | `razor-fang.png` | 30×30 | 236 B |
-| ![prism-scale](prism-scale.png) | `prism-scale.png` | 30×30 | 217 B |
-| ![deep-sea-tooth](deep-sea-tooth.png) | `deep-sea-tooth.png` | 30×30 | 281 B |
-| ![deep-sea-scale](deep-sea-scale.png) | `deep-sea-scale.png` | 30×30 | 240 B |
-| ![linking-cord](linking-cord.png) | `linking-cord.png` | 128×128 | 8671 B |
+| 图标 | 文件 | 首次出现世代 | 尺寸 | 大小 |
+|---|---|---|---|---|
+| ![ability-patch](medicine/ability-patch.png) | `medicine/ability-patch.png` | Gen 8 | 64×64 | 717 B |
+| ![ability-urge](medicine/ability-urge.png) | `medicine/ability-urge.png` | Gen 5 | 30×30 | 273 B |
+| ![awakening](medicine/awakening.png) | `medicine/awakening.png` | Gen 1 | 30×30 | 261 B |
+| ![berry-juice](medicine/berry-juice.png) | `medicine/berry-juice.png` | Gen 2 | 30×30 | 323 B |
+| ![big-malasada](medicine/big-malasada.png) | `medicine/big-malasada.png` | Gen 7 | 30×30 | 297 B |
+| ![burn-heal](medicine/burn-heal.png) | `medicine/burn-heal.png` | Gen 1 | 30×30 | 261 B |
+| ![calcium](medicine/calcium.png) | `medicine/calcium.png` | Gen 1 | 30×30 | 288 B |
+| ![carbos](medicine/carbos.png) | `medicine/carbos.png` | Gen 1 | 30×30 | 288 B |
+| ![casteliacone](medicine/casteliacone.png) | `medicine/casteliacone.png` | Gen 5 | 30×30 | 262 B |
+| ![clever-mochi](medicine/clever-mochi.png) | `medicine/clever-mochi.png` | Gen 9 | 160×160 | 8080 B |
+| ![courage-candy-l](medicine/courage-candy-l.png) | `medicine/courage-candy-l.png` | Gen 7 | 32×32 | 354 B |
+| ![courage-candy-xl](medicine/courage-candy-xl.png) | `medicine/courage-candy-xl.png` | Gen 7 | 32×32 | 458 B |
+| ![courage-candy](medicine/courage-candy.png) | `medicine/courage-candy.png` | Gen 7 | 64×64 | 1559 B |
+| ![dire-hit-2](medicine/dire-hit-2.png) | `medicine/dire-hit-2.png` | Gen 5 | 30×30 | 276 B |
+| ![dire-hit-3](medicine/dire-hit-3.png) | `medicine/dire-hit-3.png` | Gen 5 | 30×30 | 276 B |
+| ![dire-hit](medicine/dire-hit.png) | `medicine/dire-hit.png` | Gen 1 | 30×30 | 305 B |
+| ![dynamax-candy](medicine/dynamax-candy.png) | `medicine/dynamax-candy.png` | Gen 8 | 64×64 | 1233 B |
+| ![elixir](medicine/elixir.png) | `medicine/elixir.png` | Gen 1 | 30×30 | 294 B |
+| ![energy-powder](medicine/energy-powder.png) | `medicine/energy-powder.png` | Gen 2 | 30×30 | 231 B |
+| ![energy-root](medicine/energy-root.png) | `medicine/energy-root.png` | Gen 2 | 30×30 | 268 B |
+| ![ether](medicine/ether.png) | `medicine/ether.png` | Gen 1 | 30×30 | 294 B |
+| ![exp-candy-l](medicine/exp-candy-l.png) | `medicine/exp-candy-l.png` | Gen 8 | 64×64 | 830 B |
+| ![exp-candy-m](medicine/exp-candy-m.png) | `medicine/exp-candy-m.png` | Gen 8 | 64×64 | 795 B |
+| ![exp-candy-s](medicine/exp-candy-s.png) | `medicine/exp-candy-s.png` | Gen 8 | 64×64 | 762 B |
+| ![exp-candy-xl](medicine/exp-candy-xl.png) | `medicine/exp-candy-xl.png` | Gen 8 | 64×64 | 1018 B |
+| ![exp-candy-xs](medicine/exp-candy-xs.png) | `medicine/exp-candy-xs.png` | Gen 8 | 64×64 | 563 B |
+| ![fresh-start-mochi](medicine/fresh-start-mochi.png) | `medicine/fresh-start-mochi.png` | Gen 9 | 160×160 | 8881 B |
+| ![fresh-water](medicine/fresh-water.png) | `medicine/fresh-water.png` | Gen 1 | 30×30 | 281 B |
+| ![full-heal](medicine/full-heal.png) | `medicine/full-heal.png` | Gen 1 | 30×30 | 271 B |
+| ![genius-mochi](medicine/genius-mochi.png) | `medicine/genius-mochi.png` | Gen 9 | 160×160 | 8593 B |
+| ![genius-wing](medicine/genius-wing.png) | `medicine/genius-wing.png` | Gen 5 | 30×30 | 231 B |
+| ![guard-spec](medicine/guard-spec.png) | `medicine/guard-spec.png` | Gen 1 | 30×30 | 305 B |
+| ![heal-powder](medicine/heal-powder.png) | `medicine/heal-powder.png` | Gen 2 | 30×30 | 231 B |
+| ![health-candy-l](medicine/health-candy-l.png) | `medicine/health-candy-l.png` | Gen 7 | 32×32 | 358 B |
+| ![health-candy-xl](medicine/health-candy-xl.png) | `medicine/health-candy-xl.png` | Gen 7 | 32×32 | 455 B |
+| ![health-candy](medicine/health-candy.png) | `medicine/health-candy.png` | Gen 7 | 64×64 | 1537 B |
+| ![health-mochi](medicine/health-mochi.png) | `medicine/health-mochi.png` | Gen 9 | 160×160 | 8934 B |
+| ![health-wing](medicine/health-wing.png) | `medicine/health-wing.png` | Gen 5 | 30×30 | 231 B |
+| ![hopo-berry](medicine/hopo-berry.png) | `medicine/hopo-berry.png` | 未标注 | 128×128 | 7166 B |
+| ![hp-up](medicine/hp-up.png) | `medicine/hp-up.png` | Gen 1 | 30×30 | 286 B |
+| ![ice-heal](medicine/ice-heal.png) | `medicine/ice-heal.png` | Gen 1 | 30×30 | 261 B |
+| ![iron](medicine/iron.png) | `medicine/iron.png` | Gen 1 | 30×30 | 288 B |
+| ![item-drop](medicine/item-drop.png) | `medicine/item-drop.png` | Gen 5 | 30×30 | 273 B |
+| ![item-urge](medicine/item-urge.png) | `medicine/item-urge.png` | Gen 5 | 30×30 | 273 B |
+| ![lava-cookie](medicine/lava-cookie.png) | `medicine/lava-cookie.png` | Gen 3 | 30×30 | 278 B |
+| ![lemonade](medicine/lemonade.png) | `medicine/lemonade.png` | Gen 1 | 30×30 | 285 B |
+| ![lumiose-galette](medicine/lumiose-galette.png) | `medicine/lumiose-galette.png` | Gen 6 | 30×30 | 295 B |
+| ![max-elixir](medicine/max-elixir.png) | `medicine/max-elixir.png` | Gen 1 | 30×30 | 294 B |
+| ![max-ether](medicine/max-ether.png) | `medicine/max-ether.png` | Gen 1 | 30×30 | 294 B |
+| ![max-honey](medicine/max-honey.png) | `medicine/max-honey.png` | Gen 8 | 64×64 | 1410 B |
+| ![max-mushrooms](medicine/max-mushrooms.png) | `medicine/max-mushrooms.png` | Gen 8 | 64×64 | 1897 B |
+| ![max-potion](medicine/max-potion.png) | `medicine/max-potion.png` | Gen 1 | 30×30 | 299 B |
+| ![max-revive](medicine/max-revive.png) | `medicine/max-revive.png` | Gen 1 | 30×30 | 254 B |
+| ![mighty-candy-l](medicine/mighty-candy-l.png) | `medicine/mighty-candy-l.png` | Gen 7 | 32×32 | 351 B |
+| ![mighty-candy-xl](medicine/mighty-candy-xl.png) | `medicine/mighty-candy-xl.png` | Gen 7 | 32×32 | 439 B |
+| ![mighty-candy](medicine/mighty-candy.png) | `medicine/mighty-candy.png` | Gen 7 | 64×64 | 1526 B |
+| ![moomoo-milk](medicine/moomoo-milk.png) | `medicine/moomoo-milk.png` | Gen 2 | 30×30 | 296 B |
+| ![muscle-mochi](medicine/muscle-mochi.png) | `medicine/muscle-mochi.png` | Gen 9 | 160×160 | 8305 B |
+| ![old-gateau](medicine/old-gateau.png) | `medicine/old-gateau.png` | Gen 4 | 30×30 | 210 B |
+| ![pewter-crunchies](medicine/pewter-crunchies.png) | `medicine/pewter-crunchies.png` | Gen 7 | 64×64 | 2465 B |
+| ![pp-max](medicine/pp-max.png) | `medicine/pp-max.png` | Gen 3 | 30×30 | 287 B |
+| ![pp-up](medicine/pp-up.png) | `medicine/pp-up.png` | Gen 1 | 30×30 | 293 B |
+| ![protein](medicine/protein.png) | `medicine/protein.png` | Gen 1 | 30×30 | 288 B |
+| ![quick-candy-l](medicine/quick-candy-l.png) | `medicine/quick-candy-l.png` | Gen 7 | 32×32 | 354 B |
+| ![quick-candy-xl](medicine/quick-candy-xl.png) | `medicine/quick-candy-xl.png` | Gen 7 | 32×32 | 435 B |
+| ![quick-candy](medicine/quick-candy.png) | `medicine/quick-candy.png` | Gen 7 | 64×64 | 1503 B |
+| ![rare-candy](medicine/rare-candy.png) | `medicine/rare-candy.png` | Gen 1 | 30×30 | 272 B |
+| ![reset-urge](medicine/reset-urge.png) | `medicine/reset-urge.png` | Gen 5 | 30×30 | 273 B |
+| ![resist-mochi](medicine/resist-mochi.png) | `medicine/resist-mochi.png` | Gen 9 | 160×160 | 6951 B |
+| ![resist-wing](medicine/resist-wing.png) | `medicine/resist-wing.png` | Gen 5 | 30×30 | 231 B |
+| ![revival-herb](medicine/revival-herb.png) | `medicine/revival-herb.png` | Gen 2 | 30×30 | 277 B |
+| ![sacred-ash](medicine/sacred-ash.png) | `medicine/sacred-ash.png` | Gen 2 | 30×30 | 294 B |
+| ![shalour-sable](medicine/shalour-sable.png) | `medicine/shalour-sable.png` | Gen 6 | 30×30 | 314 B |
+| ![smart-candy-l](medicine/smart-candy-l.png) | `medicine/smart-candy-l.png` | Gen 7 | 32×32 | 340 B |
+| ![smart-candy-xl](medicine/smart-candy-xl.png) | `medicine/smart-candy-xl.png` | Gen 7 | 32×32 | 459 B |
+| ![smart-candy](medicine/smart-candy.png) | `medicine/smart-candy.png` | Gen 7 | 64×64 | 1559 B |
+| ![soda-pop](medicine/soda-pop.png) | `medicine/soda-pop.png` | Gen 1 | 30×30 | 280 B |
+| ![sweet-heart](medicine/sweet-heart.png) | `medicine/sweet-heart.png` | Gen 5 | 30×30 | 218 B |
+| ![swift-mochi](medicine/swift-mochi.png) | `medicine/swift-mochi.png` | Gen 9 | 160×160 | 8391 B |
+| ![tough-candy-l](medicine/tough-candy-l.png) | `medicine/tough-candy-l.png` | Gen 7 | 32×32 | 346 B |
+| ![tough-candy-xl](medicine/tough-candy-xl.png) | `medicine/tough-candy-xl.png` | Gen 7 | 32×32 | 457 B |
+| ![tough-candy](medicine/tough-candy.png) | `medicine/tough-candy.png` | Gen 7 | 64×64 | 1527 B |
+| ![x-accuracy-2](medicine/x-accuracy-2.png) | `medicine/x-accuracy-2.png` | Gen 5 | 30×30 | 273 B |
+| ![x-accuracy-3](medicine/x-accuracy-3.png) | `medicine/x-accuracy-3.png` | Gen 5 | 30×30 | 273 B |
+| ![x-accuracy-6](medicine/x-accuracy-6.png) | `medicine/x-accuracy-6.png` | Gen 5 | 30×30 | 273 B |
+| ![x-accuracy](medicine/x-accuracy.png) | `medicine/x-accuracy.png` | Gen 1 | 30×30 | 305 B |
+| ![x-attack-2](medicine/x-attack-2.png) | `medicine/x-attack-2.png` | Gen 5 | 30×30 | 273 B |
+| ![x-attack-3](medicine/x-attack-3.png) | `medicine/x-attack-3.png` | Gen 5 | 30×30 | 273 B |
+| ![x-attack-6](medicine/x-attack-6.png) | `medicine/x-attack-6.png` | Gen 5 | 30×30 | 273 B |
+| ![x-attack](medicine/x-attack.png) | `medicine/x-attack.png` | Gen 1 | 30×30 | 305 B |
+| ![x-defense-2](medicine/x-defense-2.png) | `medicine/x-defense-2.png` | Gen 5 | 30×30 | 273 B |
+| ![x-defense-3](medicine/x-defense-3.png) | `medicine/x-defense-3.png` | Gen 5 | 30×30 | 273 B |
+| ![x-defense-6](medicine/x-defense-6.png) | `medicine/x-defense-6.png` | Gen 5 | 30×30 | 273 B |
+| ![x-defense](medicine/x-defense.png) | `medicine/x-defense.png` | Gen 1 | 30×30 | 305 B |
+| ![x-sp-atk-2](medicine/x-sp-atk-2.png) | `medicine/x-sp-atk-2.png` | Gen 5 | 30×30 | 273 B |
+| ![x-sp-atk-3](medicine/x-sp-atk-3.png) | `medicine/x-sp-atk-3.png` | Gen 5 | 30×30 | 273 B |
+| ![x-sp-atk-6](medicine/x-sp-atk-6.png) | `medicine/x-sp-atk-6.png` | Gen 5 | 30×30 | 273 B |
+| ![x-sp-atk](medicine/x-sp-atk.png) | `medicine/x-sp-atk.png` | Gen 1 | 30×30 | 305 B |
+| ![x-sp-def-2](medicine/x-sp-def-2.png) | `medicine/x-sp-def-2.png` | Gen 5 | 30×30 | 273 B |
+| ![x-sp-def-3](medicine/x-sp-def-3.png) | `medicine/x-sp-def-3.png` | Gen 5 | 30×30 | 273 B |
+| ![x-sp-def-6](medicine/x-sp-def-6.png) | `medicine/x-sp-def-6.png` | Gen 5 | 30×30 | 273 B |
+| ![x-sp-def](medicine/x-sp-def.png) | `medicine/x-sp-def.png` | Gen 4 | 30×30 | 305 B |
+| ![x-speed-2](medicine/x-speed-2.png) | `medicine/x-speed-2.png` | Gen 5 | 30×30 | 273 B |
+| ![x-speed-3](medicine/x-speed-3.png) | `medicine/x-speed-3.png` | Gen 5 | 30×30 | 273 B |
+| ![x-speed-6](medicine/x-speed-6.png) | `medicine/x-speed-6.png` | Gen 5 | 30×30 | 273 B |
+| ![x-speed](medicine/x-speed.png) | `medicine/x-speed.png` | Gen 1 | 30×30 | 305 B |
+| ![zinc](medicine/zinc.png) | `medicine/zinc.png` | Gen 3 | 30×30 | 288 B |
 
-## 经典携带道具 Held Items（含 18 属性强化道具）（66）
+## berries/ — 树果 Berries（45）
 
-| 图标 | 文件 | 尺寸 | 大小 |
-|---|---|---|---|
-| ![leftovers](leftovers.png) | `leftovers.png` | 30×30 | 264 B |
-| ![life-orb](life-orb.png) | `life-orb.png` | 30×30 | 218 B |
-| ![choice-band](choice-band.png) | `choice-band.png` | 30×30 | 347 B |
-| ![choice-specs](choice-specs.png) | `choice-specs.png` | 30×30 | 264 B |
-| ![choice-scarf](choice-scarf.png) | `choice-scarf.png` | 30×30 | 346 B |
-| ![focus-sash](focus-sash.png) | `focus-sash.png` | 30×30 | 278 B |
-| ![focus-band](focus-band.png) | `focus-band.png` | 30×30 | 333 B |
-| ![assault-vest](assault-vest.png) | `assault-vest.png` | 30×30 | 252 B |
-| ![amulet-coin](amulet-coin.png) | `amulet-coin.png` | 30×30 | 271 B |
-| ![exp-share](exp-share.png) | `exp-share.png` | 30×30 | 339 B |
-| ![lucky-egg](lucky-egg.png) | `lucky-egg.png` | 30×30 | 213 B |
-| ![soothe-bell](soothe-bell.png) | `soothe-bell.png` | 30×30 | 286 B |
-| ![smoke-ball](smoke-ball.png) | `smoke-ball.png` | 30×30 | 269 B |
-| ![eject-button](eject-button.png) | `eject-button.png` | 30×30 | 259 B |
-| ![eject-pack](eject-pack.png) | `eject-pack.png` | 64×64 | 1201 B |
-| ![red-card](red-card.png) | `red-card.png` | 30×30 | 186 B |
-| ![eviolite](eviolite.png) | `eviolite.png` | 30×30 | 207 B |
-| ![black-sludge](black-sludge.png) | `black-sludge.png` | 30×30 | 246 B |
-| ![toxic-orb](toxic-orb.png) | `toxic-orb.png` | 30×30 | 249 B |
-| ![flame-orb](flame-orb.png) | `flame-orb.png` | 30×30 | 235 B |
-| ![rocky-helmet](rocky-helmet.png) | `rocky-helmet.png` | 30×30 | 272 B |
-| ![heavy-duty-boots](heavy-duty-boots.png) | `heavy-duty-boots.png` | 64×64 | 1206 B |
-| ![weakness-policy](weakness-policy.png) | `weakness-policy.png` | 30×30 | 204 B |
-| ![air-balloon](air-balloon.png) | `air-balloon.png` | 30×30 | 230 B |
-| ![expert-belt](expert-belt.png) | `expert-belt.png` | 30×30 | 262 B |
-| ![muscle-band](muscle-band.png) | `muscle-band.png` | 30×30 | 315 B |
-| ![wise-glasses](wise-glasses.png) | `wise-glasses.png` | 30×30 | 223 B |
-| ![scope-lens](scope-lens.png) | `scope-lens.png` | 30×30 | 361 B |
-| ![quick-claw](quick-claw.png) | `quick-claw.png` | 30×30 | 227 B |
-| ![bright-powder](bright-powder.png) | `bright-powder.png` | 30×30 | 275 B |
-| ![white-herb](white-herb.png) | `white-herb.png` | 30×30 | 247 B |
-| ![power-herb](power-herb.png) | `power-herb.png` | 30×30 | 247 B |
-| ![mental-herb](mental-herb.png) | `mental-herb.png` | 30×30 | 247 B |
-| ![shell-bell](shell-bell.png) | `shell-bell.png` | 30×30 | 318 B |
-| ![metronome](metronome.png) | `metronome.png` | 30×30 | 255 B |
-| ![light-clay](light-clay.png) | `light-clay.png` | 30×30 | 245 B |
-| ![damp-rock](damp-rock.png) | `damp-rock.png` | 30×30 | 326 B |
-| ![heat-rock](heat-rock.png) | `heat-rock.png` | 30×30 | 335 B |
-| ![smooth-rock](smooth-rock.png) | `smooth-rock.png` | 30×30 | 335 B |
-| ![icy-rock](icy-rock.png) | `icy-rock.png` | 30×30 | 319 B |
-| ![destiny-knot](destiny-knot.png) | `destiny-knot.png` | 30×30 | 285 B |
-| ![power-weight](power-weight.png) | `power-weight.png` | 30×30 | 298 B |
-| ![power-bracer](power-bracer.png) | `power-bracer.png` | 30×30 | 296 B |
-| ![power-belt](power-belt.png) | `power-belt.png` | 30×30 | 311 B |
-| ![power-lens](power-lens.png) | `power-lens.png` | 30×30 | 333 B |
-| ![power-band](power-band.png) | `power-band.png` | 30×30 | 311 B |
-| ![power-anklet](power-anklet.png) | `power-anklet.png` | 30×30 | 311 B |
-| ![charcoal](charcoal.png) | `charcoal.png` | 30×30 | 250 B |
-| ![mystic-water](mystic-water.png) | `mystic-water.png` | 30×30 | 235 B |
-| ![miracle-seed](miracle-seed.png) | `miracle-seed.png` | 30×30 | 234 B |
-| ![magnet](magnet.png) | `magnet.png` | 30×30 | 278 B |
-| ![never-melt-ice](never-melt-ice.png) | `never-melt-ice.png` | 30×30 | 262 B |
-| ![black-belt](black-belt.png) | `black-belt.png` | 30×30 | 246 B |
-| ![poison-barb](poison-barb.png) | `poison-barb.png` | 30×30 | 213 B |
-| ![soft-sand](soft-sand.png) | `soft-sand.png` | 30×30 | 278 B |
-| ![sharp-beak](sharp-beak.png) | `sharp-beak.png` | 30×30 | 269 B |
-| ![twisted-spoon](twisted-spoon.png) | `twisted-spoon.png` | 30×30 | 223 B |
-| ![silver-powder](silver-powder.png) | `silver-powder.png` | 30×30 | 243 B |
-| ![hard-stone](hard-stone.png) | `hard-stone.png` | 30×30 | 256 B |
-| ![spell-tag](spell-tag.png) | `spell-tag.png` | 30×30 | 250 B |
-| ![dragon-fang](dragon-fang.png) | `dragon-fang.png` | 30×30 | 271 B |
-| ![black-glasses](black-glasses.png) | `black-glasses.png` | 30×30 | 202 B |
-| ![metal-coat](metal-coat.png) | `metal-coat.png` | 30×30 | 233 B |
-| ![silk-scarf](silk-scarf.png) | `silk-scarf.png` | 30×30 | 316 B |
-| ![pixie-plate](pixie-plate.png) | `pixie-plate.png` | 30×30 | 241 B |
-| ![fairy-feather](fairy-feather.png) | `fairy-feather.png` | 160×160 | 10101 B |
+| 图标 | 文件 | 首次出现世代 | 尺寸 | 大小 |
+|---|---|---|---|---|
+| ![aguav-berry](berries/aguav-berry.png) | `berries/aguav-berry.png` | Gen 3 | 30×30 | 296 B |
+| ![aspear-berry](berries/aspear-berry.png) | `berries/aspear-berry.png` | Gen 2 | 30×30 | 294 B |
+| ![belue-berry](berries/belue-berry.png) | `berries/belue-berry.png` | Gen 3 | 30×30 | 318 B |
+| ![bluk-berry](berries/bluk-berry.png) | `berries/bluk-berry.png` | Gen 3 | 30×30 | 309 B |
+| ![cheri-berry](berries/cheri-berry.png) | `berries/cheri-berry.png` | Gen 2 | 30×30 | 325 B |
+| ![chesto-berry](berries/chesto-berry.png) | `berries/chesto-berry.png` | Gen 2 | 30×30 | 282 B |
+| ![cornn-berry](berries/cornn-berry.png) | `berries/cornn-berry.png` | Gen 3 | 30×30 | 331 B |
+| ![durin-berry](berries/durin-berry.png) | `berries/durin-berry.png` | Gen 3 | 30×30 | 334 B |
+| ![enigma-berry](berries/enigma-berry.png) | `berries/enigma-berry.png` | Gen 3 | 30×30 | 285 B |
+| ![figy-berry](berries/figy-berry.png) | `berries/figy-berry.png` | Gen 3 | 30×30 | 288 B |
+| ![golden-nanab-berry](berries/golden-nanab-berry.png) | `berries/golden-nanab-berry.png` | Gen 7 | 32×32 | 602 B |
+| ![golden-pinap-berry](berries/golden-pinap-berry.png) | `berries/golden-pinap-berry.png` | Gen 7 | 32×32 | 575 B |
+| ![golden-razz-berry](berries/golden-razz-berry.png) | `berries/golden-razz-berry.png` | Gen 7 | 32×32 | 543 B |
+| ![grepa-berry](berries/grepa-berry.png) | `berries/grepa-berry.png` | Gen 3 | 30×30 | 264 B |
+| ![hondew-berry](berries/hondew-berry.png) | `berries/hondew-berry.png` | Gen 3 | 30×30 | 287 B |
+| ![iapapa-berry](berries/iapapa-berry.png) | `berries/iapapa-berry.png` | Gen 3 | 30×30 | 298 B |
+| ![jaboca-berry](berries/jaboca-berry.png) | `berries/jaboca-berry.png` | Gen 4 | 30×30 | 283 B |
+| ![kee-berry](berries/kee-berry.png) | `berries/kee-berry.png` | Gen 6 | 30×30 | 352 B |
+| ![kelpsy-berry](berries/kelpsy-berry.png) | `berries/kelpsy-berry.png` | Gen 3 | 30×30 | 269 B |
+| ![leppa-berry](berries/leppa-berry.png) | `berries/leppa-berry.png` | Gen 2 | 30×30 | 274 B |
+| ![lum-berry](berries/lum-berry.png) | `berries/lum-berry.png` | Gen 2 | 30×30 | 243 B |
+| ![mago-berry](berries/mago-berry.png) | `berries/mago-berry.png` | Gen 3 | 30×30 | 269 B |
+| ![magost-berry](berries/magost-berry.png) | `berries/magost-berry.png` | Gen 3 | 30×30 | 257 B |
+| ![maranga-berry](berries/maranga-berry.png) | `berries/maranga-berry.png` | Gen 6 | 30×30 | 288 B |
+| ![nanab-berry](berries/nanab-berry.png) | `berries/nanab-berry.png` | Gen 3 | 30×30 | 292 B |
+| ![nomel-berry](berries/nomel-berry.png) | `berries/nomel-berry.png` | Gen 3 | 30×30 | 245 B |
+| ![pamtre-berry](berries/pamtre-berry.png) | `berries/pamtre-berry.png` | Gen 3 | 30×30 | 326 B |
+| ![pecha-berry](berries/pecha-berry.png) | `berries/pecha-berry.png` | Gen 2 | 30×30 | 265 B |
+| ![persim-berry](berries/persim-berry.png) | `berries/persim-berry.png` | Gen 2 | 30×30 | 289 B |
+| ![pinap-berry](berries/pinap-berry.png) | `berries/pinap-berry.png` | Gen 3 | 30×30 | 327 B |
+| ![pomeg-berry](berries/pomeg-berry.png) | `berries/pomeg-berry.png` | Gen 3 | 30×30 | 257 B |
+| ![qualot-berry](berries/qualot-berry.png) | `berries/qualot-berry.png` | Gen 3 | 30×30 | 280 B |
+| ![rabuta-berry](berries/rabuta-berry.png) | `berries/rabuta-berry.png` | Gen 3 | 30×30 | 324 B |
+| ![rawst-berry](berries/rawst-berry.png) | `berries/rawst-berry.png` | Gen 2 | 30×30 | 293 B |
+| ![razz-berry](berries/razz-berry.png) | `berries/razz-berry.png` | Gen 3 | 30×30 | 300 B |
+| ![rowap-berry](berries/rowap-berry.png) | `berries/rowap-berry.png` | Gen 4 | 30×30 | 333 B |
+| ![silver-nanab-berry](berries/silver-nanab-berry.png) | `berries/silver-nanab-berry.png` | Gen 7 | 32×32 | 594 B |
+| ![silver-pinap-berry](berries/silver-pinap-berry.png) | `berries/silver-pinap-berry.png` | Gen 7 | 32×32 | 605 B |
+| ![silver-razz-berry](berries/silver-razz-berry.png) | `berries/silver-razz-berry.png` | Gen 7 | 32×32 | 527 B |
+| ![sitrus-berry](berries/sitrus-berry.png) | `berries/sitrus-berry.png` | Gen 2 | 30×30 | 274 B |
+| ![spelon-berry](berries/spelon-berry.png) | `berries/spelon-berry.png` | Gen 3 | 30×30 | 285 B |
+| ![tamato-berry](berries/tamato-berry.png) | `berries/tamato-berry.png` | Gen 3 | 30×30 | 298 B |
+| ![watmel-berry](berries/watmel-berry.png) | `berries/watmel-berry.png` | Gen 3 | 30×30 | 337 B |
+| ![wepear-berry](berries/wepear-berry.png) | `berries/wepear-berry.png` | Gen 3 | 30×30 | 254 B |
+| ![wiki-berry](berries/wiki-berry.png) | `berries/wiki-berry.png` | Gen 3 | 30×30 | 298 B |
 
-## 搜打撤宝物 / 化石 / 碎片 Treasures, Fossils & Shards（35）
+## evolution/ — 进化道具与超级石 Evolution Items & Mega Stones（126）
 
-| 图标 | 文件 | 尺寸 | 大小 |
-|---|---|---|---|
-| ![nugget](nugget.png) | `nugget.png` | 30×30 | 229 B |
-| ![big-nugget](big-nugget.png) | `big-nugget.png` | 30×30 | 254 B |
-| ![pearl](pearl.png) | `pearl.png` | 30×30 | 225 B |
-| ![big-pearl](big-pearl.png) | `big-pearl.png` | 30×30 | 284 B |
-| ![pearl-string](pearl-string.png) | `pearl-string.png` | 30×30 | 235 B |
-| ![stardust](stardust.png) | `stardust.png` | 30×30 | 282 B |
-| ![star-piece](star-piece.png) | `star-piece.png` | 30×30 | 226 B |
-| ![comet-shard](comet-shard.png) | `comet-shard.png` | 30×30 | 226 B |
-| ![tiny-mushroom](tiny-mushroom.png) | `tiny-mushroom.png` | 30×30 | 222 B |
-| ![big-mushroom](big-mushroom.png) | `big-mushroom.png` | 30×30 | 262 B |
-| ![balm-mushroom](balm-mushroom.png) | `balm-mushroom.png` | 30×30 | 248 B |
-| ![rare-bone](rare-bone.png) | `rare-bone.png` | 30×30 | 218 B |
-| ![relic-copper](relic-copper.png) | `relic-copper.png` | 30×30 | 188 B |
-| ![relic-silver](relic-silver.png) | `relic-silver.png` | 30×30 | 188 B |
-| ![relic-gold](relic-gold.png) | `relic-gold.png` | 30×30 | 188 B |
-| ![relic-vase](relic-vase.png) | `relic-vase.png` | 30×30 | 258 B |
-| ![relic-band](relic-band.png) | `relic-band.png` | 30×30 | 234 B |
-| ![relic-statue](relic-statue.png) | `relic-statue.png` | 30×30 | 285 B |
-| ![relic-crown](relic-crown.png) | `relic-crown.png` | 30×30 | 297 B |
-| ![heart-scale](heart-scale.png) | `heart-scale.png` | 30×30 | 227 B |
-| ![red-shard](red-shard.png) | `red-shard.png` | 30×30 | 173 B |
-| ![blue-shard](blue-shard.png) | `blue-shard.png` | 30×30 | 173 B |
-| ![yellow-shard](yellow-shard.png) | `yellow-shard.png` | 30×30 | 173 B |
-| ![green-shard](green-shard.png) | `green-shard.png` | 30×30 | 173 B |
-| ![helix-fossil](helix-fossil.png) | `helix-fossil.png` | 30×30 | 319 B |
-| ![dome-fossil](dome-fossil.png) | `dome-fossil.png` | 30×30 | 317 B |
-| ![old-amber](old-amber.png) | `old-amber.png` | 30×30 | 299 B |
-| ![root-fossil](root-fossil.png) | `root-fossil.png` | 30×30 | 360 B |
-| ![claw-fossil](claw-fossil.png) | `claw-fossil.png` | 30×30 | 338 B |
-| ![skull-fossil](skull-fossil.png) | `skull-fossil.png` | 30×30 | 351 B |
-| ![armor-fossil](armor-fossil.png) | `armor-fossil.png` | 30×30 | 363 B |
-| ![cover-fossil](cover-fossil.png) | `cover-fossil.png` | 30×30 | 308 B |
-| ![plume-fossil](plume-fossil.png) | `plume-fossil.png` | 30×30 | 288 B |
-| ![jaw-fossil](jaw-fossil.png) | `jaw-fossil.png` | 30×30 | 404 B |
-| ![sail-fossil](sail-fossil.png) | `sail-fossil.png` | 30×30 | 394 B |
+| 图标 | 文件 | 首次出现世代 | 尺寸 | 大小 |
+|---|---|---|---|---|
+| ![abomasite](evolution/abomasite.png) | `evolution/abomasite.png` | Gen 6 | 30×30 | 232 B |
+| ![absolite-z](evolution/absolite-z.png) | `evolution/absolite-z.png` | 未标注 | 160×160 | 7136 B |
+| ![absolite](evolution/absolite.png) | `evolution/absolite.png` | Gen 6 | 30×30 | 228 B |
+| ![aerodactylite](evolution/aerodactylite.png) | `evolution/aerodactylite.png` | Gen 6 | 30×30 | 239 B |
+| ![aggronite](evolution/aggronite.png) | `evolution/aggronite.png` | Gen 6 | 30×30 | 239 B |
+| ![alakazite](evolution/alakazite.png) | `evolution/alakazite.png` | Gen 6 | 30×30 | 235 B |
+| ![altarianite](evolution/altarianite.png) | `evolution/altarianite.png` | Gen 6 | 30×30 | 217 B |
+| ![ampharosite](evolution/ampharosite.png) | `evolution/ampharosite.png` | Gen 6 | 30×30 | 239 B |
+| ![audinite](evolution/audinite.png) | `evolution/audinite.png` | Gen 6 | 30×30 | 232 B |
+| ![banettite](evolution/banettite.png) | `evolution/banettite.png` | Gen 6 | 30×30 | 235 B |
+| ![barbaracite](evolution/barbaracite.png) | `evolution/barbaracite.png` | 未标注 | 160×160 | 7538 B |
+| ![baxcalibrite](evolution/baxcalibrite.png) | `evolution/baxcalibrite.png` | 未标注 | 160×160 | 7620 B |
+| ![beedrillite](evolution/beedrillite.png) | `evolution/beedrillite.png` | Gen 6 | 30×30 | 230 B |
+| ![berry-sweet](evolution/berry-sweet.png) | `evolution/berry-sweet.png` | Gen 8 | 64×64 | 700 B |
+| ![black-augurite](evolution/black-augurite.png) | `evolution/black-augurite.png` | Gen 8 | 160×160 | 15210 B |
+| ![blastoisinite](evolution/blastoisinite.png) | `evolution/blastoisinite.png` | Gen 6 | 30×30 | 235 B |
+| ![blazikenite](evolution/blazikenite.png) | `evolution/blazikenite.png` | Gen 6 | 30×30 | 239 B |
+| ![cameruptite](evolution/cameruptite.png) | `evolution/cameruptite.png` | Gen 6 | 30×30 | 234 B |
+| ![chandelurite](evolution/chandelurite.png) | `evolution/chandelurite.png` | 未标注 | 160×160 | 7236 B |
+| ![charizardite-x](evolution/charizardite-x.png) | `evolution/charizardite-x.png` | Gen 6 | 30×30 | 235 B |
+| ![charizardite-y](evolution/charizardite-y.png) | `evolution/charizardite-y.png` | Gen 6 | 30×30 | 235 B |
+| ![chesnaughtite](evolution/chesnaughtite.png) | `evolution/chesnaughtite.png` | 未标注 | 160×160 | 7676 B |
+| ![chimechite](evolution/chimechite.png) | `evolution/chimechite.png` | 未标注 | 160×160 | 7736 B |
+| ![chipped-pot](evolution/chipped-pot.png) | `evolution/chipped-pot.png` | Gen 8 | 64×64 | 1220 B |
+| ![clefablite](evolution/clefablite.png) | `evolution/clefablite.png` | 未标注 | 160×160 | 6604 B |
+| ![clover-sweet](evolution/clover-sweet.png) | `evolution/clover-sweet.png` | Gen 8 | 64×64 | 840 B |
+| ![crabominite](evolution/crabominite.png) | `evolution/crabominite.png` | 未标注 | 160×160 | 6547 B |
+| ![cracked-pot](evolution/cracked-pot.png) | `evolution/cracked-pot.png` | Gen 8 | 64×64 | 1167 B |
+| ![darkranite](evolution/darkranite.png) | `evolution/darkranite.png` | 未标注 | 160×160 | 6347 B |
+| ![dawn-stone](evolution/dawn-stone.png) | `evolution/dawn-stone.png` | Gen 4 | 30×30 | 263 B |
+| ![delphoxite](evolution/delphoxite.png) | `evolution/delphoxite.png` | 未标注 | 160×160 | 7262 B |
+| ![diancite](evolution/diancite.png) | `evolution/diancite.png` | Gen 6 | 30×30 | 229 B |
+| ![dragalgite](evolution/dragalgite.png) | `evolution/dragalgite.png` | 未标注 | 160×160 | 7531 B |
+| ![dragon-scale](evolution/dragon-scale.png) | `evolution/dragon-scale.png` | Gen 2 | 30×30 | 246 B |
+| ![dragoninite](evolution/dragoninite.png) | `evolution/dragoninite.png` | 未标注 | 160×160 | 7456 B |
+| ![drampanite](evolution/drampanite.png) | `evolution/drampanite.png` | 未标注 | 160×160 | 6848 B |
+| ![dusk-stone](evolution/dusk-stone.png) | `evolution/dusk-stone.png` | Gen 4 | 30×30 | 271 B |
+| ![eelektrossite](evolution/eelektrossite.png) | `evolution/eelektrossite.png` | 未标注 | 160×160 | 6974 B |
+| ![electirizer](evolution/electirizer.png) | `evolution/electirizer.png` | Gen 4 | 30×30 | 250 B |
+| ![emboarite](evolution/emboarite.png) | `evolution/emboarite.png` | 未标注 | 160×160 | 7011 B |
+| ![excadrite](evolution/excadrite.png) | `evolution/excadrite.png` | 未标注 | 160×160 | 7288 B |
+| ![falinksite](evolution/falinksite.png) | `evolution/falinksite.png` | 未标注 | 160×160 | 7410 B |
+| ![feraligite](evolution/feraligite.png) | `evolution/feraligite.png` | 未标注 | 160×160 | 8031 B |
+| ![floettite](evolution/floettite.png) | `evolution/floettite.png` | 未标注 | 160×160 | 7171 B |
+| ![flower-sweet](evolution/flower-sweet.png) | `evolution/flower-sweet.png` | Gen 8 | 64×64 | 808 B |
+| ![froslassite](evolution/froslassite.png) | `evolution/froslassite.png` | 未标注 | 160×160 | 7141 B |
+| ![galladite](evolution/galladite.png) | `evolution/galladite.png` | Gen 6 | 30×30 | 228 B |
+| ![garchompite-z](evolution/garchompite-z.png) | `evolution/garchompite-z.png` | 未标注 | 160×160 | 7015 B |
+| ![garchompite](evolution/garchompite.png) | `evolution/garchompite.png` | Gen 6 | 30×30 | 239 B |
+| ![gardevoirite](evolution/gardevoirite.png) | `evolution/gardevoirite.png` | Gen 6 | 30×30 | 239 B |
+| ![gengarite](evolution/gengarite.png) | `evolution/gengarite.png` | Gen 6 | 30×30 | 235 B |
+| ![glalitite](evolution/glalitite.png) | `evolution/glalitite.png` | Gen 6 | 30×30 | 231 B |
+| ![glimmoranite](evolution/glimmoranite.png) | `evolution/glimmoranite.png` | 未标注 | 160×160 | 7661 B |
+| ![golisopite](evolution/golisopite.png) | `evolution/golisopite.png` | 未标注 | 160×160 | 7483 B |
+| ![golurkite](evolution/golurkite.png) | `evolution/golurkite.png` | 未标注 | 160×160 | 7291 B |
+| ![greninjite](evolution/greninjite.png) | `evolution/greninjite.png` | 未标注 | 160×160 | 7811 B |
+| ![gyaradosite](evolution/gyaradosite.png) | `evolution/gyaradosite.png` | Gen 6 | 30×30 | 239 B |
+| ![hawluchanite](evolution/hawluchanite.png) | `evolution/hawluchanite.png` | 未标注 | 160×160 | 7782 B |
+| ![heatranite](evolution/heatranite.png) | `evolution/heatranite.png` | 未标注 | 160×160 | 7298 B |
+| ![heracronite](evolution/heracronite.png) | `evolution/heracronite.png` | Gen 6 | 30×30 | 239 B |
+| ![houndoominite](evolution/houndoominite.png) | `evolution/houndoominite.png` | Gen 6 | 30×30 | 239 B |
+| ![ice-stone](evolution/ice-stone.png) | `evolution/ice-stone.png` | Gen 7 | 30×30 | 306 B |
+| ![kangaskhanite](evolution/kangaskhanite.png) | `evolution/kangaskhanite.png` | Gen 6 | 30×30 | 239 B |
+| ![latiasite](evolution/latiasite.png) | `evolution/latiasite.png` | Gen 6 | 30×30 | 224 B |
+| ![latiosite](evolution/latiosite.png) | `evolution/latiosite.png` | Gen 6 | 30×30 | 224 B |
+| ![linking-cord](evolution/linking-cord.png) | `evolution/linking-cord.png` | Gen 8 | 128×128 | 8671 B |
+| ![lopunnite](evolution/lopunnite.png) | `evolution/lopunnite.png` | Gen 6 | 30×30 | 231 B |
+| ![love-sweet](evolution/love-sweet.png) | `evolution/love-sweet.png` | Gen 8 | 64×64 | 751 B |
+| ![lucarionite-z](evolution/lucarionite-z.png) | `evolution/lucarionite-z.png` | 未标注 | 160×160 | 7189 B |
+| ![lucarionite](evolution/lucarionite.png) | `evolution/lucarionite.png` | Gen 6 | 30×30 | 239 B |
+| ![magearnite](evolution/magearnite.png) | `evolution/magearnite.png` | 未标注 | 160×160 | 7166 B |
+| ![magmarizer](evolution/magmarizer.png) | `evolution/magmarizer.png` | Gen 4 | 30×30 | 258 B |
+| ![malamarite](evolution/malamarite.png) | `evolution/malamarite.png` | 未标注 | 160×160 | 7387 B |
+| ![malicious-armor](evolution/malicious-armor.png) | `evolution/malicious-armor.png` | Gen 9 | 160×160 | 24748 B |
+| ![manectite](evolution/manectite.png) | `evolution/manectite.png` | Gen 6 | 30×30 | 239 B |
+| ![masterpiece-teacup](evolution/masterpiece-teacup.png) | `evolution/masterpiece-teacup.png` | Gen 9 | 160×160 | 16352 B |
+| ![mawilite](evolution/mawilite.png) | `evolution/mawilite.png` | Gen 6 | 30×30 | 239 B |
+| ![medichamite](evolution/medichamite.png) | `evolution/medichamite.png` | Gen 6 | 30×30 | 235 B |
+| ![meganiumite](evolution/meganiumite.png) | `evolution/meganiumite.png` | 未标注 | 160×160 | 6875 B |
+| ![meowsticite](evolution/meowsticite.png) | `evolution/meowsticite.png` | 未标注 | 160×160 | 6946 B |
+| ![metagrossite](evolution/metagrossite.png) | `evolution/metagrossite.png` | Gen 6 | 30×30 | 235 B |
+| ![metal-alloy](evolution/metal-alloy.png) | `evolution/metal-alloy.png` | 未标注 | 160×160 | 11674 B |
+| ![mewtwonite-x](evolution/mewtwonite-x.png) | `evolution/mewtwonite-x.png` | Gen 6 | 30×30 | 239 B |
+| ![mewtwonite-y](evolution/mewtwonite-y.png) | `evolution/mewtwonite-y.png` | Gen 6 | 30×30 | 235 B |
+| ![moon-stone](evolution/moon-stone.png) | `evolution/moon-stone.png` | Gen 1 | 30×30 | 281 B |
+| ![oval-stone](evolution/oval-stone.png) | `evolution/oval-stone.png` | Gen 4 | 30×30 | 254 B |
+| ![peat-block](evolution/peat-block.png) | `evolution/peat-block.png` | Gen 8 | 128×128 | 8713 B |
+| ![pidgeotite](evolution/pidgeotite.png) | `evolution/pidgeotite.png` | Gen 6 | 30×30 | 233 B |
+| ![pinsirite](evolution/pinsirite.png) | `evolution/pinsirite.png` | Gen 6 | 30×30 | 239 B |
+| ![prism-scale](evolution/prism-scale.png) | `evolution/prism-scale.png` | Gen 5 | 30×30 | 217 B |
+| ![protector](evolution/protector.png) | `evolution/protector.png` | Gen 4 | 30×30 | 267 B |
+| ![pyroarite](evolution/pyroarite.png) | `evolution/pyroarite.png` | 未标注 | 160×160 | 7427 B |
+| ![raichunite-x](evolution/raichunite-x.png) | `evolution/raichunite-x.png` | 未标注 | 160×160 | 7098 B |
+| ![raichunite-y](evolution/raichunite-y.png) | `evolution/raichunite-y.png` | 未标注 | 160×160 | 6505 B |
+| ![reaper-cloth](evolution/reaper-cloth.png) | `evolution/reaper-cloth.png` | Gen 4 | 30×30 | 282 B |
+| ![ribbon-sweet](evolution/ribbon-sweet.png) | `evolution/ribbon-sweet.png` | Gen 8 | 64×64 | 885 B |
+| ![sablenite](evolution/sablenite.png) | `evolution/sablenite.png` | Gen 6 | 30×30 | 230 B |
+| ![sachet](evolution/sachet.png) | `evolution/sachet.png` | Gen 6 | 30×30 | 259 B |
+| ![salamencite](evolution/salamencite.png) | `evolution/salamencite.png` | Gen 6 | 30×30 | 235 B |
+| ![sceptilite](evolution/sceptilite.png) | `evolution/sceptilite.png` | Gen 6 | 30×30 | 236 B |
+| ![scizorite](evolution/scizorite.png) | `evolution/scizorite.png` | Gen 6 | 30×30 | 239 B |
+| ![scolipite](evolution/scolipite.png) | `evolution/scolipite.png` | 未标注 | 160×160 | 7249 B |
+| ![scovillainite](evolution/scovillainite.png) | `evolution/scovillainite.png` | 未标注 | 160×160 | 7049 B |
+| ![scraftinite](evolution/scraftinite.png) | `evolution/scraftinite.png` | 未标注 | 160×160 | 7280 B |
+| ![sharpedonite](evolution/sharpedonite.png) | `evolution/sharpedonite.png` | Gen 6 | 30×30 | 234 B |
+| ![shiny-stone](evolution/shiny-stone.png) | `evolution/shiny-stone.png` | Gen 4 | 30×30 | 290 B |
+| ![skarmorite](evolution/skarmorite.png) | `evolution/skarmorite.png` | 未标注 | 160×160 | 7880 B |
+| ![slowbronite](evolution/slowbronite.png) | `evolution/slowbronite.png` | Gen 6 | 30×30 | 234 B |
+| ![star-sweet](evolution/star-sweet.png) | `evolution/star-sweet.png` | Gen 8 | 64×64 | 771 B |
+| ![staraptite](evolution/staraptite.png) | `evolution/staraptite.png` | 未标注 | 160×160 | 7941 B |
+| ![starminite](evolution/starminite.png) | `evolution/starminite.png` | 未标注 | 160×160 | 7920 B |
+| ![steelixite](evolution/steelixite.png) | `evolution/steelixite.png` | Gen 6 | 30×30 | 231 B |
+| ![strawberry-sweet](evolution/strawberry-sweet.png) | `evolution/strawberry-sweet.png` | Gen 8 | 64×64 | 702 B |
+| ![sun-stone](evolution/sun-stone.png) | `evolution/sun-stone.png` | Gen 2 | 30×30 | 304 B |
+| ![swampertite](evolution/swampertite.png) | `evolution/swampertite.png` | Gen 6 | 30×30 | 224 B |
+| ![sweet-apple](evolution/sweet-apple.png) | `evolution/sweet-apple.png` | Gen 8 | 64×64 | 929 B |
+| ![syrupy-apple](evolution/syrupy-apple.png) | `evolution/syrupy-apple.png` | Gen 9 | 160×160 | 16101 B |
+| ![tart-apple](evolution/tart-apple.png) | `evolution/tart-apple.png` | Gen 8 | 64×64 | 1059 B |
+| ![tatsugirinite](evolution/tatsugirinite.png) | `evolution/tatsugirinite.png` | 未标注 | 160×160 | 7400 B |
+| ![tyranitarite](evolution/tyranitarite.png) | `evolution/tyranitarite.png` | Gen 6 | 30×30 | 239 B |
+| ![unremarkable-teacup](evolution/unremarkable-teacup.png) | `evolution/unremarkable-teacup.png` | Gen 9 | 160×160 | 17610 B |
+| ![venusaurite](evolution/venusaurite.png) | `evolution/venusaurite.png` | Gen 6 | 30×30 | 239 B |
+| ![victreebelite](evolution/victreebelite.png) | `evolution/victreebelite.png` | 未标注 | 160×160 | 6539 B |
+| ![whipped-dream](evolution/whipped-dream.png) | `evolution/whipped-dream.png` | Gen 6 | 30×30 | 281 B |
+| ![zeraorite](evolution/zeraorite.png) | `evolution/zeraorite.png` | 未标注 | 160×160 | 7017 B |
+| ![zygardite](evolution/zygardite.png) | `evolution/zygardite.png` | 未标注 | 160×160 | 7183 B |
 
-## 重要物品与探索道具 Key Items & Exploration（33）
+## held/ — 携带道具 Held Items（260）
 
-| 图标 | 文件 | 尺寸 | 大小 |
-|---|---|---|---|
-| ![old-rod](old-rod.png) | `old-rod.png` | 30×30 | 358 B |
-| ![good-rod](good-rod.png) | `good-rod.png` | 30×30 | 424 B |
-| ![super-rod](super-rod.png) | `super-rod.png` | 30×30 | 350 B |
-| ![bicycle](bicycle.png) | `bicycle.png` | 30×30 | 344 B |
-| ![dowsing-machine](dowsing-machine.png) | `dowsing-machine.png` | 30×30 | 458 B |
-| ![town-map](town-map.png) | `town-map.png` | 30×30 | 279 B |
-| ![vs-seeker](vs-seeker.png) | `vs-seeker.png` | 30×30 | 271 B |
-| ![coin-case](coin-case.png) | `coin-case.png` | 30×30 | 258 B |
-| ![poke-flute](poke-flute.png) | `poke-flute.png` | 30×30 | 319 B |
-| ![silph-scope](silph-scope.png) | `silph-scope.png` | 24×24 | 315 B |
-| ![card-key](card-key.png) | `card-key.png` | 30×30 | 230 B |
-| ![lift-key](lift-key.png) | `lift-key.png` | 24×24 | 244 B |
-| ![secret-key](secret-key.png) | `secret-key.png` | 30×30 | 249 B |
-| ![basement-key](basement-key.png) | `basement-key.png` | 30×30 | 236 B |
-| ![storage-key](storage-key.png) | `storage-key.png` | 30×30 | 269 B |
-| ![ss-ticket](ss-ticket.png) | `ss-ticket.png` | 30×30 | 214 B |
-| ![eon-ticket](eon-ticket.png) | `eon-ticket.png` | 24×24 | 259 B |
-| ![auroraticket](auroraticket.png) | `auroraticket.png` （Aurora Ticket） | 24×24 | 258 B |
-| ![mysticticket](mysticticket.png) | `mysticticket.png` | 24×24 | 247 B |
-| ![old-sea-map](old-sea-map.png) | `old-sea-map.png` | 24×24 | 375 B |
-| ![tri-pass](tri-pass.png) | `tri-pass.png` | 24×24 | 245 B |
-| ![rainbow-pass](rainbow-pass.png) | `rainbow-pass.png` | 24×24 | 262 B |
-| ![escape-rope](escape-rope.png) | `escape-rope.png` | 30×30 | 246 B |
-| ![repel](repel.png) | `repel.png` | 30×30 | 264 B |
-| ![super-repel](super-repel.png) | `super-repel.png` | 30×30 | 264 B |
-| ![max-repel](max-repel.png) | `max-repel.png` | 30×30 | 264 B |
-| ![poke-doll](poke-doll.png) | `poke-doll.png` | 30×30 | 288 B |
-| ![fluffy-tail](fluffy-tail.png) | `fluffy-tail.png` | 30×30 | 322 B |
-| ![honey](honey.png) | `honey.png` | 30×30 | 276 B |
-| ![sacred-ash](sacred-ash.png) | `sacred-ash.png` | 30×30 | 294 B |
-| ![shiny-charm](shiny-charm.png) | `shiny-charm.png` | 30×30 | 248 B |
-| ![oval-charm](oval-charm.png) | `oval-charm.png` | 30×30 | 240 B |
-| ![catching-charm](catching-charm.png) | `catching-charm.png` | 64×64 | 888 B |
+| 图标 | 文件 | 首次出现世代 | 尺寸 | 大小 |
+|---|---|---|---|---|
+| ![ability-shield](held/ability-shield.png) | `held/ability-shield.png` | Gen 9 | 160×160 | 19916 B |
+| ![absorb-bulb](held/absorb-bulb.png) | `held/absorb-bulb.png` | Gen 5 | 30×30 | 258 B |
+| ![adamant-mint](held/adamant-mint.png) | `held/adamant-mint.png` | Gen 8 | 160×160 | 17299 B |
+| ![adamant-orb](held/adamant-orb.png) | `held/adamant-orb.png` | Gen 4 | 30×30 | 323 B |
+| ![adrenaline-orb](held/adrenaline-orb.png) | `held/adrenaline-orb.png` | Gen 7 | 30×30 | 245 B |
+| ![air-balloon](held/air-balloon.png) | `held/air-balloon.png` | Gen 5 | 30×30 | 230 B |
+| ![aloraichium-z--held](held/aloraichium-z--held.png) | `held/aloraichium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![amulet-coin](held/amulet-coin.png) | `held/amulet-coin.png` | Gen 2 | 30×30 | 271 B |
+| ![apicot-berry](held/apicot-berry.png) | `held/apicot-berry.png` | Gen 3 | 30×30 | 280 B |
+| ![assault-vest](held/assault-vest.png) | `held/assault-vest.png` | Gen 6 | 30×30 | 252 B |
+| ![babiri-berry](held/babiri-berry.png) | `held/babiri-berry.png` | Gen 4 | 30×30 | 284 B |
+| ![big-root](held/big-root.png) | `held/big-root.png` | Gen 4 | 30×30 | 300 B |
+| ![binding-band](held/binding-band.png) | `held/binding-band.png` | Gen 5 | 30×30 | 217 B |
+| ![black-belt](held/black-belt.png) | `held/black-belt.png` | Gen 2 | 30×30 | 246 B |
+| ![black-glasses](held/black-glasses.png) | `held/black-glasses.png` | Gen 2 | 30×30 | 202 B |
+| ![black-sludge](held/black-sludge.png) | `held/black-sludge.png` | Gen 4 | 30×30 | 246 B |
+| ![blank-plate](held/blank-plate.png) | `held/blank-plate.png` | Gen 8 | 128×128 | 4916 B |
+| ![blue-scarf](held/blue-scarf.png) | `held/blue-scarf.png` | Gen 3 | 30×30 | 282 B |
+| ![blunder-policy](held/blunder-policy.png) | `held/blunder-policy.png` | Gen 8 | 64×64 | 518 B |
+| ![bold-mint](held/bold-mint.png) | `held/bold-mint.png` | Gen 8 | 160×160 | 17512 B |
+| ![booster-energy](held/booster-energy.png) | `held/booster-energy.png` | Gen 9 | 160×160 | 17052 B |
+| ![brave-mint](held/brave-mint.png) | `held/brave-mint.png` | Gen 8 | 160×160 | 17299 B |
+| ![bright-powder](held/bright-powder.png) | `held/bright-powder.png` | Gen 2 | 30×30 | 275 B |
+| ![bug-gem](held/bug-gem.png) | `held/bug-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![bug-memory](held/bug-memory.png) | `held/bug-memory.png` | Gen 7 | 30×30 | 315 B |
+| ![buginium-z--held](held/buginium-z--held.png) | `held/buginium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![burn-drive](held/burn-drive.png) | `held/burn-drive.png` | Gen 5 | 30×30 | 227 B |
+| ![calm-mint](held/calm-mint.png) | `held/calm-mint.png` | Gen 8 | 160×160 | 17538 B |
+| ![careful-mint](held/careful-mint.png) | `held/careful-mint.png` | Gen 8 | 160×160 | 17538 B |
+| ![cell-battery](held/cell-battery.png) | `held/cell-battery.png` | Gen 5 | 30×30 | 175 B |
+| ![charti-berry](held/charti-berry.png) | `held/charti-berry.png` | Gen 4 | 30×30 | 240 B |
+| ![chilan-berry](held/chilan-berry.png) | `held/chilan-berry.png` | Gen 4 | 30×30 | 263 B |
+| ![chill-drive](held/chill-drive.png) | `held/chill-drive.png` | Gen 5 | 30×30 | 227 B |
+| ![choice-band](held/choice-band.png) | `held/choice-band.png` | Gen 3 | 30×30 | 347 B |
+| ![choice-scarf](held/choice-scarf.png) | `held/choice-scarf.png` | Gen 4 | 30×30 | 346 B |
+| ![choice-specs](held/choice-specs.png) | `held/choice-specs.png` | Gen 4 | 30×30 | 264 B |
+| ![chople-berry](held/chople-berry.png) | `held/chople-berry.png` | Gen 4 | 30×30 | 277 B |
+| ![cleanse-tag](held/cleanse-tag.png) | `held/cleanse-tag.png` | Gen 2 | 30×30 | 258 B |
+| ![clear-amulet](held/clear-amulet.png) | `held/clear-amulet.png` | Gen 9 | 160×160 | 19533 B |
+| ![coba-berry](held/coba-berry.png) | `held/coba-berry.png` | Gen 4 | 30×30 | 254 B |
+| ![colbur-berry](held/colbur-berry.png) | `held/colbur-berry.png` | Gen 4 | 30×30 | 254 B |
+| ![cornerstone-mask](held/cornerstone-mask.png) | `held/cornerstone-mask.png` | Gen 9 | 160×160 | 25883 B |
+| ![covert-cloak](held/covert-cloak.png) | `held/covert-cloak.png` | Gen 9 | 160×160 | 13626 B |
+| ![custap-berry](held/custap-berry.png) | `held/custap-berry.png` | Gen 4 | 30×30 | 295 B |
+| ![damp-rock](held/damp-rock.png) | `held/damp-rock.png` | Gen 4 | 30×30 | 326 B |
+| ![dark-gem](held/dark-gem.png) | `held/dark-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![dark-memory](held/dark-memory.png) | `held/dark-memory.png` | Gen 7 | 30×30 | 323 B |
+| ![darkinium-z--held](held/darkinium-z--held.png) | `held/darkinium-z--held.png` | Gen 7 | 30×30 | 172 B |
+| ![decidium-z--held](held/decidium-z--held.png) | `held/decidium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![deep-sea-scale](held/deep-sea-scale.png) | `held/deep-sea-scale.png` | Gen 3 | 30×30 | 240 B |
+| ![deep-sea-tooth](held/deep-sea-tooth.png) | `held/deep-sea-tooth.png` | Gen 3 | 30×30 | 281 B |
+| ![douse-drive](held/douse-drive.png) | `held/douse-drive.png` | Gen 5 | 30×30 | 227 B |
+| ![draco-plate](held/draco-plate.png) | `held/draco-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![dragon-fang](held/dragon-fang.png) | `held/dragon-fang.png` | Gen 2 | 30×30 | 271 B |
+| ![dragon-gem](held/dragon-gem.png) | `held/dragon-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![dragon-memory](held/dragon-memory.png) | `held/dragon-memory.png` | Gen 7 | 30×30 | 318 B |
+| ![dragonium-z--held](held/dragonium-z--held.png) | `held/dragonium-z--held.png` | Gen 7 | 30×30 | 172 B |
+| ![dread-plate](held/dread-plate.png) | `held/dread-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![earth-plate](held/earth-plate.png) | `held/earth-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![eevium-z--held](held/eevium-z--held.png) | `held/eevium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![eject-pack](held/eject-pack.png) | `held/eject-pack.png` | Gen 8 | 64×64 | 1201 B |
+| ![electric-gem](held/electric-gem.png) | `held/electric-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![electric-memory](held/electric-memory.png) | `held/electric-memory.png` | Gen 7 | 30×30 | 320 B |
+| ![electric-seed](held/electric-seed.png) | `held/electric-seed.png` | Gen 7 | 30×30 | 295 B |
+| ![electrium-z--held](held/electrium-z--held.png) | `held/electrium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![eviolite](held/eviolite.png) | `held/eviolite.png` | Gen 5 | 30×30 | 207 B |
+| ![exp-share](held/exp-share.png) | `held/exp-share.png` | Gen 1 | 30×30 | 339 B |
+| ![expert-belt](held/expert-belt.png) | `held/expert-belt.png` | Gen 4 | 30×30 | 262 B |
+| ![fairium-z--held](held/fairium-z--held.png) | `held/fairium-z--held.png` | Gen 7 | 30×30 | 172 B |
+| ![fairy-feather](held/fairy-feather.png) | `held/fairy-feather.png` | Gen 9 | 160×160 | 10101 B |
+| ![fairy-gem](held/fairy-gem.png) | `held/fairy-gem.png` | Gen 6 | 30×30 | 309 B |
+| ![fairy-memory](held/fairy-memory.png) | `held/fairy-memory.png` | Gen 7 | 30×30 | 321 B |
+| ![fighting-gem](held/fighting-gem.png) | `held/fighting-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![fighting-memory](held/fighting-memory.png) | `held/fighting-memory.png` | Gen 7 | 30×30 | 319 B |
+| ![fightinium-z--held](held/fightinium-z--held.png) | `held/fightinium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![fire-gem](held/fire-gem.png) | `held/fire-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![fire-memory](held/fire-memory.png) | `held/fire-memory.png` | Gen 7 | 30×30 | 320 B |
+| ![firium-z--held](held/firium-z--held.png) | `held/firium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![fist-plate](held/fist-plate.png) | `held/fist-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![flame-orb](held/flame-orb.png) | `held/flame-orb.png` | Gen 4 | 30×30 | 235 B |
+| ![flame-plate](held/flame-plate.png) | `held/flame-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![float-stone](held/float-stone.png) | `held/float-stone.png` | Gen 5 | 30×30 | 231 B |
+| ![flying-gem](held/flying-gem.png) | `held/flying-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![flying-memory](held/flying-memory.png) | `held/flying-memory.png` | Gen 7 | 30×30 | 321 B |
+| ![flyinium-z--held](held/flyinium-z--held.png) | `held/flyinium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![focus-band](held/focus-band.png) | `held/focus-band.png` | Gen 2 | 30×30 | 333 B |
+| ![full-incense](held/full-incense.png) | `held/full-incense.png` | Gen 4 | 30×30 | 313 B |
+| ![ganlon-berry](held/ganlon-berry.png) | `held/ganlon-berry.png` | Gen 3 | 30×30 | 294 B |
+| ![gentle-mint](held/gentle-mint.png) | `held/gentle-mint.png` | Gen 8 | 160×160 | 17538 B |
+| ![ghost-gem](held/ghost-gem.png) | `held/ghost-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![ghost-memory](held/ghost-memory.png) | `held/ghost-memory.png` | Gen 7 | 30×30 | 322 B |
+| ![ghostium-z--held](held/ghostium-z--held.png) | `held/ghostium-z--held.png` | Gen 7 | 30×30 | 172 B |
+| ![grass-gem](held/grass-gem.png) | `held/grass-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![grass-memory](held/grass-memory.png) | `held/grass-memory.png` | Gen 7 | 30×30 | 318 B |
+| ![grassium-z--held](held/grassium-z--held.png) | `held/grassium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![grassy-seed](held/grassy-seed.png) | `held/grassy-seed.png` | Gen 7 | 30×30 | 295 B |
+| ![green-scarf](held/green-scarf.png) | `held/green-scarf.png` | Gen 3 | 30×30 | 282 B |
+| ![grip-claw](held/grip-claw.png) | `held/grip-claw.png` | Gen 4 | 30×30 | 308 B |
+| ![griseous-orb](held/griseous-orb.png) | `held/griseous-orb.png` | Gen 4 | 30×30 | 330 B |
+| ![ground-gem](held/ground-gem.png) | `held/ground-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![ground-memory](held/ground-memory.png) | `held/ground-memory.png` | Gen 7 | 30×30 | 321 B |
+| ![groundium-z--held](held/groundium-z--held.png) | `held/groundium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![haban-berry](held/haban-berry.png) | `held/haban-berry.png` | Gen 4 | 30×30 | 291 B |
+| ![hasty-mint](held/hasty-mint.png) | `held/hasty-mint.png` | Gen 8 | 160×160 | 17599 B |
+| ![hearthflame-mask](held/hearthflame-mask.png) | `held/hearthflame-mask.png` | Gen 9 | 160×160 | 26358 B |
+| ![heat-rock](held/heat-rock.png) | `held/heat-rock.png` | Gen 4 | 30×30 | 335 B |
+| ![heavy-duty-boots](held/heavy-duty-boots.png) | `held/heavy-duty-boots.png` | Gen 8 | 64×64 | 1206 B |
+| ![ice-gem](held/ice-gem.png) | `held/ice-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![ice-memory](held/ice-memory.png) | `held/ice-memory.png` | Gen 7 | 30×30 | 314 B |
+| ![icicle-plate](held/icicle-plate.png) | `held/icicle-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![icium-z--held](held/icium-z--held.png) | `held/icium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![icy-rock](held/icy-rock.png) | `held/icy-rock.png` | Gen 4 | 30×30 | 319 B |
+| ![impish-mint](held/impish-mint.png) | `held/impish-mint.png` | Gen 8 | 160×160 | 17512 B |
+| ![incinium-z--held](held/incinium-z--held.png) | `held/incinium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![insect-plate](held/insect-plate.png) | `held/insect-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![iron-plate](held/iron-plate.png) | `held/iron-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![jolly-mint](held/jolly-mint.png) | `held/jolly-mint.png` | Gen 8 | 160×160 | 17599 B |
+| ![kasib-berry](held/kasib-berry.png) | `held/kasib-berry.png` | Gen 4 | 30×30 | 295 B |
+| ![kebia-berry](held/kebia-berry.png) | `held/kebia-berry.png` | Gen 4 | 30×30 | 294 B |
+| ![lagging-tail](held/lagging-tail.png) | `held/lagging-tail.png` | Gen 4 | 30×30 | 279 B |
+| ![lansat-berry](held/lansat-berry.png) | `held/lansat-berry.png` | Gen 3 | 30×30 | 304 B |
+| ![lax-incense](held/lax-incense.png) | `held/lax-incense.png` | Gen 3 | 30×30 | 305 B |
+| ![lax-mint](held/lax-mint.png) | `held/lax-mint.png` | Gen 8 | 160×160 | 17512 B |
+| ![legend-plate](held/legend-plate.png) | `held/legend-plate.png` | Gen 8 | 160×160 | 19784 B |
+| ![liechi-berry](held/liechi-berry.png) | `held/liechi-berry.png` | Gen 3 | 30×30 | 302 B |
+| ![light-ball](held/light-ball.png) | `held/light-ball.png` | Gen 2 | 30×30 | 232 B |
+| ![light-clay](held/light-clay.png) | `held/light-clay.png` | Gen 4 | 30×30 | 245 B |
+| ![loaded-dice](held/loaded-dice.png) | `held/loaded-dice.png` | Gen 9 | 160×160 | 16300 B |
+| ![lonely-mint](held/lonely-mint.png) | `held/lonely-mint.png` | Gen 8 | 160×160 | 17299 B |
+| ![luck-incense](held/luck-incense.png) | `held/luck-incense.png` | Gen 4 | 30×30 | 305 B |
+| ![lucky-punch](held/lucky-punch.png) | `held/lucky-punch.png` | Gen 2 | 30×30 | 271 B |
+| ![luminous-moss](held/luminous-moss.png) | `held/luminous-moss.png` | Gen 6 | 30×30 | 292 B |
+| ![lustrous-orb](held/lustrous-orb.png) | `held/lustrous-orb.png` | Gen 4 | 30×30 | 359 B |
+| ![macho-brace](held/macho-brace.png) | `held/macho-brace.png` | Gen 3 | 30×30 | 334 B |
+| ![marshadium-z--held](held/marshadium-z--held.png) | `held/marshadium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![meadow-plate](held/meadow-plate.png) | `held/meadow-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![mental-herb](held/mental-herb.png) | `held/mental-herb.png` | Gen 3 | 30×30 | 247 B |
+| ![metal-coat](held/metal-coat.png) | `held/metal-coat.png` | Gen 2 | 30×30 | 233 B |
+| ![metal-powder](held/metal-powder.png) | `held/metal-powder.png` | Gen 2 | 30×30 | 290 B |
+| ![metronome](held/metronome.png) | `held/metronome.png` | Gen 4 | 30×30 | 255 B |
+| ![mewnium-z--held](held/mewnium-z--held.png) | `held/mewnium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![micle-berry](held/micle-berry.png) | `held/micle-berry.png` | Gen 4 | 30×30 | 218 B |
+| ![mild-mint](held/mild-mint.png) | `held/mild-mint.png` | Gen 8 | 160×160 | 17409 B |
+| ![mind-plate](held/mind-plate.png) | `held/mind-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![mirror-herb](held/mirror-herb.png) | `held/mirror-herb.png` | Gen 9 | 160×160 | 21566 B |
+| ![misty-seed](held/misty-seed.png) | `held/misty-seed.png` | Gen 7 | 30×30 | 294 B |
+| ![modest-mint](held/modest-mint.png) | `held/modest-mint.png` | Gen 8 | 160×160 | 17409 B |
+| ![muscle-band](held/muscle-band.png) | `held/muscle-band.png` | Gen 4 | 30×30 | 315 B |
+| ![mystic-water](held/mystic-water.png) | `held/mystic-water.png` | Gen 2 | 30×30 | 235 B |
+| ![naive-mint](held/naive-mint.png) | `held/naive-mint.png` | Gen 8 | 160×160 | 17599 B |
+| ![naughty-mint](held/naughty-mint.png) | `held/naughty-mint.png` | Gen 8 | 160×160 | 17299 B |
+| ![normal-gem](held/normal-gem.png) | `held/normal-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![normalium-z--held](held/normalium-z--held.png) | `held/normalium-z--held.png` | Gen 7 | 30×30 | 175 B |
+| ![occa-berry](held/occa-berry.png) | `held/occa-berry.png` | Gen 4 | 30×30 | 252 B |
+| ![odd-incense](held/odd-incense.png) | `held/odd-incense.png` | Gen 4 | 30×30 | 295 B |
+| ![pass-orb](held/pass-orb.png) | `held/pass-orb.png` | Gen 5 | 30×30 | 191 B |
+| ![passho-berry](held/passho-berry.png) | `held/passho-berry.png` | Gen 4 | 30×30 | 272 B |
+| ![payapa-berry](held/payapa-berry.png) | `held/payapa-berry.png` | Gen 4 | 30×30 | 288 B |
+| ![petaya-berry](held/petaya-berry.png) | `held/petaya-berry.png` | Gen 3 | 30×30 | 329 B |
+| ![pikanium-z--held](held/pikanium-z--held.png) | `held/pikanium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![pikashunium-z--held](held/pikashunium-z--held.png) | `held/pikashunium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![pink-nectar](held/pink-nectar.png) | `held/pink-nectar.png` | Gen 7 | 30×30 | 276 B |
+| ![pink-scarf](held/pink-scarf.png) | `held/pink-scarf.png` | Gen 3 | 30×30 | 282 B |
+| ![pixie-plate](held/pixie-plate.png) | `held/pixie-plate.png` | Gen 6 | 30×30 | 241 B |
+| ![poison-barb](held/poison-barb.png) | `held/poison-barb.png` | Gen 2 | 30×30 | 213 B |
+| ![poison-gem](held/poison-gem.png) | `held/poison-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![poison-memory](held/poison-memory.png) | `held/poison-memory.png` | Gen 7 | 30×30 | 320 B |
+| ![poisonium-z--held](held/poisonium-z--held.png) | `held/poisonium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![power-anklet](held/power-anklet.png) | `held/power-anklet.png` | Gen 4 | 30×30 | 311 B |
+| ![power-belt](held/power-belt.png) | `held/power-belt.png` | Gen 4 | 30×30 | 311 B |
+| ![power-bracer](held/power-bracer.png) | `held/power-bracer.png` | Gen 4 | 30×30 | 296 B |
+| ![power-herb](held/power-herb.png) | `held/power-herb.png` | Gen 4 | 30×30 | 247 B |
+| ![power-lens](held/power-lens.png) | `held/power-lens.png` | Gen 4 | 30×30 | 333 B |
+| ![power-weight](held/power-weight.png) | `held/power-weight.png` | Gen 4 | 30×30 | 298 B |
+| ![primarium-z--held](held/primarium-z--held.png) | `held/primarium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![protective-pads](held/protective-pads.png) | `held/protective-pads.png` | Gen 7 | 30×30 | 326 B |
+| ![psychic-gem](held/psychic-gem.png) | `held/psychic-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![psychic-memory](held/psychic-memory.png) | `held/psychic-memory.png` | Gen 7 | 30×30 | 318 B |
+| ![psychic-seed](held/psychic-seed.png) | `held/psychic-seed.png` | Gen 7 | 30×30 | 294 B |
+| ![psychium-z--held](held/psychium-z--held.png) | `held/psychium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![punching-glove](held/punching-glove.png) | `held/punching-glove.png` | Gen 9 | 160×160 | 16347 B |
+| ![pure-incense](held/pure-incense.png) | `held/pure-incense.png` | Gen 4 | 30×30 | 304 B |
+| ![purple-nectar](held/purple-nectar.png) | `held/purple-nectar.png` | Gen 7 | 30×30 | 276 B |
+| ![quick-claw](held/quick-claw.png) | `held/quick-claw.png` | Gen 2 | 30×30 | 227 B |
+| ![quick-powder](held/quick-powder.png) | `held/quick-powder.png` | Gen 4 | 30×30 | 290 B |
+| ![quiet-mint](held/quiet-mint.png) | `held/quiet-mint.png` | Gen 8 | 160×160 | 17409 B |
+| ![rash-mint](held/rash-mint.png) | `held/rash-mint.png` | Gen 8 | 160×160 | 17409 B |
+| ![razor-claw](held/razor-claw.png) | `held/razor-claw.png` | Gen 4 | 30×30 | 253 B |
+| ![razor-fang](held/razor-fang.png) | `held/razor-fang.png` | Gen 4 | 30×30 | 236 B |
+| ![red-card](held/red-card.png) | `held/red-card.png` | Gen 5 | 30×30 | 186 B |
+| ![red-nectar](held/red-nectar.png) | `held/red-nectar.png` | Gen 7 | 30×30 | 279 B |
+| ![red-scarf](held/red-scarf.png) | `held/red-scarf.png` | Gen 3 | 30×30 | 282 B |
+| ![relaxed-mint](held/relaxed-mint.png) | `held/relaxed-mint.png` | Gen 8 | 160×160 | 17512 B |
+| ![rindo-berry](held/rindo-berry.png) | `held/rindo-berry.png` | Gen 4 | 30×30 | 244 B |
+| ![ring-target](held/ring-target.png) | `held/ring-target.png` | Gen 5 | 30×30 | 223 B |
+| ![rock-gem](held/rock-gem.png) | `held/rock-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![rock-incense](held/rock-incense.png) | `held/rock-incense.png` | Gen 4 | 30×30 | 292 B |
+| ![rock-memory](held/rock-memory.png) | `held/rock-memory.png` | Gen 7 | 30×30 | 314 B |
+| ![rockium-z--held](held/rockium-z--held.png) | `held/rockium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![rocky-helmet](held/rocky-helmet.png) | `held/rocky-helmet.png` | Gen 5 | 30×30 | 272 B |
+| ![room-service](held/room-service.png) | `held/room-service.png` | Gen 8 | 64×64 | 1012 B |
+| ![rose-incense](held/rose-incense.png) | `held/rose-incense.png` | Gen 4 | 30×30 | 315 B |
+| ![roseli-berry](held/roseli-berry.png) | `held/roseli-berry.png` | 未标注 | 30×30 | 277 B |
+| ![rusted-shield](held/rusted-shield.png) | `held/rusted-shield.png` | Gen 8 | 64×64 | 1121 B |
+| ![rusted-sword](held/rusted-sword.png) | `held/rusted-sword.png` | Gen 8 | 64×64 | 906 B |
+| ![safety-goggles](held/safety-goggles.png) | `held/safety-goggles.png` | Gen 6 | 30×30 | 289 B |
+| ![salac-berry](held/salac-berry.png) | `held/salac-berry.png` | Gen 3 | 30×30 | 297 B |
+| ![sassy-mint](held/sassy-mint.png) | `held/sassy-mint.png` | Gen 8 | 160×160 | 17538 B |
+| ![scope-lens](held/scope-lens.png) | `held/scope-lens.png` | Gen 2 | 30×30 | 361 B |
+| ![sea-incense](held/sea-incense.png) | `held/sea-incense.png` | Gen 3 | 30×30 | 293 B |
+| ![serious-mint](held/serious-mint.png) | `held/serious-mint.png` | Gen 8 | 160×160 | 17971 B |
+| ![sharp-beak](held/sharp-beak.png) | `held/sharp-beak.png` | Gen 2 | 30×30 | 269 B |
+| ![shed-shell](held/shed-shell.png) | `held/shed-shell.png` | Gen 4 | 30×30 | 274 B |
+| ![shell-bell](held/shell-bell.png) | `held/shell-bell.png` | Gen 3 | 30×30 | 318 B |
+| ![shock-drive](held/shock-drive.png) | `held/shock-drive.png` | Gen 5 | 30×30 | 227 B |
+| ![shuca-berry](held/shuca-berry.png) | `held/shuca-berry.png` | Gen 4 | 30×30 | 271 B |
+| ![silk-scarf](held/silk-scarf.png) | `held/silk-scarf.png` | Gen 2 | 30×30 | 316 B |
+| ![silver-powder](held/silver-powder.png) | `held/silver-powder.png` | Gen 2 | 30×30 | 243 B |
+| ![sky-plate](held/sky-plate.png) | `held/sky-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![smooth-rock](held/smooth-rock.png) | `held/smooth-rock.png` | Gen 4 | 30×30 | 335 B |
+| ![snorlium-z--held](held/snorlium-z--held.png) | `held/snorlium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![snowball](held/snowball.png) | `held/snowball.png` | Gen 6 | 30×30 | 219 B |
+| ![soft-sand](held/soft-sand.png) | `held/soft-sand.png` | Gen 2 | 30×30 | 278 B |
+| ![soothe-bell](held/soothe-bell.png) | `held/soothe-bell.png` | Gen 3 | 30×30 | 286 B |
+| ![soul-dew](held/soul-dew.png) | `held/soul-dew.png` | Gen 3 | 30×30 | 238 B |
+| ![spell-tag](held/spell-tag.png) | `held/spell-tag.png` | Gen 2 | 30×30 | 250 B |
+| ![splash-plate](held/splash-plate.png) | `held/splash-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![spooky-plate](held/spooky-plate.png) | `held/spooky-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![starf-berry](held/starf-berry.png) | `held/starf-berry.png` | Gen 3 | 30×30 | 292 B |
+| ![steel-gem](held/steel-gem.png) | `held/steel-gem.png` | Gen 5 | 30×30 | 241 B |
+| ![steel-memory](held/steel-memory.png) | `held/steel-memory.png` | Gen 7 | 30×30 | 320 B |
+| ![steelium-z--held](held/steelium-z--held.png) | `held/steelium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![stick](held/stick.png) | `held/stick.png` | Gen 2 | 30×30 | 238 B |
+| ![sticky-barb](held/sticky-barb.png) | `held/sticky-barb.png` | Gen 4 | 30×30 | 218 B |
+| ![stone-plate](held/stone-plate.png) | `held/stone-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![tanga-berry](held/tanga-berry.png) | `held/tanga-berry.png` | Gen 4 | 30×30 | 307 B |
+| ![tapunium-z--held](held/tapunium-z--held.png) | `held/tapunium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![terrain-extender](held/terrain-extender.png) | `held/terrain-extender.png` | Gen 7 | 30×30 | 302 B |
+| ![thick-club](held/thick-club.png) | `held/thick-club.png` | Gen 2 | 30×30 | 218 B |
+| ![throat-spray](held/throat-spray.png) | `held/throat-spray.png` | Gen 8 | 64×64 | 1029 B |
+| ![timid-mint](held/timid-mint.png) | `held/timid-mint.png` | Gen 8 | 160×160 | 17599 B |
+| ![toxic-orb](held/toxic-orb.png) | `held/toxic-orb.png` | Gen 4 | 30×30 | 249 B |
+| ![toxic-plate](held/toxic-plate.png) | `held/toxic-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![twisted-spoon](held/twisted-spoon.png) | `held/twisted-spoon.png` | Gen 2 | 30×30 | 223 B |
+| ![utility-umbrella](held/utility-umbrella.png) | `held/utility-umbrella.png` | Gen 8 | 64×64 | 1218 B |
+| ![wacan-berry](held/wacan-berry.png) | `held/wacan-berry.png` | Gen 4 | 30×30 | 267 B |
+| ![water-gem](held/water-gem.png) | `held/water-gem.png` | Gen 5 | 30×30 | 250 B |
+| ![water-memory](held/water-memory.png) | `held/water-memory.png` | Gen 7 | 30×30 | 315 B |
+| ![waterium-z--held](held/waterium-z--held.png) | `held/waterium-z--held.png` | Gen 7 | 30×30 | 168 B |
+| ![wave-incense](held/wave-incense.png) | `held/wave-incense.png` | Gen 4 | 30×30 | 287 B |
+| ![weakness-policy](held/weakness-policy.png) | `held/weakness-policy.png` | Gen 6 | 30×30 | 204 B |
+| ![wellspring-mask](held/wellspring-mask.png) | `held/wellspring-mask.png` | Gen 9 | 160×160 | 22880 B |
+| ![white-herb](held/white-herb.png) | `held/white-herb.png` | Gen 3 | 30×30 | 247 B |
+| ![wide-lens](held/wide-lens.png) | `held/wide-lens.png` | Gen 4 | 30×30 | 268 B |
+| ![wise-glasses](held/wise-glasses.png) | `held/wise-glasses.png` | Gen 4 | 30×30 | 223 B |
+| ![yache-berry](held/yache-berry.png) | `held/yache-berry.png` | Gen 4 | 30×30 | 283 B |
+| ![yellow-nectar](held/yellow-nectar.png) | `held/yellow-nectar.png` | Gen 7 | 30×30 | 276 B |
+| ![yellow-scarf](held/yellow-scarf.png) | `held/yellow-scarf.png` | Gen 3 | 30×30 | 282 B |
+| ![zap-plate](held/zap-plate.png) | `held/zap-plate.png` | Gen 4 | 30×30 | 241 B |
+| ![zoom-lens](held/zoom-lens.png) | `held/zoom-lens.png` | Gen 4 | 30×30 | 282 B |
 
-## 18 属性招式学习器 TMs（18）
+## treasures/ — 宝物 / 化石 / 碎片 / 糖果 Treasures, Fossils, Shards & Candies（447）
 
-| 图标 | 文件 | 尺寸 | 大小 |
-|---|---|---|---|
-| ![tm-normal](tm-normal.png) | `tm-normal.png` | 30×30 | 369 B |
-| ![tm-fire](tm-fire.png) | `tm-fire.png` | 30×30 | 375 B |
-| ![tm-water](tm-water.png) | `tm-water.png` | 30×30 | 372 B |
-| ![tm-grass](tm-grass.png) | `tm-grass.png` | 30×30 | 374 B |
-| ![tm-electric](tm-electric.png) | `tm-electric.png` | 30×30 | 339 B |
-| ![tm-ice](tm-ice.png) | `tm-ice.png` | 30×30 | 368 B |
-| ![tm-fighting](tm-fighting.png) | `tm-fighting.png` | 30×30 | 375 B |
-| ![tm-poison](tm-poison.png) | `tm-poison.png` | 30×30 | 376 B |
-| ![tm-ground](tm-ground.png) | `tm-ground.png` | 30×30 | 341 B |
-| ![tm-flying](tm-flying.png) | `tm-flying.png` | 30×30 | 355 B |
-| ![tm-psychic](tm-psychic.png) | `tm-psychic.png` | 30×30 | 374 B |
-| ![tm-bug](tm-bug.png) | `tm-bug.png` | 30×30 | 347 B |
-| ![tm-rock](tm-rock.png) | `tm-rock.png` | 30×30 | 333 B |
-| ![tm-ghost](tm-ghost.png) | `tm-ghost.png` | 30×30 | 340 B |
-| ![tm-dragon](tm-dragon.png) | `tm-dragon.png` | 30×30 | 373 B |
-| ![tm-dark](tm-dark.png) | `tm-dark.png` | 30×30 | 374 B |
-| ![tm-steel](tm-steel.png) | `tm-steel.png` | 30×30 | 341 B |
-| ![tm-fairy](tm-fairy.png) | `tm-fairy.png` | 30×30 | 342 B |
+| 图标 | 文件 | 首次出现世代 | 尺寸 | 大小 |
+|---|---|---|---|---|
+| ![abra-candy](treasures/abra-candy.png) | `treasures/abra-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![aerodactyl-candy](treasures/aerodactyl-candy.png) | `treasures/aerodactyl-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![armorite-ore](treasures/armorite-ore.png) | `treasures/armorite-ore.png` | Gen 8 | 64×64 | 1172 B |
+| ![articuno-candy](treasures/articuno-candy.png) | `treasures/articuno-candy.png` | Gen 7 | 32×32 | 437 B |
+| ![balm-mushroom](treasures/balm-mushroom.png) | `treasures/balm-mushroom.png` | Gen 5 | 30×30 | 248 B |
+| ![beach-glass](treasures/beach-glass.png) | `treasures/beach-glass.png` | Gen 7 | 32×32 | 502 B |
+| ![bellsprout-candy](treasures/bellsprout-candy.png) | `treasures/bellsprout-candy.png` | Gen 7 | 32×32 | 446 B |
+| ![big-bamboo-shoot](treasures/big-bamboo-shoot.png) | `treasures/big-bamboo-shoot.png` | Gen 9 | 160×160 | 18662 B |
+| ![big-mushroom](treasures/big-mushroom.png) | `treasures/big-mushroom.png` | Gen 2 | 30×30 | 262 B |
+| ![big-nugget](treasures/big-nugget.png) | `treasures/big-nugget.png` | Gen 5 | 30×30 | 254 B |
+| ![big-pearl](treasures/big-pearl.png) | `treasures/big-pearl.png` | Gen 2 | 30×30 | 284 B |
+| ![blue-shard](treasures/blue-shard.png) | `treasures/blue-shard.png` | Gen 3 | 30×30 | 173 B |
+| ![bottle-cap](treasures/bottle-cap.png) | `treasures/bottle-cap.png` | Gen 7 | 30×30 | 229 B |
+| ![bug-tera-shard](treasures/bug-tera-shard.png) | `treasures/bug-tera-shard.png` | Gen 9 | 160×160 | 20305 B |
+| ![bulbasaur-candy](treasures/bulbasaur-candy.png) | `treasures/bulbasaur-candy.png` | Gen 7 | 32×32 | 446 B |
+| ![caterpie-candy](treasures/caterpie-candy.png) | `treasures/caterpie-candy.png` | Gen 7 | 32×32 | 446 B |
+| ![chalky-stone](treasures/chalky-stone.png) | `treasures/chalky-stone.png` | Gen 7 | 32×32 | 370 B |
+| ![chansey-candy](treasures/chansey-candy.png) | `treasures/chansey-candy.png` | Gen 7 | 32×32 | 424 B |
+| ![charmander-candy](treasures/charmander-candy.png) | `treasures/charmander-candy.png` | Gen 7 | 32×32 | 433 B |
+| ![clefairy-candy](treasures/clefairy-candy.png) | `treasures/clefairy-candy.png` | Gen 7 | 32×32 | 424 B |
+| ![comet-shard](treasures/comet-shard.png) | `treasures/comet-shard.png` | Gen 5 | 30×30 | 226 B |
+| ![cubone-candy](treasures/cubone-candy.png) | `treasures/cubone-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![dark-tera-shard](treasures/dark-tera-shard.png) | `treasures/dark-tera-shard.png` | Gen 9 | 160×160 | 20126 B |
+| ![diglett-candy](treasures/diglett-candy.png) | `treasures/diglett-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![discount-coupon](treasures/discount-coupon.png) | `treasures/discount-coupon.png` | Gen 6 | 30×30 | 235 B |
+| ![ditto-candy](treasures/ditto-candy.png) | `treasures/ditto-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![doduo-candy](treasures/doduo-candy.png) | `treasures/doduo-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![dragon-tera-shard](treasures/dragon-tera-shard.png) | `treasures/dragon-tera-shard.png` | Gen 9 | 160×160 | 20183 B |
+| ![dratini-candy](treasures/dratini-candy.png) | `treasures/dratini-candy.png` | Gen 7 | 32×32 | 437 B |
+| ![drowzee-candy](treasures/drowzee-candy.png) | `treasures/drowzee-candy.png` | Gen 7 | 32×32 | 445 B |
+| ![dynamax-crystal-and15](treasures/dynamax-crystal-and15.png) | `treasures/dynamax-crystal-and15.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-and337](treasures/dynamax-crystal-and337.png) | `treasures/dynamax-crystal-and337.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-and390](treasures/dynamax-crystal-and390.png) | `treasures/dynamax-crystal-and390.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-and458](treasures/dynamax-crystal-and458.png) | `treasures/dynamax-crystal-and458.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-and603](treasures/dynamax-crystal-and603.png) | `treasures/dynamax-crystal-and603.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aql7235](treasures/dynamax-crystal-aql7235.png) | `treasures/dynamax-crystal-aql7235.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aql7525](treasures/dynamax-crystal-aql7525.png) | `treasures/dynamax-crystal-aql7525.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aql7557](treasures/dynamax-crystal-aql7557.png) | `treasures/dynamax-crystal-aql7557.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aql7595](treasures/dynamax-crystal-aql7595.png) | `treasures/dynamax-crystal-aql7595.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aql7602](treasures/dynamax-crystal-aql7602.png) | `treasures/dynamax-crystal-aql7602.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aqr7950](treasures/dynamax-crystal-aqr7950.png) | `treasures/dynamax-crystal-aqr7950.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aqr8232](treasures/dynamax-crystal-aqr8232.png) | `treasures/dynamax-crystal-aqr8232.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aqr8264](treasures/dynamax-crystal-aqr8264.png) | `treasures/dynamax-crystal-aqr8264.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aqr8414](treasures/dynamax-crystal-aqr8414.png) | `treasures/dynamax-crystal-aqr8414.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aqr8499](treasures/dynamax-crystal-aqr8499.png) | `treasures/dynamax-crystal-aqr8499.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aqr8518](treasures/dynamax-crystal-aqr8518.png) | `treasures/dynamax-crystal-aqr8518.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aqr8610](treasures/dynamax-crystal-aqr8610.png) | `treasures/dynamax-crystal-aqr8610.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aqr8709](treasures/dynamax-crystal-aqr8709.png) | `treasures/dynamax-crystal-aqr8709.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ara6585](treasures/dynamax-crystal-ara6585.png) | `treasures/dynamax-crystal-ara6585.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ari546](treasures/dynamax-crystal-ari546.png) | `treasures/dynamax-crystal-ari546.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ari553](treasures/dynamax-crystal-ari553.png) | `treasures/dynamax-crystal-ari553.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ari617](treasures/dynamax-crystal-ari617.png) | `treasures/dynamax-crystal-ari617.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ari951](treasures/dynamax-crystal-ari951.png) | `treasures/dynamax-crystal-ari951.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aur1577](treasures/dynamax-crystal-aur1577.png) | `treasures/dynamax-crystal-aur1577.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aur1605](treasures/dynamax-crystal-aur1605.png) | `treasures/dynamax-crystal-aur1605.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aur1612](treasures/dynamax-crystal-aur1612.png) | `treasures/dynamax-crystal-aur1612.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aur1641](treasures/dynamax-crystal-aur1641.png) | `treasures/dynamax-crystal-aur1641.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aur1708](treasures/dynamax-crystal-aur1708.png) | `treasures/dynamax-crystal-aur1708.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aur2088](treasures/dynamax-crystal-aur2088.png) | `treasures/dynamax-crystal-aur2088.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-aur2095](treasures/dynamax-crystal-aur2095.png) | `treasures/dynamax-crystal-aur2095.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-boo5235](treasures/dynamax-crystal-boo5235.png) | `treasures/dynamax-crystal-boo5235.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-boo5340](treasures/dynamax-crystal-boo5340.png) | `treasures/dynamax-crystal-boo5340.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-boo5351](treasures/dynamax-crystal-boo5351.png) | `treasures/dynamax-crystal-boo5351.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-boo5435](treasures/dynamax-crystal-boo5435.png) | `treasures/dynamax-crystal-boo5435.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-boo5506](treasures/dynamax-crystal-boo5506.png) | `treasures/dynamax-crystal-boo5506.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-boo5602](treasures/dynamax-crystal-boo5602.png) | `treasures/dynamax-crystal-boo5602.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-boo5733](treasures/dynamax-crystal-boo5733.png) | `treasures/dynamax-crystal-boo5733.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cap7754](treasures/dynamax-crystal-cap7754.png) | `treasures/dynamax-crystal-cap7754.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cap7773](treasures/dynamax-crystal-cap7773.png) | `treasures/dynamax-crystal-cap7773.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cap7776](treasures/dynamax-crystal-cap7776.png) | `treasures/dynamax-crystal-cap7776.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cap8278](treasures/dynamax-crystal-cap8278.png) | `treasures/dynamax-crystal-cap8278.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cap8322](treasures/dynamax-crystal-cap8322.png) | `treasures/dynamax-crystal-cap8322.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-car2326](treasures/dynamax-crystal-car2326.png) | `treasures/dynamax-crystal-car2326.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-car3307](treasures/dynamax-crystal-car3307.png) | `treasures/dynamax-crystal-car3307.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-car3685](treasures/dynamax-crystal-car3685.png) | `treasures/dynamax-crystal-car3685.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-car3699](treasures/dynamax-crystal-car3699.png) | `treasures/dynamax-crystal-car3699.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cas153](treasures/dynamax-crystal-cas153.png) | `treasures/dynamax-crystal-cas153.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cas168](treasures/dynamax-crystal-cas168.png) | `treasures/dynamax-crystal-cas168.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cas21](treasures/dynamax-crystal-cas21.png) | `treasures/dynamax-crystal-cas21.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cas219](treasures/dynamax-crystal-cas219.png) | `treasures/dynamax-crystal-cas219.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cas265](treasures/dynamax-crystal-cas265.png) | `treasures/dynamax-crystal-cas265.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cas403](treasures/dynamax-crystal-cas403.png) | `treasures/dynamax-crystal-cas403.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cas542](treasures/dynamax-crystal-cas542.png) | `treasures/dynamax-crystal-cas542.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cen5267](treasures/dynamax-crystal-cen5267.png) | `treasures/dynamax-crystal-cen5267.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cen5288](treasures/dynamax-crystal-cen5288.png) | `treasures/dynamax-crystal-cen5288.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cen5459](treasures/dynamax-crystal-cen5459.png) | `treasures/dynamax-crystal-cen5459.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cen5460](treasures/dynamax-crystal-cen5460.png) | `treasures/dynamax-crystal-cen5460.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cen551](treasures/dynamax-crystal-cen551.png) | `treasures/dynamax-crystal-cen551.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cep8162](treasures/dynamax-crystal-cep8162.png) | `treasures/dynamax-crystal-cep8162.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cep8238](treasures/dynamax-crystal-cep8238.png) | `treasures/dynamax-crystal-cep8238.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cep8417](treasures/dynamax-crystal-cep8417.png) | `treasures/dynamax-crystal-cep8417.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cep8974](treasures/dynamax-crystal-cep8974.png) | `treasures/dynamax-crystal-cep8974.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cet188](treasures/dynamax-crystal-cet188.png) | `treasures/dynamax-crystal-cet188.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cet539](treasures/dynamax-crystal-cet539.png) | `treasures/dynamax-crystal-cet539.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cet681](treasures/dynamax-crystal-cet681.png) | `treasures/dynamax-crystal-cet681.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cet804](treasures/dynamax-crystal-cet804.png) | `treasures/dynamax-crystal-cet804.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cet911](treasures/dynamax-crystal-cet911.png) | `treasures/dynamax-crystal-cet911.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cma2282](treasures/dynamax-crystal-cma2282.png) | `treasures/dynamax-crystal-cma2282.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cma2294](treasures/dynamax-crystal-cma2294.png) | `treasures/dynamax-crystal-cma2294.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cma2491](treasures/dynamax-crystal-cma2491.png) | `treasures/dynamax-crystal-cma2491.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cma2618](treasures/dynamax-crystal-cma2618.png) | `treasures/dynamax-crystal-cma2618.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cma2646](treasures/dynamax-crystal-cma2646.png) | `treasures/dynamax-crystal-cma2646.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cma2657](treasures/dynamax-crystal-cma2657.png) | `treasures/dynamax-crystal-cma2657.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cma2693](treasures/dynamax-crystal-cma2693.png) | `treasures/dynamax-crystal-cma2693.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cma2827](treasures/dynamax-crystal-cma2827.png) | `treasures/dynamax-crystal-cma2827.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cmi2845](treasures/dynamax-crystal-cmi2845.png) | `treasures/dynamax-crystal-cmi2845.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cmi2943](treasures/dynamax-crystal-cmi2943.png) | `treasures/dynamax-crystal-cmi2943.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cnc3208](treasures/dynamax-crystal-cnc3208.png) | `treasures/dynamax-crystal-cnc3208.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cnc3249](treasures/dynamax-crystal-cnc3249.png) | `treasures/dynamax-crystal-cnc3249.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cnc3268](treasures/dynamax-crystal-cnc3268.png) | `treasures/dynamax-crystal-cnc3268.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cnc3429](treasures/dynamax-crystal-cnc3429.png) | `treasures/dynamax-crystal-cnc3429.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cnc3449](treasures/dynamax-crystal-cnc3449.png) | `treasures/dynamax-crystal-cnc3449.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cnc3461](treasures/dynamax-crystal-cnc3461.png) | `treasures/dynamax-crystal-cnc3461.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cnc3572](treasures/dynamax-crystal-cnc3572.png) | `treasures/dynamax-crystal-cnc3572.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cnc3627](treasures/dynamax-crystal-cnc3627.png) | `treasures/dynamax-crystal-cnc3627.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-col1956](treasures/dynamax-crystal-col1956.png) | `treasures/dynamax-crystal-col1956.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-col2040](treasures/dynamax-crystal-col2040.png) | `treasures/dynamax-crystal-col2040.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-col2177](treasures/dynamax-crystal-col2177.png) | `treasures/dynamax-crystal-col2177.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-com4968](treasures/dynamax-crystal-com4968.png) | `treasures/dynamax-crystal-com4968.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-crt4287](treasures/dynamax-crystal-crt4287.png) | `treasures/dynamax-crystal-crt4287.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cru4656](treasures/dynamax-crystal-cru4656.png) | `treasures/dynamax-crystal-cru4656.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cru4700](treasures/dynamax-crystal-cru4700.png) | `treasures/dynamax-crystal-cru4700.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cru4730](treasures/dynamax-crystal-cru4730.png) | `treasures/dynamax-crystal-cru4730.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cru4763](treasures/dynamax-crystal-cru4763.png) | `treasures/dynamax-crystal-cru4763.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cru4853](treasures/dynamax-crystal-cru4853.png) | `treasures/dynamax-crystal-cru4853.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-crv4623](treasures/dynamax-crystal-crv4623.png) | `treasures/dynamax-crystal-crv4623.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-crv4662](treasures/dynamax-crystal-crv4662.png) | `treasures/dynamax-crystal-crv4662.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-crv4757](treasures/dynamax-crystal-crv4757.png) | `treasures/dynamax-crystal-crv4757.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-crv4786](treasures/dynamax-crystal-crv4786.png) | `treasures/dynamax-crystal-crv4786.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cvn4785](treasures/dynamax-crystal-cvn4785.png) | `treasures/dynamax-crystal-cvn4785.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cvn4846](treasures/dynamax-crystal-cvn4846.png) | `treasures/dynamax-crystal-cvn4846.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cvn4915](treasures/dynamax-crystal-cvn4915.png) | `treasures/dynamax-crystal-cvn4915.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cyg7417](treasures/dynamax-crystal-cyg7417.png) | `treasures/dynamax-crystal-cyg7417.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cyg7528](treasures/dynamax-crystal-cyg7528.png) | `treasures/dynamax-crystal-cyg7528.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cyg7796](treasures/dynamax-crystal-cyg7796.png) | `treasures/dynamax-crystal-cyg7796.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cyg7924](treasures/dynamax-crystal-cyg7924.png) | `treasures/dynamax-crystal-cyg7924.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cyg7949](treasures/dynamax-crystal-cyg7949.png) | `treasures/dynamax-crystal-cyg7949.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-cyg8301](treasures/dynamax-crystal-cyg8301.png) | `treasures/dynamax-crystal-cyg8301.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-del7852](treasures/dynamax-crystal-del7852.png) | `treasures/dynamax-crystal-del7852.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-del7882](treasures/dynamax-crystal-del7882.png) | `treasures/dynamax-crystal-del7882.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-del7906](treasures/dynamax-crystal-del7906.png) | `treasures/dynamax-crystal-del7906.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra4434](treasures/dynamax-crystal-dra4434.png) | `treasures/dynamax-crystal-dra4434.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra5291](treasures/dynamax-crystal-dra5291.png) | `treasures/dynamax-crystal-dra5291.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra5744](treasures/dynamax-crystal-dra5744.png) | `treasures/dynamax-crystal-dra5744.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra6132](treasures/dynamax-crystal-dra6132.png) | `treasures/dynamax-crystal-dra6132.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra6370](treasures/dynamax-crystal-dra6370.png) | `treasures/dynamax-crystal-dra6370.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra6396](treasures/dynamax-crystal-dra6396.png) | `treasures/dynamax-crystal-dra6396.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra6536](treasures/dynamax-crystal-dra6536.png) | `treasures/dynamax-crystal-dra6536.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra6636](treasures/dynamax-crystal-dra6636.png) | `treasures/dynamax-crystal-dra6636.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra6688](treasures/dynamax-crystal-dra6688.png) | `treasures/dynamax-crystal-dra6688.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra6705](treasures/dynamax-crystal-dra6705.png) | `treasures/dynamax-crystal-dra6705.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra7310](treasures/dynamax-crystal-dra7310.png) | `treasures/dynamax-crystal-dra7310.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-dra7462](treasures/dynamax-crystal-dra7462.png) | `treasures/dynamax-crystal-dra7462.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-equ8131](treasures/dynamax-crystal-equ8131.png) | `treasures/dynamax-crystal-equ8131.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri1084](treasures/dynamax-crystal-eri1084.png) | `treasures/dynamax-crystal-eri1084.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri1231](treasures/dynamax-crystal-eri1231.png) | `treasures/dynamax-crystal-eri1231.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri1298](treasures/dynamax-crystal-eri1298.png) | `treasures/dynamax-crystal-eri1298.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri1325](treasures/dynamax-crystal-eri1325.png) | `treasures/dynamax-crystal-eri1325.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri1393](treasures/dynamax-crystal-eri1393.png) | `treasures/dynamax-crystal-eri1393.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri1464](treasures/dynamax-crystal-eri1464.png) | `treasures/dynamax-crystal-eri1464.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri1666](treasures/dynamax-crystal-eri1666.png) | `treasures/dynamax-crystal-eri1666.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri472](treasures/dynamax-crystal-eri472.png) | `treasures/dynamax-crystal-eri472.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri850](treasures/dynamax-crystal-eri850.png) | `treasures/dynamax-crystal-eri850.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri874](treasures/dynamax-crystal-eri874.png) | `treasures/dynamax-crystal-eri874.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri897](treasures/dynamax-crystal-eri897.png) | `treasures/dynamax-crystal-eri897.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-eri984](treasures/dynamax-crystal-eri984.png) | `treasures/dynamax-crystal-eri984.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gem2216](treasures/dynamax-crystal-gem2216.png) | `treasures/dynamax-crystal-gem2216.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gem2286](treasures/dynamax-crystal-gem2286.png) | `treasures/dynamax-crystal-gem2286.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gem2421](treasures/dynamax-crystal-gem2421.png) | `treasures/dynamax-crystal-gem2421.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gem2473](treasures/dynamax-crystal-gem2473.png) | `treasures/dynamax-crystal-gem2473.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gem2484](treasures/dynamax-crystal-gem2484.png) | `treasures/dynamax-crystal-gem2484.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gem2650](treasures/dynamax-crystal-gem2650.png) | `treasures/dynamax-crystal-gem2650.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gem2777](treasures/dynamax-crystal-gem2777.png) | `treasures/dynamax-crystal-gem2777.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gem2891](treasures/dynamax-crystal-gem2891.png) | `treasures/dynamax-crystal-gem2891.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gem2930](treasures/dynamax-crystal-gem2930.png) | `treasures/dynamax-crystal-gem2930.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gem2990](treasures/dynamax-crystal-gem2990.png) | `treasures/dynamax-crystal-gem2990.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gru8353](treasures/dynamax-crystal-gru8353.png) | `treasures/dynamax-crystal-gru8353.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gru8425](treasures/dynamax-crystal-gru8425.png) | `treasures/dynamax-crystal-gru8425.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-gru8636](treasures/dynamax-crystal-gru8636.png) | `treasures/dynamax-crystal-gru8636.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-her6008](treasures/dynamax-crystal-her6008.png) | `treasures/dynamax-crystal-her6008.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-her6117](treasures/dynamax-crystal-her6117.png) | `treasures/dynamax-crystal-her6117.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-her6148](treasures/dynamax-crystal-her6148.png) | `treasures/dynamax-crystal-her6148.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-her6406](treasures/dynamax-crystal-her6406.png) | `treasures/dynamax-crystal-her6406.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-her6410](treasures/dynamax-crystal-her6410.png) | `treasures/dynamax-crystal-her6410.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-her6526](treasures/dynamax-crystal-her6526.png) | `treasures/dynamax-crystal-her6526.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-hya3418](treasures/dynamax-crystal-hya3418.png) | `treasures/dynamax-crystal-hya3418.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-hya3482](treasures/dynamax-crystal-hya3482.png) | `treasures/dynamax-crystal-hya3482.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-hya3748](treasures/dynamax-crystal-hya3748.png) | `treasures/dynamax-crystal-hya3748.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-hya3845](treasures/dynamax-crystal-hya3845.png) | `treasures/dynamax-crystal-hya3845.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-hya3903](treasures/dynamax-crystal-hya3903.png) | `treasures/dynamax-crystal-hya3903.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-leo3773](treasures/dynamax-crystal-leo3773.png) | `treasures/dynamax-crystal-leo3773.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-leo3852](treasures/dynamax-crystal-leo3852.png) | `treasures/dynamax-crystal-leo3852.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-leo3905](treasures/dynamax-crystal-leo3905.png) | `treasures/dynamax-crystal-leo3905.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-leo3982](treasures/dynamax-crystal-leo3982.png) | `treasures/dynamax-crystal-leo3982.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-leo4031](treasures/dynamax-crystal-leo4031.png) | `treasures/dynamax-crystal-leo4031.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-leo4057](treasures/dynamax-crystal-leo4057.png) | `treasures/dynamax-crystal-leo4057.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-leo4357](treasures/dynamax-crystal-leo4357.png) | `treasures/dynamax-crystal-leo4357.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-leo4359](treasures/dynamax-crystal-leo4359.png) | `treasures/dynamax-crystal-leo4359.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-leo4534](treasures/dynamax-crystal-leo4534.png) | `treasures/dynamax-crystal-leo4534.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-lep1829](treasures/dynamax-crystal-lep1829.png) | `treasures/dynamax-crystal-lep1829.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-lep1865](treasures/dynamax-crystal-lep1865.png) | `treasures/dynamax-crystal-lep1865.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-lib5531](treasures/dynamax-crystal-lib5531.png) | `treasures/dynamax-crystal-lib5531.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-lib5603](treasures/dynamax-crystal-lib5603.png) | `treasures/dynamax-crystal-lib5603.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-lib5685](treasures/dynamax-crystal-lib5685.png) | `treasures/dynamax-crystal-lib5685.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-lib5787](treasures/dynamax-crystal-lib5787.png) | `treasures/dynamax-crystal-lib5787.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-lyr7001](treasures/dynamax-crystal-lyr7001.png) | `treasures/dynamax-crystal-lyr7001.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-lyr7106](treasures/dynamax-crystal-lyr7106.png) | `treasures/dynamax-crystal-lyr7106.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-lyr7178](treasures/dynamax-crystal-lyr7178.png) | `treasures/dynamax-crystal-lyr7178.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-lyr7298](treasures/dynamax-crystal-lyr7298.png) | `treasures/dynamax-crystal-lyr7298.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-oct7228](treasures/dynamax-crystal-oct7228.png) | `treasures/dynamax-crystal-oct7228.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-oph6056](treasures/dynamax-crystal-oph6056.png) | `treasures/dynamax-crystal-oph6056.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-oph6075](treasures/dynamax-crystal-oph6075.png) | `treasures/dynamax-crystal-oph6075.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-oph6149](treasures/dynamax-crystal-oph6149.png) | `treasures/dynamax-crystal-oph6149.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-oph6378](treasures/dynamax-crystal-oph6378.png) | `treasures/dynamax-crystal-oph6378.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-oph6556](treasures/dynamax-crystal-oph6556.png) | `treasures/dynamax-crystal-oph6556.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-oph6603](treasures/dynamax-crystal-oph6603.png) | `treasures/dynamax-crystal-oph6603.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ori1543](treasures/dynamax-crystal-ori1543.png) | `treasures/dynamax-crystal-ori1543.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ori1713](treasures/dynamax-crystal-ori1713.png) | `treasures/dynamax-crystal-ori1713.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ori1790](treasures/dynamax-crystal-ori1790.png) | `treasures/dynamax-crystal-ori1790.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ori1852](treasures/dynamax-crystal-ori1852.png) | `treasures/dynamax-crystal-ori1852.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ori1879](treasures/dynamax-crystal-ori1879.png) | `treasures/dynamax-crystal-ori1879.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ori1899](treasures/dynamax-crystal-ori1899.png) | `treasures/dynamax-crystal-ori1899.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ori1903](treasures/dynamax-crystal-ori1903.png) | `treasures/dynamax-crystal-ori1903.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ori1948](treasures/dynamax-crystal-ori1948.png) | `treasures/dynamax-crystal-ori1948.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ori2004](treasures/dynamax-crystal-ori2004.png) | `treasures/dynamax-crystal-ori2004.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ori2061](treasures/dynamax-crystal-ori2061.png) | `treasures/dynamax-crystal-ori2061.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-pav7790](treasures/dynamax-crystal-pav7790.png) | `treasures/dynamax-crystal-pav7790.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-peg39](treasures/dynamax-crystal-peg39.png) | `treasures/dynamax-crystal-peg39.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-peg8308](treasures/dynamax-crystal-peg8308.png) | `treasures/dynamax-crystal-peg8308.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-peg8450](treasures/dynamax-crystal-peg8450.png) | `treasures/dynamax-crystal-peg8450.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-peg8634](treasures/dynamax-crystal-peg8634.png) | `treasures/dynamax-crystal-peg8634.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-peg8650](treasures/dynamax-crystal-peg8650.png) | `treasures/dynamax-crystal-peg8650.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-peg8684](treasures/dynamax-crystal-peg8684.png) | `treasures/dynamax-crystal-peg8684.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-peg8775](treasures/dynamax-crystal-peg8775.png) | `treasures/dynamax-crystal-peg8775.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-peg8781](treasures/dynamax-crystal-peg8781.png) | `treasures/dynamax-crystal-peg8781.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-peg8880](treasures/dynamax-crystal-peg8880.png) | `treasures/dynamax-crystal-peg8880.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-peg8905](treasures/dynamax-crystal-peg8905.png) | `treasures/dynamax-crystal-peg8905.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-per1017](treasures/dynamax-crystal-per1017.png) | `treasures/dynamax-crystal-per1017.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-per1131](treasures/dynamax-crystal-per1131.png) | `treasures/dynamax-crystal-per1131.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-per1228](treasures/dynamax-crystal-per1228.png) | `treasures/dynamax-crystal-per1228.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-per834](treasures/dynamax-crystal-per834.png) | `treasures/dynamax-crystal-per834.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-per936](treasures/dynamax-crystal-per936.png) | `treasures/dynamax-crystal-per936.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-per941](treasures/dynamax-crystal-per941.png) | `treasures/dynamax-crystal-per941.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-phe338](treasures/dynamax-crystal-phe338.png) | `treasures/dynamax-crystal-phe338.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-phe99](treasures/dynamax-crystal-phe99.png) | `treasures/dynamax-crystal-phe99.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-psa8728](treasures/dynamax-crystal-psa8728.png) | `treasures/dynamax-crystal-psa8728.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-psc361](treasures/dynamax-crystal-psc361.png) | `treasures/dynamax-crystal-psc361.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-psc437](treasures/dynamax-crystal-psc437.png) | `treasures/dynamax-crystal-psc437.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-psc510](treasures/dynamax-crystal-psc510.png) | `treasures/dynamax-crystal-psc510.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-psc596](treasures/dynamax-crystal-psc596.png) | `treasures/dynamax-crystal-psc596.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-psc8773](treasures/dynamax-crystal-psc8773.png) | `treasures/dynamax-crystal-psc8773.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-pup3045](treasures/dynamax-crystal-pup3045.png) | `treasures/dynamax-crystal-pup3045.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-pup3165](treasures/dynamax-crystal-pup3165.png) | `treasures/dynamax-crystal-pup3165.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-pup3185](treasures/dynamax-crystal-pup3185.png) | `treasures/dynamax-crystal-pup3185.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco5928](treasures/dynamax-crystal-sco5928.png) | `treasures/dynamax-crystal-sco5928.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco5944](treasures/dynamax-crystal-sco5944.png) | `treasures/dynamax-crystal-sco5944.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco5953](treasures/dynamax-crystal-sco5953.png) | `treasures/dynamax-crystal-sco5953.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco5984](treasures/dynamax-crystal-sco5984.png) | `treasures/dynamax-crystal-sco5984.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco6027](treasures/dynamax-crystal-sco6027.png) | `treasures/dynamax-crystal-sco6027.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco6084](treasures/dynamax-crystal-sco6084.png) | `treasures/dynamax-crystal-sco6084.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco6134](treasures/dynamax-crystal-sco6134.png) | `treasures/dynamax-crystal-sco6134.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco6165](treasures/dynamax-crystal-sco6165.png) | `treasures/dynamax-crystal-sco6165.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco6241](treasures/dynamax-crystal-sco6241.png) | `treasures/dynamax-crystal-sco6241.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco6247](treasures/dynamax-crystal-sco6247.png) | `treasures/dynamax-crystal-sco6247.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco6252](treasures/dynamax-crystal-sco6252.png) | `treasures/dynamax-crystal-sco6252.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco6508](treasures/dynamax-crystal-sco6508.png) | `treasures/dynamax-crystal-sco6508.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco6527](treasures/dynamax-crystal-sco6527.png) | `treasures/dynamax-crystal-sco6527.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco6553](treasures/dynamax-crystal-sco6553.png) | `treasures/dynamax-crystal-sco6553.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sco6630](treasures/dynamax-crystal-sco6630.png) | `treasures/dynamax-crystal-sco6630.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ser5854](treasures/dynamax-crystal-ser5854.png) | `treasures/dynamax-crystal-ser5854.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ser5879](treasures/dynamax-crystal-ser5879.png) | `treasures/dynamax-crystal-ser5879.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-ser7141](treasures/dynamax-crystal-ser7141.png) | `treasures/dynamax-crystal-ser7141.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sge7479](treasures/dynamax-crystal-sge7479.png) | `treasures/dynamax-crystal-sge7479.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr6746](treasures/dynamax-crystal-sgr6746.png) | `treasures/dynamax-crystal-sgr6746.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr6812](treasures/dynamax-crystal-sgr6812.png) | `treasures/dynamax-crystal-sgr6812.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr6859](treasures/dynamax-crystal-sgr6859.png) | `treasures/dynamax-crystal-sgr6859.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr6879](treasures/dynamax-crystal-sgr6879.png) | `treasures/dynamax-crystal-sgr6879.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr6913](treasures/dynamax-crystal-sgr6913.png) | `treasures/dynamax-crystal-sgr6913.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr7116](treasures/dynamax-crystal-sgr7116.png) | `treasures/dynamax-crystal-sgr7116.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr7121](treasures/dynamax-crystal-sgr7121.png) | `treasures/dynamax-crystal-sgr7121.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr7194](treasures/dynamax-crystal-sgr7194.png) | `treasures/dynamax-crystal-sgr7194.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr7264](treasures/dynamax-crystal-sgr7264.png) | `treasures/dynamax-crystal-sgr7264.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr7337](treasures/dynamax-crystal-sgr7337.png) | `treasures/dynamax-crystal-sgr7337.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr7343](treasures/dynamax-crystal-sgr7343.png) | `treasures/dynamax-crystal-sgr7343.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr7348](treasures/dynamax-crystal-sgr7348.png) | `treasures/dynamax-crystal-sgr7348.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-sgr7597](treasures/dynamax-crystal-sgr7597.png) | `treasures/dynamax-crystal-sgr7597.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-tau1165](treasures/dynamax-crystal-tau1165.png) | `treasures/dynamax-crystal-tau1165.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-tau1346](treasures/dynamax-crystal-tau1346.png) | `treasures/dynamax-crystal-tau1346.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-tau1373](treasures/dynamax-crystal-tau1373.png) | `treasures/dynamax-crystal-tau1373.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-tau1409](treasures/dynamax-crystal-tau1409.png) | `treasures/dynamax-crystal-tau1409.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-tau1412](treasures/dynamax-crystal-tau1412.png) | `treasures/dynamax-crystal-tau1412.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-tau1457](treasures/dynamax-crystal-tau1457.png) | `treasures/dynamax-crystal-tau1457.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-tau1791](treasures/dynamax-crystal-tau1791.png) | `treasures/dynamax-crystal-tau1791.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-tau1910](treasures/dynamax-crystal-tau1910.png) | `treasures/dynamax-crystal-tau1910.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-tra6217](treasures/dynamax-crystal-tra6217.png) | `treasures/dynamax-crystal-tra6217.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-tri544](treasures/dynamax-crystal-tri544.png) | `treasures/dynamax-crystal-tri544.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma3323](treasures/dynamax-crystal-uma3323.png) | `treasures/dynamax-crystal-uma3323.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma3569](treasures/dynamax-crystal-uma3569.png) | `treasures/dynamax-crystal-uma3569.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma3594](treasures/dynamax-crystal-uma3594.png) | `treasures/dynamax-crystal-uma3594.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma4033](treasures/dynamax-crystal-uma4033.png) | `treasures/dynamax-crystal-uma4033.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma4069](treasures/dynamax-crystal-uma4069.png) | `treasures/dynamax-crystal-uma4069.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma4295](treasures/dynamax-crystal-uma4295.png) | `treasures/dynamax-crystal-uma4295.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma4301](treasures/dynamax-crystal-uma4301.png) | `treasures/dynamax-crystal-uma4301.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma4375](treasures/dynamax-crystal-uma4375.png) | `treasures/dynamax-crystal-uma4375.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma4377](treasures/dynamax-crystal-uma4377.png) | `treasures/dynamax-crystal-uma4377.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma4518](treasures/dynamax-crystal-uma4518.png) | `treasures/dynamax-crystal-uma4518.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma4554](treasures/dynamax-crystal-uma4554.png) | `treasures/dynamax-crystal-uma4554.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma4660](treasures/dynamax-crystal-uma4660.png) | `treasures/dynamax-crystal-uma4660.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma4905](treasures/dynamax-crystal-uma4905.png) | `treasures/dynamax-crystal-uma4905.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma5054](treasures/dynamax-crystal-uma5054.png) | `treasures/dynamax-crystal-uma5054.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-uma5191](treasures/dynamax-crystal-uma5191.png) | `treasures/dynamax-crystal-uma5191.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-umi424](treasures/dynamax-crystal-umi424.png) | `treasures/dynamax-crystal-umi424.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-umi5563](treasures/dynamax-crystal-umi5563.png) | `treasures/dynamax-crystal-umi5563.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-umi5735](treasures/dynamax-crystal-umi5735.png) | `treasures/dynamax-crystal-umi5735.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-umi6789](treasures/dynamax-crystal-umi6789.png) | `treasures/dynamax-crystal-umi6789.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vel3485](treasures/dynamax-crystal-vel3485.png) | `treasures/dynamax-crystal-vel3485.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vel3634](treasures/dynamax-crystal-vel3634.png) | `treasures/dynamax-crystal-vel3634.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vel3734](treasures/dynamax-crystal-vel3734.png) | `treasures/dynamax-crystal-vel3734.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vir4540](treasures/dynamax-crystal-vir4540.png) | `treasures/dynamax-crystal-vir4540.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vir4689](treasures/dynamax-crystal-vir4689.png) | `treasures/dynamax-crystal-vir4689.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vir4825](treasures/dynamax-crystal-vir4825.png) | `treasures/dynamax-crystal-vir4825.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vir4910](treasures/dynamax-crystal-vir4910.png) | `treasures/dynamax-crystal-vir4910.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vir4932](treasures/dynamax-crystal-vir4932.png) | `treasures/dynamax-crystal-vir4932.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vir5056](treasures/dynamax-crystal-vir5056.png) | `treasures/dynamax-crystal-vir5056.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vir5107](treasures/dynamax-crystal-vir5107.png) | `treasures/dynamax-crystal-vir5107.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vir5315](treasures/dynamax-crystal-vir5315.png) | `treasures/dynamax-crystal-vir5315.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vir5338](treasures/dynamax-crystal-vir5338.png) | `treasures/dynamax-crystal-vir5338.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vir5359](treasures/dynamax-crystal-vir5359.png) | `treasures/dynamax-crystal-vir5359.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vir5409](treasures/dynamax-crystal-vir5409.png) | `treasures/dynamax-crystal-vir5409.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynamax-crystal-vul7405](treasures/dynamax-crystal-vul7405.png) | `treasures/dynamax-crystal-vul7405.png` | Gen 8 | 64×64 | 1067 B |
+| ![dynite-ore](treasures/dynite-ore.png) | `treasures/dynite-ore.png` | Gen 8 | 64×64 | 1582 B |
+| ![eevee-candy](treasures/eevee-candy.png) | `treasures/eevee-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![ekans-candy](treasures/ekans-candy.png) | `treasures/ekans-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![electabuzz-candy](treasures/electabuzz-candy.png) | `treasures/electabuzz-candy.png` | Gen 7 | 32×32 | 445 B |
+| ![electric-tera-shard](treasures/electric-tera-shard.png) | `treasures/electric-tera-shard.png` | Gen 9 | 160×160 | 19342 B |
+| ![exeggcute-candy](treasures/exeggcute-candy.png) | `treasures/exeggcute-candy.png` | Gen 7 | 32×32 | 424 B |
+| ![fairy-tera-shard](treasures/fairy-tera-shard.png) | `treasures/fairy-tera-shard.png` | Gen 9 | 160×160 | 19653 B |
+| ![farfetchd-candy](treasures/farfetchd-candy.png) | `treasures/farfetchd-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![fighting-tera-shard](treasures/fighting-tera-shard.png) | `treasures/fighting-tera-shard.png` | Gen 9 | 160×160 | 19264 B |
+| ![fire-tera-shard](treasures/fire-tera-shard.png) | `treasures/fire-tera-shard.png` | Gen 9 | 160×160 | 19840 B |
+| ![flying-tera-shard](treasures/flying-tera-shard.png) | `treasures/flying-tera-shard.png` | Gen 9 | 160×160 | 19407 B |
+| ![galarica-cuff](treasures/galarica-cuff.png) | `treasures/galarica-cuff.png` | Gen 8 | 64×64 | 2048 B |
+| ![galarica-twig](treasures/galarica-twig.png) | `treasures/galarica-twig.png` | Gen 8 | 64×64 | 2161 B |
+| ![galarica-wreath](treasures/galarica-wreath.png) | `treasures/galarica-wreath.png` | Gen 8 | 64×64 | 2199 B |
+| ![gastly-candy](treasures/gastly-candy.png) | `treasures/gastly-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![geodude-candy](treasures/geodude-candy.png) | `treasures/geodude-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![ghost-tera-shard](treasures/ghost-tera-shard.png) | `treasures/ghost-tera-shard.png` | Gen 9 | 160×160 | 20169 B |
+| ![gold-bottle-cap](treasures/gold-bottle-cap.png) | `treasures/gold-bottle-cap.png` | Gen 7 | 30×30 | 229 B |
+| ![gold-leaf](treasures/gold-leaf.png) | `treasures/gold-leaf.png` | Gen 2 | 32×32 | 408 B |
+| ![goldeen-candy](treasures/goldeen-candy.png) | `treasures/goldeen-candy.png` | Gen 7 | 32×32 | 433 B |
+| ![grass-tera-shard](treasures/grass-tera-shard.png) | `treasures/grass-tera-shard.png` | Gen 9 | 160×160 | 19197 B |
+| ![green-shard](treasures/green-shard.png) | `treasures/green-shard.png` | Gen 3 | 30×30 | 173 B |
+| ![grimer-candy](treasures/grimer-candy.png) | `treasures/grimer-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![ground-tera-shard](treasures/ground-tera-shard.png) | `treasures/ground-tera-shard.png` | Gen 9 | 160×160 | 19417 B |
+| ![growlithe-candy](treasures/growlithe-candy.png) | `treasures/growlithe-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![heart-scale](treasures/heart-scale.png) | `treasures/heart-scale.png` | Gen 3 | 30×30 | 227 B |
+| ![hitmonchan-candy](treasures/hitmonchan-candy.png) | `treasures/hitmonchan-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![hitmonlee-candy](treasures/hitmonlee-candy.png) | `treasures/hitmonlee-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![horsea-candy](treasures/horsea-candy.png) | `treasures/horsea-candy.png` | Gen 7 | 32×32 | 437 B |
+| ![ice-tera-shard](treasures/ice-tera-shard.png) | `treasures/ice-tera-shard.png` | Gen 9 | 160×160 | 19030 B |
+| ![jigglypuff-candy](treasures/jigglypuff-candy.png) | `treasures/jigglypuff-candy.png` | Gen 7 | 32×32 | 424 B |
+| ![jynx-candy](treasures/jynx-candy.png) | `treasures/jynx-candy.png` | Gen 7 | 32×32 | 433 B |
+| ![kabuto-candy](treasures/kabuto-candy.png) | `treasures/kabuto-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![kangaskhan-candy](treasures/kangaskhan-candy.png) | `treasures/kangaskhan-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![koffing-candy](treasures/koffing-candy.png) | `treasures/koffing-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![krabby-candy](treasures/krabby-candy.png) | `treasures/krabby-candy.png` | Gen 7 | 32×32 | 433 B |
+| ![lapras-candy](treasures/lapras-candy.png) | `treasures/lapras-candy.png` | Gen 7 | 32×32 | 437 B |
+| ![leaf-letter--eevee](treasures/leaf-letter--eevee.png) | `treasures/leaf-letter--eevee.png` | Gen 7 | 32×32 | 586 B |
+| ![leaf-letter--pikachu](treasures/leaf-letter--pikachu.png) | `treasures/leaf-letter--pikachu.png` | Gen 7 | 32×32 | 585 B |
+| ![lickitung-candy](treasures/lickitung-candy.png) | `treasures/lickitung-candy.png` | Gen 7 | 32×32 | 424 B |
+| ![lone-earring](treasures/lone-earring.png) | `treasures/lone-earring.png` | Gen 7 | 32×32 | 458 B |
+| ![machop-candy](treasures/machop-candy.png) | `treasures/machop-candy.png` | Gen 7 | 32×32 | 442 B |
+| ![magikarp-candy](treasures/magikarp-candy.png) | `treasures/magikarp-candy.png` | Gen 7 | 32×32 | 433 B |
+| ![magmar-candy](treasures/magmar-candy.png) | `treasures/magmar-candy.png` | Gen 7 | 32×32 | 433 B |
+| ![magnemite-candy](treasures/magnemite-candy.png) | `treasures/magnemite-candy.png` | Gen 7 | 32×32 | 442 B |
+| ![mankey-candy](treasures/mankey-candy.png) | `treasures/mankey-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![marble](treasures/marble.png) | `treasures/marble.png` | Gen 7 | 32×32 | 375 B |
+| ![meltan-candy](treasures/meltan-candy.png) | `treasures/meltan-candy.png` | Gen 7 | 32×32 | 442 B |
+| ![meowth-candy](treasures/meowth-candy.png) | `treasures/meowth-candy.png` | Gen 7 | 32×32 | 445 B |
+| ![mew-candy](treasures/mew-candy.png) | `treasures/mew-candy.png` | Gen 7 | 32×32 | 424 B |
+| ![mewtwo-candy](treasures/mewtwo-candy.png) | `treasures/mewtwo-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![moltres-candy](treasures/moltres-candy.png) | `treasures/moltres-candy.png` | Gen 7 | 32×32 | 445 B |
+| ![mr-mime-candy](treasures/mr-mime-candy.png) | `treasures/mr-mime-candy.png` | Gen 7 | 32×32 | 424 B |
+| ![nidoran-f-candy](treasures/nidoran-f-candy.png) | `treasures/nidoran-f-candy.png` | Gen 7 | 32×32 | 437 B |
+| ![nidoran-m-candy](treasures/nidoran-m-candy.png) | `treasures/nidoran-m-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![normal-tera-shard](treasures/normal-tera-shard.png) | `treasures/normal-tera-shard.png` | Gen 9 | 160×160 | 18396 B |
+| ![oddish-candy](treasures/oddish-candy.png) | `treasures/oddish-candy.png` | Gen 7 | 32×32 | 437 B |
+| ![omanyte-candy](treasures/omanyte-candy.png) | `treasures/omanyte-candy.png` | Gen 7 | 32×32 | 437 B |
+| ![onix-candy](treasures/onix-candy.png) | `treasures/onix-candy.png` | Gen 7 | 32×32 | 442 B |
+| ![paras-candy](treasures/paras-candy.png) | `treasures/paras-candy.png` | Gen 7 | 32×32 | 433 B |
+| ![pearl-string](treasures/pearl-string.png) | `treasures/pearl-string.png` | Gen 5 | 30×30 | 235 B |
+| ![pearl](treasures/pearl.png) | `treasures/pearl.png` | Gen 2 | 30×30 | 225 B |
+| ![pidgey-candy](treasures/pidgey-candy.png) | `treasures/pidgey-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![pikachu-candy](treasures/pikachu-candy.png) | `treasures/pikachu-candy.png` | Gen 7 | 32×32 | 445 B |
+| ![pinsir-candy](treasures/pinsir-candy.png) | `treasures/pinsir-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![poison-tera-shard](treasures/poison-tera-shard.png) | `treasures/poison-tera-shard.png` | Gen 9 | 160×160 | 20386 B |
+| ![polished-mud-ball](treasures/polished-mud-ball.png) | `treasures/polished-mud-ball.png` | Gen 7 | 32×32 | 416 B |
+| ![poliwag-candy](treasures/poliwag-candy.png) | `treasures/poliwag-candy.png` | Gen 7 | 32×32 | 437 B |
+| ![ponyta-candy](treasures/ponyta-candy.png) | `treasures/ponyta-candy.png` | Gen 7 | 32×32 | 445 B |
+| ![porygon-candy](treasures/porygon-candy.png) | `treasures/porygon-candy.png` | Gen 7 | 32×32 | 424 B |
+| ![pretty-wing](treasures/pretty-wing.png) | `treasures/pretty-wing.png` | Gen 5 | 30×30 | 204 B |
+| ![psychic-tera-shard](treasures/psychic-tera-shard.png) | `treasures/psychic-tera-shard.png` | Gen 9 | 160×160 | 19914 B |
+| ![psyduck-candy](treasures/psyduck-candy.png) | `treasures/psyduck-candy.png` | Gen 7 | 32×32 | 445 B |
+| ![rare-bone](treasures/rare-bone.png) | `treasures/rare-bone.png` | Gen 4 | 30×30 | 218 B |
+| ![rattata-candy](treasures/rattata-candy.png) | `treasures/rattata-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![red-shard](treasures/red-shard.png) | `treasures/red-shard.png` | Gen 3 | 30×30 | 173 B |
+| ![relic-band](treasures/relic-band.png) | `treasures/relic-band.png` | Gen 5 | 30×30 | 234 B |
+| ![relic-copper](treasures/relic-copper.png) | `treasures/relic-copper.png` | Gen 5 | 30×30 | 188 B |
+| ![relic-crown](treasures/relic-crown.png) | `treasures/relic-crown.png` | Gen 5 | 30×30 | 297 B |
+| ![relic-gold](treasures/relic-gold.png) | `treasures/relic-gold.png` | Gen 5 | 30×30 | 188 B |
+| ![relic-silver](treasures/relic-silver.png) | `treasures/relic-silver.png` | Gen 5 | 30×30 | 188 B |
+| ![relic-statue](treasures/relic-statue.png) | `treasures/relic-statue.png` | Gen 5 | 30×30 | 285 B |
+| ![relic-vase](treasures/relic-vase.png) | `treasures/relic-vase.png` | Gen 5 | 30×30 | 258 B |
+| ![rhyhorn-candy](treasures/rhyhorn-candy.png) | `treasures/rhyhorn-candy.png` | Gen 7 | 32×32 | 442 B |
+| ![rock-tera-shard](treasures/rock-tera-shard.png) | `treasures/rock-tera-shard.png` | Gen 9 | 160×160 | 19896 B |
+| ![sandshrew-candy](treasures/sandshrew-candy.png) | `treasures/sandshrew-candy.png` | Gen 7 | 32×32 | 445 B |
+| ![scyther-candy](treasures/scyther-candy.png) | `treasures/scyther-candy.png` | Gen 7 | 32×32 | 446 B |
+| ![seel-candy](treasures/seel-candy.png) | `treasures/seel-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![shellder-candy](treasures/shellder-candy.png) | `treasures/shellder-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![shoal-salt](treasures/shoal-salt.png) | `treasures/shoal-salt.png` | Gen 3 | 30×30 | 231 B |
+| ![shoal-shell](treasures/shoal-shell.png) | `treasures/shoal-shell.png` | Gen 3 | 30×30 | 334 B |
+| ![silver-leaf](treasures/silver-leaf.png) | `treasures/silver-leaf.png` | Gen 2 | 32×32 | 408 B |
+| ![slowpoke-candy](treasures/slowpoke-candy.png) | `treasures/slowpoke-candy.png` | Gen 7 | 32×32 | 424 B |
+| ![small-bouquet](treasures/small-bouquet.png) | `treasures/small-bouquet.png` | Gen 7 | 32×32 | 709 B |
+| ![snorlax-candy](treasures/snorlax-candy.png) | `treasures/snorlax-candy.png` | Gen 7 | 32×32 | 434 B |
+| ![spearow-candy](treasures/spearow-candy.png) | `treasures/spearow-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![squirtle-candy](treasures/squirtle-candy.png) | `treasures/squirtle-candy.png` | Gen 7 | 32×32 | 437 B |
+| ![stardust](treasures/stardust.png) | `treasures/stardust.png` | Gen 2 | 30×30 | 282 B |
+| ![staryu-candy](treasures/staryu-candy.png) | `treasures/staryu-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![steel-tera-shard](treasures/steel-tera-shard.png) | `treasures/steel-tera-shard.png` | Gen 9 | 160×160 | 18957 B |
+| ![strange-souvenir](treasures/strange-souvenir.png) | `treasures/strange-souvenir.png` | Gen 6 | 30×30 | 330 B |
+| ![stretchy-spring](treasures/stretchy-spring.png) | `treasures/stretchy-spring.png` | Gen 7 | 32×32 | 483 B |
+| ![tangela-candy](treasures/tangela-candy.png) | `treasures/tangela-candy.png` | Gen 7 | 32×32 | 437 B |
+| ![tauros-candy](treasures/tauros-candy.png) | `treasures/tauros-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![tentacool-candy](treasures/tentacool-candy.png) | `treasures/tentacool-candy.png` | Gen 7 | 32×32 | 437 B |
+| ![tiny-bamboo-shoot](treasures/tiny-bamboo-shoot.png) | `treasures/tiny-bamboo-shoot.png` | Gen 9 | 160×160 | 13093 B |
+| ![tiny-mushroom](treasures/tiny-mushroom.png) | `treasures/tiny-mushroom.png` | Gen 2 | 30×30 | 222 B |
+| ![tropical-shell](treasures/tropical-shell.png) | `treasures/tropical-shell.png` | Gen 7 | 32×32 | 535 B |
+| ![venonat-candy](treasures/venonat-candy.png) | `treasures/venonat-candy.png` | Gen 7 | 32×32 | 440 B |
+| ![voltorb-candy](treasures/voltorb-candy.png) | `treasures/voltorb-candy.png` | Gen 7 | 32×32 | 433 B |
+| ![vulpix-candy](treasures/vulpix-candy.png) | `treasures/vulpix-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![water-tera-shard](treasures/water-tera-shard.png) | `treasures/water-tera-shard.png` | Gen 9 | 160×160 | 19785 B |
+| ![weedle-candy](treasures/weedle-candy.png) | `treasures/weedle-candy.png` | Gen 7 | 32×32 | 444 B |
+| ![wishing-piece](treasures/wishing-piece.png) | `treasures/wishing-piece.png` | Gen 8 | 64×64 | 1007 B |
+| ![yellow-shard](treasures/yellow-shard.png) | `treasures/yellow-shard.png` | Gen 3 | 30×30 | 173 B |
+| ![zapdos-candy](treasures/zapdos-candy.png) | `treasures/zapdos-candy.png` | Gen 7 | 32×32 | 445 B |
+| ![zubat-candy](treasures/zubat-candy.png) | `treasures/zubat-candy.png` | Gen 7 | 32×32 | 440 B |
 
-## 其他 / 项目专用道具 Other & project-specific（8）
+## key-items/ — 重要物品与探索道具 Key Items & Exploration（268）
 
-| 图标 | 文件 | 尺寸 | 大小 |
-|---|---|---|---|
-| ![clever-wing](clever-wing.png) | `clever-wing.png` | 30×30 | 231 B |
-| ![dna-splicers](dna-splicers.png) | `dna-splicers.png` | 30×30 | 275 B |
-| ![iron-ball](iron-ball.png) | `iron-ball.png` | 30×30 | 242 B |
-| ![muscle-wing](muscle-wing.png) | `muscle-wing.png` | 30×30 | 231 B |
-| ![odd-keystone](odd-keystone.png) | `odd-keystone.png` | 30×30 | 285 B |
-| ![seal-case](seal-case.png) | `seal-case.png` | 30×30 | 275 B |
-| ![swift-wing](swift-wing.png) | `swift-wing.png` | 30×30 | 231 B |
-| ![works-key](works-key.png) | `works-key.png` | 30×30 | 279 B |
+| 图标 | 文件 | 首次出现世代 | 尺寸 | 大小 |
+|---|---|---|---|---|
+| ![acro-bike](key-items/acro-bike.png) | `key-items/acro-bike.png` | Gen 3 | 24×24 | 309 B |
+| ![adamant-crystal](key-items/adamant-crystal.png) | `key-items/adamant-crystal.png` | Gen 8 | 160×160 | 25488 B |
+| ![adventure-rules](key-items/adventure-rules.png) | `key-items/adventure-rules.png` | Gen 6 | 30×30 | 376 B |
+| ![apricorn-box](key-items/apricorn-box.png) | `key-items/apricorn-box.png` | Gen 4 | 30×30 | 285 B |
+| ![aqua-suit](key-items/aqua-suit.png) | `key-items/aqua-suit.png` | Gen 6 | 30×30 | 306 B |
+| ![armor-fossil](key-items/armor-fossil.png) | `key-items/armor-fossil.png` | Gen 4 | 30×30 | 363 B |
+| ![armor-pass](key-items/armor-pass.png) | `key-items/armor-pass.png` | Gen 8 | 64×64 | 1064 B |
+| ![auroraticket](key-items/auroraticket.png) | `key-items/auroraticket.png` | Gen 3 | 24×24 | 258 B |
+| ![azure-flute](key-items/azure-flute.png) | `key-items/azure-flute.png` | Gen 4 | 30×30 | 308 B |
+| ![berry-pots](key-items/berry-pots.png) | `key-items/berry-pots.png` | Gen 4 | 30×30 | 281 B |
+| ![berry-pouch](key-items/berry-pouch.png) | `key-items/berry-pouch.png` | Gen 3 | 24×24 | 334 B |
+| ![bicycle-turquoise](key-items/bicycle-turquoise.png) | `key-items/bicycle-turquoise.png` | 未标注 | 30×30 | 344 B |
+| ![bicycle-yellow](key-items/bicycle-yellow.png) | `key-items/bicycle-yellow.png` | 未标注 | 30×30 | 344 B |
+| ![bicycle](key-items/bicycle.png) | `key-items/bicycle.png` | Gen 1 | 30×30 | 344 B |
+| ![bike-voucher](key-items/bike-voucher.png) | `key-items/bike-voucher.png` | Gen 1 | 24×24 | 227 B |
+| ![black-flute](key-items/black-flute.png) | `key-items/black-flute.png` | Gen 3 | 30×30 | 264 B |
+| ![black-mane-hair](key-items/black-mane-hair.png) | `key-items/black-mane-hair.png` | Gen 8 | 64×64 | 960 B |
+| ![blue-card](key-items/blue-card.png) | `key-items/blue-card.png` | Gen 2 | 30×30 | 217 B |
+| ![blue-flute](key-items/blue-flute.png) | `key-items/blue-flute.png` | Gen 3 | 30×30 | 271 B |
+| ![blue-orb](key-items/blue-orb.png) | `key-items/blue-orb.png` | Gen 3 | 30×30 | 215 B |
+| ![camping-gear](key-items/camping-gear.png) | `key-items/camping-gear.png` | Gen 8 | 64×64 | 1353 B |
+| ![card-key--letsgo](key-items/card-key--letsgo.png) | `key-items/card-key--letsgo.png` | Gen 7 | 32×32 | 365 B |
+| ![carrot-seeds](key-items/carrot-seeds.png) | `key-items/carrot-seeds.png` | Gen 8 | 64×64 | 1383 B |
+| ![catching-charm](key-items/catching-charm.png) | `key-items/catching-charm.png` | Gen 8 | 64×64 | 888 B |
+| ![claw-fossil](key-items/claw-fossil.png) | `key-items/claw-fossil.png` | Gen 3 | 30×30 | 338 B |
+| ![clear-bell](key-items/clear-bell.png) | `key-items/clear-bell.png` | Gen 2 | 30×30 | 297 B |
+| ![coin-case](key-items/coin-case.png) | `key-items/coin-case.png` | Gen 1 | 30×30 | 258 B |
+| ![colress-machine](key-items/colress-machine.png) | `key-items/colress-machine.png` | Gen 5 | 30×30 | 250 B |
+| ![contest-costume--jacket](key-items/contest-costume--jacket.png) | `key-items/contest-costume--jacket.png` | Gen 6 | 30×30 | 277 B |
+| ![contest-pass](key-items/contest-pass.png) | `key-items/contest-pass.png` | Gen 3 | 30×30 | 271 B |
+| ![coupon-1](key-items/coupon-1.png) | `key-items/coupon-1.png` | Gen 4 | 30×30 | 256 B |
+| ![coupon-2](key-items/coupon-2.png) | `key-items/coupon-2.png` | Gen 4 | 30×30 | 251 B |
+| ![coupon-3](key-items/coupon-3.png) | `key-items/coupon-3.png` | Gen 4 | 30×30 | 255 B |
+| ![cover-fossil](key-items/cover-fossil.png) | `key-items/cover-fossil.png` | Gen 5 | 30×30 | 308 B |
+| ![crown-pass](key-items/crown-pass.png) | `key-items/crown-pass.png` | Gen 8 | 64×64 | 1105 B |
+| ![crystal-cluster](key-items/crystal-cluster.png) | `key-items/crystal-cluster.png` | Gen 9 | 160×160 | 20002 B |
+| ![dark-stone](key-items/dark-stone.png) | `key-items/dark-stone.png` | Gen 5 | 30×30 | 234 B |
+| ![data-card-01](key-items/data-card-01.png) | `key-items/data-card-01.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-02](key-items/data-card-02.png) | `key-items/data-card-02.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-03](key-items/data-card-03.png) | `key-items/data-card-03.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-04](key-items/data-card-04.png) | `key-items/data-card-04.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-05](key-items/data-card-05.png) | `key-items/data-card-05.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-06](key-items/data-card-06.png) | `key-items/data-card-06.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-07](key-items/data-card-07.png) | `key-items/data-card-07.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-08](key-items/data-card-08.png) | `key-items/data-card-08.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-09](key-items/data-card-09.png) | `key-items/data-card-09.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-10](key-items/data-card-10.png) | `key-items/data-card-10.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-11](key-items/data-card-11.png) | `key-items/data-card-11.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-12](key-items/data-card-12.png) | `key-items/data-card-12.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-13](key-items/data-card-13.png) | `key-items/data-card-13.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-14](key-items/data-card-14.png) | `key-items/data-card-14.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-15](key-items/data-card-15.png) | `key-items/data-card-15.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-16](key-items/data-card-16.png) | `key-items/data-card-16.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-17](key-items/data-card-17.png) | `key-items/data-card-17.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-18](key-items/data-card-18.png) | `key-items/data-card-18.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-19](key-items/data-card-19.png) | `key-items/data-card-19.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-20](key-items/data-card-20.png) | `key-items/data-card-20.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-21](key-items/data-card-21.png) | `key-items/data-card-21.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-22](key-items/data-card-22.png) | `key-items/data-card-22.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-23](key-items/data-card-23.png) | `key-items/data-card-23.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-24](key-items/data-card-24.png) | `key-items/data-card-24.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-25](key-items/data-card-25.png) | `key-items/data-card-25.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-26](key-items/data-card-26.png) | `key-items/data-card-26.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card-27](key-items/data-card-27.png) | `key-items/data-card-27.png` | Gen 4 | 30×30 | 164 B |
+| ![data-card](key-items/data-card.png) | `key-items/data-card.png` | 未标注 | 24×24 | 349 B |
+| ![devon-goods](key-items/devon-goods.png) | `key-items/devon-goods.png` | Gen 3 | 24×24 | 251 B |
+| ![devon-parts](key-items/devon-parts.png) | `key-items/devon-parts.png` | Gen 6 | 30×30 | 220 B |
+| ![devon-scope](key-items/devon-scope.png) | `key-items/devon-scope.png` | Gen 3 | 24×24 | 309 B |
+| ![devon-scuba-gear](key-items/devon-scuba-gear.png) | `key-items/devon-scuba-gear.png` | Gen 6 | 30×30 | 333 B |
+| ![dome-fossil](key-items/dome-fossil.png) | `key-items/dome-fossil.png` | Gen 1 | 30×30 | 317 B |
+| ![dowsing-machine](key-items/dowsing-machine.png) | `key-items/dowsing-machine.png` | Gen 1 | 30×30 | 458 B |
+| ![dragon-skull](key-items/dragon-skull.png) | `key-items/dragon-skull.png` | Gen 5 | 30×30 | 258 B |
+| ![dropped-item-red](key-items/dropped-item-red.png) | `key-items/dropped-item-red.png` | 未标注 | 30×30 | 291 B |
+| ![dropped-item-yellow](key-items/dropped-item-yellow.png) | `key-items/dropped-item-yellow.png` | 未标注 | 30×30 | 291 B |
+| ![dropped-item](key-items/dropped-item.png) | `key-items/dropped-item.png` | Gen 5 | 30×30 | 291 B |
+| ![dynamax-band](key-items/dynamax-band.png) | `key-items/dynamax-band.png` | Gen 8 | 64×64 | 1362 B |
+| ![elevator-key](key-items/elevator-key.png) | `key-items/elevator-key.png` | Gen 6 | 30×30 | 383 B |
+| ![endorsement](key-items/endorsement.png) | `key-items/endorsement.png` | Gen 8 | 64×64 | 1053 B |
+| ![enigma-stone](key-items/enigma-stone.png) | `key-items/enigma-stone.png` | Gen 4 | 30×30 | 292 B |
+| ![enigmatic-card](key-items/enigmatic-card.png) | `key-items/enigmatic-card.png` | Gen 7 | 30×30 | 236 B |
+| ![eon-flute](key-items/eon-flute.png) | `key-items/eon-flute.png` | Gen 6 | 30×30 | 255 B |
+| ![eon-ticket](key-items/eon-ticket.png) | `key-items/eon-ticket.png` | Gen 3 | 24×24 | 259 B |
+| ![exp-charm](key-items/exp-charm.png) | `key-items/exp-charm.png` | Gen 8 | 64×64 | 978 B |
+| ![explorer-kit](key-items/explorer-kit.png) | `key-items/explorer-kit.png` | Gen 4 | 30×30 | 346 B |
+| ![fame-checker](key-items/fame-checker.png) | `key-items/fame-checker.png` | Gen 3 | 24×24 | 270 B |
+| ![fashion-case](key-items/fashion-case.png) | `key-items/fashion-case.png` | Gen 4 | 30×30 | 362 B |
+| ![festival-ticket](key-items/festival-ticket.png) | `key-items/festival-ticket.png` | Gen 7 | 30×30 | 244 B |
+| ![fishing-rod--galar](key-items/fishing-rod--galar.png) | `key-items/fishing-rod--galar.png` | Gen 8 | 64×64 | 979 B |
+| ![fishing-rod](key-items/fishing-rod.png) | `key-items/fishing-rod.png` | Gen 7 | 30×30 | 274 B |
+| ![fluffy-tail](key-items/fluffy-tail.png) | `key-items/fluffy-tail.png` | Gen 3 | 30×30 | 322 B |
+| ![forage-bag](key-items/forage-bag.png) | `key-items/forage-bag.png` | Gen 7 | 30×30 | 318 B |
+| ![fossilized-bird](key-items/fossilized-bird.png) | `key-items/fossilized-bird.png` | Gen 8 | 64×64 | 1603 B |
+| ![fossilized-dino](key-items/fossilized-dino.png) | `key-items/fossilized-dino.png` | Gen 8 | 64×64 | 1501 B |
+| ![fossilized-drake](key-items/fossilized-drake.png) | `key-items/fossilized-drake.png` | Gen 8 | 64×64 | 1472 B |
+| ![fossilized-fish](key-items/fossilized-fish.png) | `key-items/fossilized-fish.png` | Gen 8 | 64×64 | 1550 B |
+| ![galactic-key](key-items/galactic-key.png) | `key-items/galactic-key.png` | Gen 4 | 30×30 | 260 B |
+| ![gb-sounds](key-items/gb-sounds.png) | `key-items/gb-sounds.png` | Gen 4 | 30×30 | 291 B |
+| ![glimmering-charm](key-items/glimmering-charm.png) | `key-items/glimmering-charm.png` | Gen 9 | 160×160 | 21010 B |
+| ![go-goggles](key-items/go-goggles.png) | `key-items/go-goggles.png` | Gen 3 | 24×24 | 265 B |
+| ![gold-teeth](key-items/gold-teeth.png) | `key-items/gold-teeth.png` | Gen 1 | 24×24 | 300 B |
+| ![good-rod](key-items/good-rod.png) | `key-items/good-rod.png` | Gen 1 | 30×30 | 424 B |
+| ![gracidea](key-items/gracidea.png) | `key-items/gracidea.png` | Gen 4 | 30×30 | 341 B |
+| ![gram-1](key-items/gram-1.png) | `key-items/gram-1.png` | Gen 5 | 30×30 | 217 B |
+| ![gram-2](key-items/gram-2.png) | `key-items/gram-2.png` | Gen 5 | 30×30 | 217 B |
+| ![gram-3](key-items/gram-3.png) | `key-items/gram-3.png` | Gen 5 | 30×30 | 217 B |
+| ![griseous-core](key-items/griseous-core.png) | `key-items/griseous-core.png` | Gen 8 | 160×160 | 22474 B |
+| ![grubby-hanky](key-items/grubby-hanky.png) | `key-items/grubby-hanky.png` | Gen 5 | 30×30 | 248 B |
+| ![hi-tech-earbuds](key-items/hi-tech-earbuds.png) | `key-items/hi-tech-earbuds.png` | Gen 8 | 64×64 | 857 B |
+| ![holo-caster-green](key-items/holo-caster-green.png) | `key-items/holo-caster-green.png` | 未标注 | 30×30 | 257 B |
+| ![holo-caster-red](key-items/holo-caster-red.png) | `key-items/holo-caster-red.png` | 未标注 | 30×30 | 257 B |
+| ![holo-caster](key-items/holo-caster.png) | `key-items/holo-caster.png` | Gen 6 | 30×30 | 257 B |
+| ![honey](key-items/honey.png) | `key-items/honey.png` | Gen 4 | 30×30 | 276 B |
+| ![honor-of-kalos](key-items/honor-of-kalos.png) | `key-items/honor-of-kalos.png` | Gen 6 | 30×30 | 286 B |
+| ![iceroot-carrot](key-items/iceroot-carrot.png) | `key-items/iceroot-carrot.png` | Gen 8 | 64×64 | 1556 B |
+| ![intriguing-stone](key-items/intriguing-stone.png) | `key-items/intriguing-stone.png` | Gen 6 | 30×30 | 322 B |
+| ![jade-orb](key-items/jade-orb.png) | `key-items/jade-orb.png` | Gen 4 | 30×30 | 215 B |
+| ![jaw-fossil](key-items/jaw-fossil.png) | `key-items/jaw-fossil.png` | Gen 6 | 30×30 | 404 B |
+| ![journal](key-items/journal.png) | `key-items/journal.png` | Gen 4 | 30×30 | 255 B |
+| ![key-stone](key-items/key-stone.png) | `key-items/key-stone.png` | Gen 6 | 30×30 | 246 B |
+| ![key-to-room-1](key-items/key-to-room-1.png) | `key-items/key-to-room-1.png` | Gen 6 | 30×30 | 221 B |
+| ![key-to-room-2](key-items/key-to-room-2.png) | `key-items/key-to-room-2.png` | Gen 6 | 30×30 | 225 B |
+| ![key-to-room-4](key-items/key-to-room-4.png) | `key-items/key-to-room-4.png` | Gen 6 | 30×30 | 222 B |
+| ![key-to-room-6](key-items/key-to-room-6.png) | `key-items/key-to-room-6.png` | Gen 6 | 30×30 | 226 B |
+| ![kofus-wallet](key-items/kofus-wallet.png) | `key-items/kofus-wallet.png` | Gen 9 | 160×160 | 24224 B |
+| ![koraidons-poke-ball](key-items/koraidons-poke-ball.png) | `key-items/koraidons-poke-ball.png` | Gen 9 | 160×160 | 15361 B |
+| ![legendary-clue-1](key-items/legendary-clue-1.png) | `key-items/legendary-clue-1.png` | Gen 8 | 64×64 | 1338 B |
+| ![legendary-clue-2](key-items/legendary-clue-2.png) | `key-items/legendary-clue-2.png` | Gen 8 | 64×64 | 1338 B |
+| ![legendary-clue-3](key-items/legendary-clue-3.png) | `key-items/legendary-clue-3.png` | Gen 8 | 64×64 | 1338 B |
+| ![legendary-clue-question](key-items/legendary-clue-question.png) | `key-items/legendary-clue-question.png` | Gen 8 | 64×64 | 1338 B |
+| ![lens-case](key-items/lens-case.png) | `key-items/lens-case.png` | Gen 6 | 30×30 | 299 B |
+| ![letter](key-items/letter.png) | `key-items/letter.png` | Gen 3 | 24×24 | 188 B |
+| ![liberty-pass](key-items/liberty-pass.png) | `key-items/liberty-pass.png` | Gen 5 | 30×30 | 274 B |
+| ![light-stone](key-items/light-stone.png) | `key-items/light-stone.png` | Gen 5 | 30×30 | 252 B |
+| ![looker-ticket](key-items/looker-ticket.png) | `key-items/looker-ticket.png` | Gen 6 | 30×30 | 350 B |
+| ![lost-item](key-items/lost-item.png) | `key-items/lost-item.png` | Gen 2 | 30×30 | 257 B |
+| ![lunar-wing](key-items/lunar-wing.png) | `key-items/lunar-wing.png` | Gen 4 | 30×30 | 272 B |
+| ![lure](key-items/lure.png) | `key-items/lure.png` | Gen 7 | 32×32 | 550 B |
+| ![lustrous-globe](key-items/lustrous-globe.png) | `key-items/lustrous-globe.png` | Gen 8 | 128×128 | 10399 B |
+| ![mach-bike](key-items/mach-bike.png) | `key-items/mach-bike.png` | Gen 3 | 24×24 | 335 B |
+| ![machine-part](key-items/machine-part.png) | `key-items/machine-part.png` | Gen 2 | 30×30 | 264 B |
+| ![magma-emblem](key-items/magma-emblem.png) | `key-items/magma-emblem.png` | Gen 3 | 24×24 | 385 B |
+| ![magma-stone](key-items/magma-stone.png) | `key-items/magma-stone.png` | Gen 4 | 30×30 | 262 B |
+| ![magma-suit](key-items/magma-suit.png) | `key-items/magma-suit.png` | Gen 6 | 30×30 | 300 B |
+| ![makeup-bag](key-items/makeup-bag.png) | `key-items/makeup-bag.png` | Gen 7 | 30×30 | 265 B |
+| ![mark-charm](key-items/mark-charm.png) | `key-items/mark-charm.png` | Gen 8 | 64×64 | 1255 B |
+| ![max-lure](key-items/max-lure.png) | `key-items/max-lure.png` | Gen 7 | 32×32 | 557 B |
+| ![max-repel](key-items/max-repel.png) | `key-items/max-repel.png` | Gen 1 | 30×30 | 264 B |
+| ![medal-box](key-items/medal-box.png) | `key-items/medal-box.png` | Gen 5 | 30×30 | 271 B |
+| ![mega-bracelet](key-items/mega-bracelet.png) | `key-items/mega-bracelet.png` | Gen 6 | 30×30 | 248 B |
+| ![mega-ring](key-items/mega-ring.png) | `key-items/mega-ring.png` | Gen 6 | 30×30 | 193 B |
+| ![member-card](key-items/member-card.png) | `key-items/member-card.png` | Gen 4 | 30×30 | 239 B |
+| ![meteorite-shard](key-items/meteorite-shard.png) | `key-items/meteorite-shard.png` | Gen 6 | 30×30 | 203 B |
+| ![meteorite](key-items/meteorite.png) | `key-items/meteorite.png` | Gen 3 | 24×24 | 301 B |
+| ![miraidons-poke-ball](key-items/miraidons-poke-ball.png) | `key-items/miraidons-poke-ball.png` | Gen 9 | 160×160 | 15361 B |
+| ![moon-flute](key-items/moon-flute.png) | `key-items/moon-flute.png` | Gen 7 | 30×30 | 227 B |
+| ![mystery-egg](key-items/mystery-egg.png) | `key-items/mystery-egg.png` | Gen 2 | 30×30 | 242 B |
+| ![mysticticket](key-items/mysticticket.png) | `key-items/mysticticket.png` | Gen 3 | 24×24 | 247 B |
+| ![oaks-letter](key-items/oaks-letter.png) | `key-items/oaks-letter.png` | Gen 4 | 30×30 | 210 B |
+| ![oaks-parcel](key-items/oaks-parcel.png) | `key-items/oaks-parcel.png` | 未标注 | 24×24 | 253 B |
+| ![old-amber](key-items/old-amber.png) | `key-items/old-amber.png` | Gen 1 | 30×30 | 299 B |
+| ![old-charm](key-items/old-charm.png) | `key-items/old-charm.png` | Gen 4 | 30×30 | 298 B |
+| ![old-letter](key-items/old-letter.png) | `key-items/old-letter.png` | Gen 8 | 64×64 | 870 B |
+| ![old-rod](key-items/old-rod.png) | `key-items/old-rod.png` | Gen 1 | 30×30 | 358 B |
+| ![old-sea-map](key-items/old-sea-map.png) | `key-items/old-sea-map.png` | Gen 3 | 24×24 | 375 B |
+| ![oval-charm](key-items/oval-charm.png) | `key-items/oval-charm.png` | Gen 5 | 30×30 | 240 B |
+| ![pair-of-tickets](key-items/pair-of-tickets.png) | `key-items/pair-of-tickets.png` | Gen 6 | 30×30 | 241 B |
+| ![pal-pad](key-items/pal-pad.png) | `key-items/pal-pad.png` | Gen 4 | 30×30 | 270 B |
+| ![parcel--letsgo](key-items/parcel--letsgo.png) | `key-items/parcel--letsgo.png` | Gen 7 | 32×32 | 470 B |
+| ![parcel](key-items/parcel.png) | `key-items/parcel.png` | Gen 1 | 30×30 | 267 B |
+| ![pass](key-items/pass.png) | `key-items/pass.png` | Gen 2 | 30×30 | 238 B |
+| ![permit](key-items/permit.png) | `key-items/permit.png` | Gen 5 | 30×30 | 231 B |
+| ![plasma-card](key-items/plasma-card.png) | `key-items/plasma-card.png` | Gen 5 | 30×30 | 263 B |
+| ![plume-fossil](key-items/plume-fossil.png) | `key-items/plume-fossil.png` | Gen 5 | 30×30 | 288 B |
+| ![poffin-case](key-items/poffin-case.png) | `key-items/poffin-case.png` | Gen 4 | 30×30 | 316 B |
+| ![point-card](key-items/point-card.png) | `key-items/point-card.png` | Gen 4 | 30×30 | 239 B |
+| ![poke-doll](key-items/poke-doll.png) | `key-items/poke-doll.png` | Gen 1 | 30×30 | 288 B |
+| ![poke-flute](key-items/poke-flute.png) | `key-items/poke-flute.png` | Gen 1 | 30×30 | 319 B |
+| ![poke-radar](key-items/poke-radar.png) | `key-items/poke-radar.png` | Gen 4 | 30×30 | 325 B |
+| ![poke-toy](key-items/poke-toy.png) | `key-items/poke-toy.png` | Gen 5 | 30×30 | 209 B |
+| ![pokeblock-case](key-items/pokeblock-case.png) | `key-items/pokeblock-case.png` | Gen 3 | 24×24 | 320 B |
+| ![pokeblock-kit](key-items/pokeblock-kit.png) | `key-items/pokeblock-kit.png` | Gen 6 | 30×30 | 338 B |
+| ![pokemon-box-link](key-items/pokemon-box-link.png) | `key-items/pokemon-box-link.png` | Gen 8 | 64×64 | 934 B |
+| ![powder-jar](key-items/powder-jar.png) | `key-items/powder-jar.png` | Gen 3 | 24×24 | 273 B |
+| ![power-plant-pass](key-items/power-plant-pass.png) | `key-items/power-plant-pass.png` | Gen 6 | 30×30 | 217 B |
+| ![prison-bottle](key-items/prison-bottle.png) | `key-items/prison-bottle.png` | Gen 6 | 30×30 | 318 B |
+| ![professors-mask](key-items/professors-mask.png) | `key-items/professors-mask.png` | Gen 7 | 30×30 | 340 B |
+| ![profs-letter](key-items/profs-letter.png) | `key-items/profs-letter.png` | Gen 6 | 30×30 | 228 B |
+| ![prop-case](key-items/prop-case.png) | `key-items/prop-case.png` | Gen 5 | 30×30 | 278 B |
+| ![radiant-petal](key-items/radiant-petal.png) | `key-items/radiant-petal.png` | Gen 8 | 64×64 | 1102 B |
+| ![rage-candy-bar](key-items/rage-candy-bar.png) | `key-items/rage-candy-bar.png` | Gen 2 | 30×30 | 266 B |
+| ![rainbow-pass](key-items/rainbow-pass.png) | `key-items/rainbow-pass.png` | Gen 3 | 24×24 | 262 B |
+| ![rainbow-wing](key-items/rainbow-wing.png) | `key-items/rainbow-wing.png` | Gen 2 | 30×30 | 246 B |
+| ![red-flute](key-items/red-flute.png) | `key-items/red-flute.png` | Gen 3 | 30×30 | 271 B |
+| ![red-orb](key-items/red-orb.png) | `key-items/red-orb.png` | Gen 3 | 30×30 | 215 B |
+| ![red-scale](key-items/red-scale.png) | `key-items/red-scale.png` | Gen 2 | 30×30 | 203 B |
+| ![reins-of-unity](key-items/reins-of-unity.png) | `key-items/reins-of-unity.png` | Gen 8 | 64×64 | 891 B |
+| ![repel](key-items/repel.png) | `key-items/repel.png` | Gen 1 | 30×30 | 264 B |
+| ![reveal-glass](key-items/reveal-glass.png) | `key-items/reveal-glass.png` | Gen 5 | 30×30 | 353 B |
+| ![rm-1-key](key-items/rm-1-key.png) | `key-items/rm-1-key.png` | Gen 3 | 24×24 | 298 B |
+| ![rm-2-key](key-items/rm-2-key.png) | `key-items/rm-2-key.png` | Gen 3 | 24×24 | 254 B |
+| ![rm-4-key](key-items/rm-4-key.png) | `key-items/rm-4-key.png` | Gen 3 | 24×24 | 299 B |
+| ![rm-6-key](key-items/rm-6-key.png) | `key-items/rm-6-key.png` | Gen 3 | 24×24 | 221 B |
+| ![roller-skates](key-items/roller-skates.png) | `key-items/roller-skates.png` | Gen 6 | 30×30 | 389 B |
+| ![root-fossil](key-items/root-fossil.png) | `key-items/root-fossil.png` | Gen 3 | 30×30 | 360 B |
+| ![roto-stick](key-items/roto-stick.png) | `key-items/roto-stick.png` | Gen 9 | 160×160 | 12597 B |
+| ![rotom-bike](key-items/rotom-bike.png) | `key-items/rotom-bike.png` | Gen 8 | 64×64 | 1366 B |
+| ![rotom-catalog](key-items/rotom-catalog.png) | `key-items/rotom-catalog.png` | Gen 8 | 64×64 | 989 B |
+| ![rotom-phone](key-items/rotom-phone.png) | `key-items/rotom-phone.png` | Gen 9 | 160×160 | 16210 B |
+| ![ruby](key-items/ruby.png) | `key-items/ruby.png` | Gen 3 | 24×24 | 295 B |
+| ![sail-fossil](key-items/sail-fossil.png) | `key-items/sail-fossil.png` | Gen 6 | 30×30 | 394 B |
+| ![sandwich](key-items/sandwich.png) | `key-items/sandwich.png` | Gen 9 | 160×160 | 20863 B |
+| ![sapphire](key-items/sapphire.png) | `key-items/sapphire.png` | Gen 3 | 24×24 | 295 B |
+| ![scanner](key-items/scanner.png) | `key-items/scanner.png` | Gen 3 | 24×24 | 292 B |
+| ![scarlet-book](key-items/scarlet-book.png) | `key-items/scarlet-book.png` | Gen 9 | 160×160 | 25602 B |
+| ![scroll-of-darkness](key-items/scroll-of-darkness.png) | `key-items/scroll-of-darkness.png` | Gen 9 | 160×160 | 13663 B |
+| ![scroll-of-waters](key-items/scroll-of-waters.png) | `key-items/scroll-of-waters.png` | Gen 9 | 160×160 | 14453 B |
+| ![secret-key--letsgo](key-items/secret-key--letsgo.png) | `key-items/secret-key--letsgo.png` | Gen 7 | 32×32 | 475 B |
+| ![secret-potion](key-items/secret-potion.png) | `key-items/secret-potion.png` | Gen 2 | 30×30 | 275 B |
+| ![shaderoot-carrot](key-items/shaderoot-carrot.png) | `key-items/shaderoot-carrot.png` | Gen 8 | 64×64 | 1222 B |
+| ![shiny-charm](key-items/shiny-charm.png) | `key-items/shiny-charm.png` | Gen 5 | 30×30 | 248 B |
+| ![silph-scope](key-items/silph-scope.png) | `key-items/silph-scope.png` | Gen 1 | 24×24 | 315 B |
+| ![silver-wing](key-items/silver-wing.png) | `key-items/silver-wing.png` | Gen 2 | 30×30 | 239 B |
+| ![skull-fossil](key-items/skull-fossil.png) | `key-items/skull-fossil.png` | Gen 4 | 30×30 | 351 B |
+| ![sonias-book](key-items/sonias-book.png) | `key-items/sonias-book.png` | Gen 8 | 64×64 | 1005 B |
+| ![soot-sack](key-items/soot-sack.png) | `key-items/soot-sack.png` | Gen 3 | 24×24 | 299 B |
+| ![sparkling-stone](key-items/sparkling-stone.png) | `key-items/sparkling-stone.png` | Gen 7 | 30×30 | 309 B |
+| ![sprayduck](key-items/sprayduck.png) | `key-items/sprayduck.png` | Gen 4 | 30×30 | 333 B |
+| ![sprinklotad](key-items/sprinklotad.png) | `key-items/sprinklotad.png` | Gen 6 | 30×30 | 299 B |
+| ![squirt-bottle](key-items/squirt-bottle.png) | `key-items/squirt-bottle.png` | Gen 2 | 30×30 | 316 B |
+| ![ss-ticket--letsgo](key-items/ss-ticket--letsgo.png) | `key-items/ss-ticket--letsgo.png` | Gen 7 | 32×32 | 380 B |
+| ![ss-ticket](key-items/ss-ticket.png) | `key-items/ss-ticket.png` | Gen 1 | 30×30 | 214 B |
+| ![storage-key](key-items/storage-key.png) | `key-items/storage-key.png` | Gen 3 | 30×30 | 269 B |
+| ![strange-ball](key-items/strange-ball.png) | `key-items/strange-ball.png` | Gen 8 | 160×160 | 16324 B |
+| ![style-card](key-items/style-card.png) | `key-items/style-card.png` | Gen 8 | 64×64 | 1294 B |
+| ![suite-key](key-items/suite-key.png) | `key-items/suite-key.png` | Gen 4 | 30×30 | 246 B |
+| ![sun-flute](key-items/sun-flute.png) | `key-items/sun-flute.png` | Gen 7 | 30×30 | 242 B |
+| ![super-lure](key-items/super-lure.png) | `key-items/super-lure.png` | Gen 7 | 32×32 | 548 B |
+| ![super-repel](key-items/super-repel.png) | `key-items/super-repel.png` | Gen 1 | 30×30 | 264 B |
+| ![super-rod](key-items/super-rod.png) | `key-items/super-rod.png` | Gen 1 | 30×30 | 350 B |
+| ![tea](key-items/tea.png) | `key-items/tea.png` | Gen 3 | 24×24 | 299 B |
+| ![teachy-tv](key-items/teachy-tv.png) | `key-items/teachy-tv.png` | Gen 3 | 24×24 | 357 B |
+| ![teal-mask](key-items/teal-mask.png) | `key-items/teal-mask.png` | Gen 9 | 160×160 | 26662 B |
+| ![teal-style-card](key-items/teal-style-card.png) | `key-items/teal-style-card.png` | Gen 9 | 160×160 | 17357 B |
+| ![tera-orb](key-items/tera-orb.png) | `key-items/tera-orb.png` | Gen 9 | 160×160 | 22484 B |
+| ![tidal-bell](key-items/tidal-bell.png) | `key-items/tidal-bell.png` | Gen 4 | 30×30 | 294 B |
+| ![tm-case](key-items/tm-case.png) | `key-items/tm-case.png` | Gen 3 | 24×24 | 304 B |
+| ![tmv-pass](key-items/tmv-pass.png) | `key-items/tmv-pass.png` | Gen 6 | 30×30 | 270 B |
+| ![town-map](key-items/town-map.png) | `key-items/town-map.png` | Gen 1 | 30×30 | 279 B |
+| ![travel-trunk-gold](key-items/travel-trunk-gold.png) | `key-items/travel-trunk-gold.png` | 未标注 | 30×30 | 310 B |
+| ![travel-trunk-silver](key-items/travel-trunk-silver.png) | `key-items/travel-trunk-silver.png` | 未标注 | 30×30 | 332 B |
+| ![tri-pass](key-items/tri-pass.png) | `key-items/tri-pass.png` | Gen 3 | 24×24 | 245 B |
+| ![unown-report](key-items/unown-report.png) | `key-items/unown-report.png` | Gen 4 | 30×30 | 265 B |
+| ![violet-book](key-items/violet-book.png) | `key-items/violet-book.png` | Gen 9 | 160×160 | 27891 B |
+| ![vs-recorder](key-items/vs-recorder.png) | `key-items/vs-recorder.png` | Gen 4 | 30×30 | 287 B |
+| ![vs-seeker](key-items/vs-seeker.png) | `key-items/vs-seeker.png` | Gen 3 | 30×30 | 271 B |
+| ![wailmer-pail](key-items/wailmer-pail.png) | `key-items/wailmer-pail.png` | Gen 3 | 24×24 | 274 B |
+| ![white-flute](key-items/white-flute.png) | `key-items/white-flute.png` | Gen 3 | 30×30 | 262 B |
+| ![white-mane-hair](key-items/white-mane-hair.png) | `key-items/white-mane-hair.png` | Gen 8 | 64×64 | 741 B |
+| ![wishing-star](key-items/wishing-star.png) | `key-items/wishing-star.png` | Gen 8 | 64×64 | 1403 B |
+| ![wooden-crown](key-items/wooden-crown.png) | `key-items/wooden-crown.png` | Gen 8 | 64×64 | 1734 B |
+| ![xtranceiver--red](key-items/xtranceiver--red.png) | `key-items/xtranceiver--red.png` | 未标注 | 30×30 | 280 B |
+| ![xtranceiver--yellow](key-items/xtranceiver--yellow.png) | `key-items/xtranceiver--yellow.png` | 未标注 | 30×30 | 280 B |
+| ![xtransceiver-red](key-items/xtransceiver-red.png) | `key-items/xtransceiver-red.png` | 未标注 | 30×30 | 291 B |
+| ![xtransceiver-yellow](key-items/xtransceiver-yellow.png) | `key-items/xtransceiver-yellow.png` | 未标注 | 30×30 | 291 B |
+| ![xtransceiver](key-items/xtransceiver.png) | `key-items/xtransceiver.png` | Gen 5 | 30×30 | 291 B |
+| ![yellow-flute](key-items/yellow-flute.png) | `key-items/yellow-flute.png` | Gen 3 | 30×30 | 271 B |
+| ![z-ring](key-items/z-ring.png) | `key-items/z-ring.png` | Gen 7 | 30×30 | 327 B |
+| ![zygarde-cube](key-items/zygarde-cube.png) | `key-items/zygarde-cube.png` | Gen 7 | 30×30 | 240 B |
+
+## tms/ — 招式学习器 / 秘传学习器 / 招式记录 TMs, HMs & TRs（358）
+
+| 图标 | 文件 | 首次出现世代 | 尺寸 | 大小 |
+|---|---|---|---|---|
+| ![hm-fighting](tms/hm-fighting.png) | `tms/hm-fighting.png` | 未标注 | 24×24 | 367 B |
+| ![hm-flying](tms/hm-flying.png) | `tms/hm-flying.png` | 未标注 | 30×30 | 343 B |
+| ![hm-normal](tms/hm-normal.png) | `tms/hm-normal.png` | 未标注 | 30×30 | 369 B |
+| ![hm-water](tms/hm-water.png) | `tms/hm-water.png` | 未标注 | 30×30 | 344 B |
+| ![hm01](tms/hm01.png) | `tms/hm01.png` | Gen 1 | 30×30 | 310 B |
+| ![hm02](tms/hm02.png) | `tms/hm02.png` | Gen 1 | 30×30 | 315 B |
+| ![hm03](tms/hm03.png) | `tms/hm03.png` | Gen 1 | 30×30 | 315 B |
+| ![hm04](tms/hm04.png) | `tms/hm04.png` | Gen 1 | 30×30 | 310 B |
+| ![hm05](tms/hm05.png) | `tms/hm05.png` | Gen 1 | 30×30 | 315 B |
+| ![hm06](tms/hm06.png) | `tms/hm06.png` | Gen 2 | 30×30 | 314 B |
+| ![hm07](tms/hm07.png) | `tms/hm07.png` | Gen 2 | 30×30 | 315 B |
+| ![hm08](tms/hm08.png) | `tms/hm08.png` | Gen 2 | 30×30 | 310 B |
+| ![tm-bug](tms/tm-bug.png) | `tms/tm-bug.png` | 未标注 | 30×30 | 347 B |
+| ![tm-dark](tms/tm-dark.png) | `tms/tm-dark.png` | 未标注 | 30×30 | 374 B |
+| ![tm-dragon](tms/tm-dragon.png) | `tms/tm-dragon.png` | 未标注 | 30×30 | 373 B |
+| ![tm-fairy](tms/tm-fairy.png) | `tms/tm-fairy.png` | 未标注 | 30×30 | 342 B |
+| ![tm-fighting](tms/tm-fighting.png) | `tms/tm-fighting.png` | 未标注 | 30×30 | 375 B |
+| ![tm-fire](tms/tm-fire.png) | `tms/tm-fire.png` | 未标注 | 30×30 | 375 B |
+| ![tm-flying](tms/tm-flying.png) | `tms/tm-flying.png` | 未标注 | 30×30 | 355 B |
+| ![tm-ghost](tms/tm-ghost.png) | `tms/tm-ghost.png` | 未标注 | 30×30 | 340 B |
+| ![tm-grass](tms/tm-grass.png) | `tms/tm-grass.png` | 未标注 | 30×30 | 374 B |
+| ![tm-ground](tms/tm-ground.png) | `tms/tm-ground.png` | 未标注 | 30×30 | 341 B |
+| ![tm-normal](tms/tm-normal.png) | `tms/tm-normal.png` | 未标注 | 30×30 | 369 B |
+| ![tm-poison](tms/tm-poison.png) | `tms/tm-poison.png` | 未标注 | 30×30 | 376 B |
+| ![tm-psychic](tms/tm-psychic.png) | `tms/tm-psychic.png` | 未标注 | 30×30 | 374 B |
+| ![tm-rock](tms/tm-rock.png) | `tms/tm-rock.png` | 未标注 | 30×30 | 333 B |
+| ![tm-steel](tms/tm-steel.png) | `tms/tm-steel.png` | 未标注 | 30×30 | 341 B |
+| ![tm-water](tms/tm-water.png) | `tms/tm-water.png` | 未标注 | 30×30 | 372 B |
+| ![tm00](tms/tm00.png) | `tms/tm00.png` | Gen 8 | 30×30 | 369 B |
+| ![tm01](tms/tm01.png) | `tms/tm01.png` | Gen 1 | 160×160 | 15208 B |
+| ![tm02](tms/tm02.png) | `tms/tm02.png` | Gen 1 | 160×160 | 15484 B |
+| ![tm03](tms/tm03.png) | `tms/tm03.png` | Gen 1 | 160×160 | 13708 B |
+| ![tm04](tms/tm04.png) | `tms/tm04.png` | Gen 1 | 160×160 | 16469 B |
+| ![tm05](tms/tm05.png) | `tms/tm05.png` | Gen 1 | 160×160 | 13695 B |
+| ![tm06](tms/tm06.png) | `tms/tm06.png` | Gen 1 | 160×160 | 15395 B |
+| ![tm07](tms/tm07.png) | `tms/tm07.png` | Gen 1 | 160×160 | 12983 B |
+| ![tm08](tms/tm08.png) | `tms/tm08.png` | Gen 1 | 160×160 | 15697 B |
+| ![tm09](tms/tm09.png) | `tms/tm09.png` | Gen 1 | 160×160 | 16563 B |
+| ![tm10](tms/tm10.png) | `tms/tm10.png` | Gen 1 | 160×160 | 16369 B |
+| ![tm100](tms/tm100.png) | `tms/tm100.png` | Gen 6 | 30×30 | 369 B |
+| ![tm101](tms/tm101.png) | `tms/tm101.png` | Gen 9 | 160×160 | 16743 B |
+| ![tm102](tms/tm102.png) | `tms/tm102.png` | Gen 9 | 160×160 | 17354 B |
+| ![tm103](tms/tm103.png) | `tms/tm103.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm104](tms/tm104.png) | `tms/tm104.png` | Gen 9 | 160×160 | 16610 B |
+| ![tm105](tms/tm105.png) | `tms/tm105.png` | Gen 9 | 160×160 | 16900 B |
+| ![tm106](tms/tm106.png) | `tms/tm106.png` | Gen 9 | 160×160 | 16468 B |
+| ![tm107](tms/tm107.png) | `tms/tm107.png` | Gen 9 | 160×160 | 16214 B |
+| ![tm108](tms/tm108.png) | `tms/tm108.png` | Gen 9 | 160×160 | 16902 B |
+| ![tm109](tms/tm109.png) | `tms/tm109.png` | Gen 9 | 160×160 | 16469 B |
+| ![tm11](tms/tm11.png) | `tms/tm11.png` | Gen 1 | 160×160 | 14373 B |
+| ![tm110](tms/tm110.png) | `tms/tm110.png` | Gen 9 | 160×160 | 17281 B |
+| ![tm111](tms/tm111.png) | `tms/tm111.png` | Gen 9 | 160×160 | 17335 B |
+| ![tm112](tms/tm112.png) | `tms/tm112.png` | Gen 9 | 160×160 | 17473 B |
+| ![tm113](tms/tm113.png) | `tms/tm113.png` | Gen 9 | 160×160 | 16761 B |
+| ![tm114](tms/tm114.png) | `tms/tm114.png` | Gen 9 | 160×160 | 17340 B |
+| ![tm115](tms/tm115.png) | `tms/tm115.png` | Gen 9 | 160×160 | 17444 B |
+| ![tm116](tms/tm116.png) | `tms/tm116.png` | Gen 9 | 160×160 | 16743 B |
+| ![tm117](tms/tm117.png) | `tms/tm117.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm118](tms/tm118.png) | `tms/tm118.png` | Gen 9 | 160×160 | 16214 B |
+| ![tm119](tms/tm119.png) | `tms/tm119.png` | Gen 9 | 160×160 | 17335 B |
+| ![tm12](tms/tm12.png) | `tms/tm12.png` | Gen 1 | 160×160 | 17473 B |
+| ![tm120](tms/tm120.png) | `tms/tm120.png` | Gen 9 | 160×160 | 16469 B |
+| ![tm121](tms/tm121.png) | `tms/tm121.png` | Gen 9 | 160×160 | 16610 B |
+| ![tm122](tms/tm122.png) | `tms/tm122.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm123](tms/tm123.png) | `tms/tm123.png` | Gen 9 | 160×160 | 17281 B |
+| ![tm124](tms/tm124.png) | `tms/tm124.png` | Gen 9 | 160×160 | 16369 B |
+| ![tm125](tms/tm125.png) | `tms/tm125.png` | Gen 9 | 160×160 | 16214 B |
+| ![tm126](tms/tm126.png) | `tms/tm126.png` | Gen 9 | 160×160 | 16563 B |
+| ![tm127](tms/tm127.png) | `tms/tm127.png` | Gen 9 | 160×160 | 16671 B |
+| ![tm128](tms/tm128.png) | `tms/tm128.png` | Gen 9 | 160×160 | 16469 B |
+| ![tm129](tms/tm129.png) | `tms/tm129.png` | Gen 9 | 160×160 | 16469 B |
+| ![tm13](tms/tm13.png) | `tms/tm13.png` | Gen 1 | 160×160 | 17354 B |
+| ![tm130](tms/tm130.png) | `tms/tm130.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm131](tms/tm131.png) | `tms/tm131.png` | Gen 9 | 160×160 | 16900 B |
+| ![tm132](tms/tm132.png) | `tms/tm132.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm133](tms/tm133.png) | `tms/tm133.png` | Gen 9 | 160×160 | 16468 B |
+| ![tm134](tms/tm134.png) | `tms/tm134.png` | Gen 9 | 160×160 | 17473 B |
+| ![tm135](tms/tm135.png) | `tms/tm135.png` | Gen 9 | 160×160 | 16369 B |
+| ![tm136](tms/tm136.png) | `tms/tm136.png` | Gen 9 | 160×160 | 16563 B |
+| ![tm137](tms/tm137.png) | `tms/tm137.png` | Gen 9 | 160×160 | 17335 B |
+| ![tm138](tms/tm138.png) | `tms/tm138.png` | Gen 9 | 160×160 | 16469 B |
+| ![tm139](tms/tm139.png) | `tms/tm139.png` | Gen 9 | 160×160 | 16671 B |
+| ![tm14](tms/tm14.png) | `tms/tm14.png` | Gen 1 | 160×160 | 16761 B |
+| ![tm140](tms/tm140.png) | `tms/tm140.png` | Gen 9 | 160×160 | 16902 B |
+| ![tm141](tms/tm141.png) | `tms/tm141.png` | Gen 9 | 160×160 | 16214 B |
+| ![tm142](tms/tm142.png) | `tms/tm142.png` | Gen 9 | 160×160 | 17281 B |
+| ![tm143](tms/tm143.png) | `tms/tm143.png` | Gen 9 | 160×160 | 16369 B |
+| ![tm144](tms/tm144.png) | `tms/tm144.png` | Gen 9 | 160×160 | 16214 B |
+| ![tm145](tms/tm145.png) | `tms/tm145.png` | Gen 9 | 160×160 | 17281 B |
+| ![tm146](tms/tm146.png) | `tms/tm146.png` | Gen 9 | 160×160 | 17335 B |
+| ![tm147](tms/tm147.png) | `tms/tm147.png` | Gen 9 | 160×160 | 16563 B |
+| ![tm148](tms/tm148.png) | `tms/tm148.png` | Gen 9 | 160×160 | 17354 B |
+| ![tm149](tms/tm149.png) | `tms/tm149.png` | Gen 9 | 160×160 | 16468 B |
+| ![tm15](tms/tm15.png) | `tms/tm15.png` | Gen 1 | 160×160 | 16900 B |
+| ![tm150](tms/tm150.png) | `tms/tm150.png` | Gen 9 | 160×160 | 16743 B |
+| ![tm151](tms/tm151.png) | `tms/tm151.png` | Gen 9 | 160×160 | 17340 B |
+| ![tm152](tms/tm152.png) | `tms/tm152.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm153](tms/tm153.png) | `tms/tm153.png` | Gen 9 | 160×160 | 16214 B |
+| ![tm154](tms/tm154.png) | `tms/tm154.png` | Gen 9 | 160×160 | 17281 B |
+| ![tm155](tms/tm155.png) | `tms/tm155.png` | Gen 9 | 160×160 | 17335 B |
+| ![tm156](tms/tm156.png) | `tms/tm156.png` | Gen 9 | 160×160 | 17444 B |
+| ![tm157](tms/tm157.png) | `tms/tm157.png` | Gen 9 | 160×160 | 16214 B |
+| ![tm158](tms/tm158.png) | `tms/tm158.png` | Gen 9 | 160×160 | 17473 B |
+| ![tm159](tms/tm159.png) | `tms/tm159.png` | Gen 9 | 160×160 | 17335 B |
+| ![tm16](tms/tm16.png) | `tms/tm16.png` | Gen 1 | 160×160 | 16469 B |
+| ![tm160](tms/tm160.png) | `tms/tm160.png` | Gen 9 | 160×160 | 16761 B |
+| ![tm161](tms/tm161.png) | `tms/tm161.png` | Gen 9 | 160×160 | 16469 B |
+| ![tm162](tms/tm162.png) | `tms/tm162.png` | Gen 9 | 160×160 | 16900 B |
+| ![tm163](tms/tm163.png) | `tms/tm163.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm164](tms/tm164.png) | `tms/tm164.png` | Gen 9 | 160×160 | 16761 B |
+| ![tm165](tms/tm165.png) | `tms/tm165.png` | Gen 9 | 160×160 | 16214 B |
+| ![tm166](tms/tm166.png) | `tms/tm166.png` | Gen 9 | 160×160 | 16563 B |
+| ![tm167](tms/tm167.png) | `tms/tm167.png` | Gen 9 | 160×160 | 17473 B |
+| ![tm168](tms/tm168.png) | `tms/tm168.png` | Gen 9 | 160×160 | 17335 B |
+| ![tm169](tms/tm169.png) | `tms/tm169.png` | Gen 9 | 160×160 | 17444 B |
+| ![tm17](tms/tm17.png) | `tms/tm17.png` | Gen 1 | 160×160 | 17340 B |
+| ![tm170](tms/tm170.png) | `tms/tm170.png` | Gen 9 | 160×160 | 16610 B |
+| ![tm171](tms/tm171.png) | `tms/tm171.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm172](tms/tm172.png) | `tms/tm172.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm173](tms/tm173.png) | `tms/tm173.png` | Gen 9 | 160×160 | 16563 B |
+| ![tm174](tms/tm174.png) | `tms/tm174.png` | Gen 9 | 160×160 | 16369 B |
+| ![tm175](tms/tm175.png) | `tms/tm175.png` | Gen 9 | 160×160 | 17354 B |
+| ![tm176](tms/tm176.png) | `tms/tm176.png` | Gen 9 | 160×160 | 16468 B |
+| ![tm177](tms/tm177.png) | `tms/tm177.png` | Gen 9 | 160×160 | 17340 B |
+| ![tm178](tms/tm178.png) | `tms/tm178.png` | Gen 9 | 160×160 | 16469 B |
+| ![tm179](tms/tm179.png) | `tms/tm179.png` | Gen 9 | 160×160 | 16743 B |
+| ![tm18](tms/tm18.png) | `tms/tm18.png` | Gen 1 | 160×160 | 14574 B |
+| ![tm180](tms/tm180.png) | `tms/tm180.png` | Gen 9 | 160×160 | 16610 B |
+| ![tm181](tms/tm181.png) | `tms/tm181.png` | Gen 9 | 160×160 | 16902 B |
+| ![tm182](tms/tm182.png) | `tms/tm182.png` | Gen 9 | 160×160 | 16900 B |
+| ![tm183](tms/tm183.png) | `tms/tm183.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm184](tms/tm184.png) | `tms/tm184.png` | Gen 9 | 160×160 | 17473 B |
+| ![tm185](tms/tm185.png) | `tms/tm185.png` | Gen 9 | 160×160 | 16900 B |
+| ![tm186](tms/tm186.png) | `tms/tm186.png` | Gen 9 | 160×160 | 16468 B |
+| ![tm187](tms/tm187.png) | `tms/tm187.png` | Gen 9 | 160×160 | 16369 B |
+| ![tm188](tms/tm188.png) | `tms/tm188.png` | Gen 9 | 160×160 | 17281 B |
+| ![tm189](tms/tm189.png) | `tms/tm189.png` | Gen 9 | 160×160 | 16214 B |
+| ![tm19](tms/tm19.png) | `tms/tm19.png` | Gen 1 | 160×160 | 16671 B |
+| ![tm190](tms/tm190.png) | `tms/tm190.png` | Gen 9 | 160×160 | 17335 B |
+| ![tm191](tms/tm191.png) | `tms/tm191.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm192](tms/tm192.png) | `tms/tm192.png` | Gen 9 | 160×160 | 17473 B |
+| ![tm193](tms/tm193.png) | `tms/tm193.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm194](tms/tm194.png) | `tms/tm194.png` | Gen 9 | 160×160 | 17335 B |
+| ![tm195](tms/tm195.png) | `tms/tm195.png` | Gen 9 | 160×160 | 16214 B |
+| ![tm196](tms/tm196.png) | `tms/tm196.png` | Gen 9 | 160×160 | 17281 B |
+| ![tm197](tms/tm197.png) | `tms/tm197.png` | Gen 9 | 160×160 | 16761 B |
+| ![tm198](tms/tm198.png) | `tms/tm198.png` | Gen 9 | 160×160 | 17340 B |
+| ![tm199](tms/tm199.png) | `tms/tm199.png` | Gen 9 | 160×160 | 16902 B |
+| ![tm20](tms/tm20.png) | `tms/tm20.png` | Gen 1 | 160×160 | 17335 B |
+| ![tm200](tms/tm200.png) | `tms/tm200.png` | Gen 9 | 160×160 | 17444 B |
+| ![tm201](tms/tm201.png) | `tms/tm201.png` | Gen 9 | 160×160 | 16671 B |
+| ![tm202](tms/tm202.png) | `tms/tm202.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm203](tms/tm203.png) | `tms/tm203.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm204](tms/tm204.png) | `tms/tm204.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm205](tms/tm205.png) | `tms/tm205.png` | Gen 9 | 160×160 | 15124 B |
+| ![tm206](tms/tm206.png) | `tms/tm206.png` | Gen 9 | 160×160 | 17335 B |
+| ![tm207](tms/tm207.png) | `tms/tm207.png` | Gen 9 | 160×160 | 16214 B |
+| ![tm208](tms/tm208.png) | `tms/tm208.png` | Gen 9 | 160×160 | 17281 B |
+| ![tm209](tms/tm209.png) | `tms/tm209.png` | Gen 9 | 160×160 | 17281 B |
+| ![tm21](tms/tm21.png) | `tms/tm21.png` | Gen 1 | 160×160 | 16900 B |
+| ![tm210](tms/tm210.png) | `tms/tm210.png` | Gen 9 | 160×160 | 16563 B |
+| ![tm211](tms/tm211.png) | `tms/tm211.png` | Gen 9 | 160×160 | 16563 B |
+| ![tm212](tms/tm212.png) | `tms/tm212.png` | Gen 9 | 160×160 | 16369 B |
+| ![tm213](tms/tm213.png) | `tms/tm213.png` | Gen 9 | 160×160 | 17473 B |
+| ![tm214](tms/tm214.png) | `tms/tm214.png` | Gen 9 | 160×160 | 17354 B |
+| ![tm215](tms/tm215.png) | `tms/tm215.png` | Gen 9 | 160×160 | 16468 B |
+| ![tm216](tms/tm216.png) | `tms/tm216.png` | Gen 9 | 160×160 | 16761 B |
+| ![tm217](tms/tm217.png) | `tms/tm217.png` | Gen 9 | 160×160 | 16469 B |
+| ![tm218](tms/tm218.png) | `tms/tm218.png` | Gen 9 | 160×160 | 16469 B |
+| ![tm219](tms/tm219.png) | `tms/tm219.png` | Gen 9 | 160×160 | 16900 B |
+| ![tm22](tms/tm22.png) | `tms/tm22.png` | Gen 1 | 160×160 | 14839 B |
+| ![tm220](tms/tm220.png) | `tms/tm220.png` | Gen 9 | 160×160 | 16743 B |
+| ![tm221](tms/tm221.png) | `tms/tm221.png` | Gen 9 | 160×160 | 16902 B |
+| ![tm222](tms/tm222.png) | `tms/tm222.png` | Gen 9 | 160×160 | 17444 B |
+| ![tm223](tms/tm223.png) | `tms/tm223.png` | Gen 9 | 160×160 | 16610 B |
+| ![tm224](tms/tm224.png) | `tms/tm224.png` | Gen 9 | 160×160 | 17340 B |
+| ![tm225](tms/tm225.png) | `tms/tm225.png` | Gen 9 | 160×160 | 16610 B |
+| ![tm226](tms/tm226.png) | `tms/tm226.png` | Gen 9 | 160×160 | 17444 B |
+| ![tm227](tms/tm227.png) | `tms/tm227.png` | Gen 9 | 160×160 | 16671 B |
+| ![tm228](tms/tm228.png) | `tms/tm228.png` | Gen 9 | 160×160 | 16469 B |
+| ![tm229](tms/tm229.png) | `tms/tm229.png` | Gen 9 | 160×160 | 17473 B |
+| ![tm23](tms/tm23.png) | `tms/tm23.png` | Gen 1 | 160×160 | 15270 B |
+| ![tm24](tms/tm24.png) | `tms/tm24.png` | Gen 1 | 160×160 | 14018 B |
+| ![tm25](tms/tm25.png) | `tms/tm25.png` | Gen 1 | 160×160 | 15124 B |
+| ![tm26](tms/tm26.png) | `tms/tm26.png` | Gen 1 | 160×160 | 13663 B |
+| ![tm27](tms/tm27.png) | `tms/tm27.png` | Gen 1 | 160×160 | 16761 B |
+| ![tm28](tms/tm28.png) | `tms/tm28.png` | Gen 1 | 160×160 | 16468 B |
+| ![tm29](tms/tm29.png) | `tms/tm29.png` | Gen 1 | 160×160 | 17340 B |
+| ![tm30](tms/tm30.png) | `tms/tm30.png` | Gen 1 | 160×160 | 14620 B |
+| ![tm31](tms/tm31.png) | `tms/tm31.png` | Gen 1 | 160×160 | 16610 B |
+| ![tm32](tms/tm32.png) | `tms/tm32.png` | Gen 1 | 160×160 | 15124 B |
+| ![tm33](tms/tm33.png) | `tms/tm33.png` | Gen 1 | 160×160 | 17335 B |
+| ![tm34](tms/tm34.png) | `tms/tm34.png` | Gen 1 | 160×160 | 16369 B |
+| ![tm35](tms/tm35.png) | `tms/tm35.png` | Gen 1 | 160×160 | 16468 B |
+| ![tm36](tms/tm36.png) | `tms/tm36.png` | Gen 1 | 160×160 | 16743 B |
+| ![tm37](tms/tm37.png) | `tms/tm37.png` | Gen 1 | 160×160 | 16671 B |
+| ![tm38](tms/tm38.png) | `tms/tm38.png` | Gen 1 | 160×160 | 16214 B |
+| ![tm39](tms/tm39.png) | `tms/tm39.png` | Gen 1 | 160×160 | 17473 B |
+| ![tm40](tms/tm40.png) | `tms/tm40.png` | Gen 1 | 64×64 | 2827 B |
+| ![tm41](tms/tm41.png) | `tms/tm41.png` | Gen 1 | 160×160 | 16469 B |
+| ![tm42](tms/tm42.png) | `tms/tm42.png` | Gen 1 | 160×160 | 17340 B |
+| ![tm43](tms/tm43.png) | `tms/tm43.png` | Gen 1 | 160×160 | 16902 B |
+| ![tm44](tms/tm44.png) | `tms/tm44.png` | Gen 1 | 160×160 | 17444 B |
+| ![tm45](tms/tm45.png) | `tms/tm45.png` | Gen 1 | 160×160 | 17354 B |
+| ![tm46](tms/tm46.png) | `tms/tm46.png` | Gen 1 | 160×160 | 16369 B |
+| ![tm47](tms/tm47.png) | `tms/tm47.png` | Gen 1 | 160×160 | 15124 B |
+| ![tm48](tms/tm48.png) | `tms/tm48.png` | Gen 1 | 160×160 | 16563 B |
+| ![tm49](tms/tm49.png) | `tms/tm49.png` | Gen 1 | 160×160 | 16214 B |
+| ![tm50](tms/tm50.png) | `tms/tm50.png` | Gen 1 | 160×160 | 17281 B |
+| ![tm51](tms/tm51.png) | `tms/tm51.png` | Gen 1 | 160×160 | 16743 B |
+| ![tm52](tms/tm52.png) | `tms/tm52.png` | Gen 1 | 160×160 | 16369 B |
+| ![tm53](tms/tm53.png) | `tms/tm53.png` | Gen 1 | 160×160 | 16610 B |
+| ![tm54](tms/tm54.png) | `tms/tm54.png` | Gen 1 | 160×160 | 16469 B |
+| ![tm55](tms/tm55.png) | `tms/tm55.png` | Gen 1 | 160×160 | 16468 B |
+| ![tm56](tms/tm56.png) | `tms/tm56.png` | Gen 4 | 160×160 | 17335 B |
+| ![tm57](tms/tm57.png) | `tms/tm57.png` | Gen 4 | 160×160 | 15124 B |
+| ![tm58](tms/tm58.png) | `tms/tm58.png` | Gen 4 | 160×160 | 17473 B |
+| ![tm59](tms/tm59.png) | `tms/tm59.png` | Gen 4 | 160×160 | 16469 B |
+| ![tm60](tms/tm60.png) | `tms/tm60.png` | Gen 4 | 160×160 | 16900 B |
+| ![tm61](tms/tm61.png) | `tms/tm61.png` | Gen 4 | 160×160 | 17340 B |
+| ![tm62](tms/tm62.png) | `tms/tm62.png` | Gen 4 | 160×160 | 16902 B |
+| ![tm63](tms/tm63.png) | `tms/tm63.png` | Gen 4 | 160×160 | 16469 B |
+| ![tm64](tms/tm64.png) | `tms/tm64.png` | Gen 4 | 160×160 | 17473 B |
+| ![tm65](tms/tm65.png) | `tms/tm65.png` | Gen 4 | 160×160 | 16761 B |
+| ![tm66](tms/tm66.png) | `tms/tm66.png` | Gen 4 | 160×160 | 15124 B |
+| ![tm67](tms/tm67.png) | `tms/tm67.png` | Gen 4 | 160×160 | 16214 B |
+| ![tm68](tms/tm68.png) | `tms/tm68.png` | Gen 4 | 160×160 | 16563 B |
+| ![tm69](tms/tm69.png) | `tms/tm69.png` | Gen 4 | 160×160 | 16369 B |
+| ![tm70](tms/tm70.png) | `tms/tm70.png` | Gen 4 | 160×160 | 15124 B |
+| ![tm71](tms/tm71.png) | `tms/tm71.png` | Gen 4 | 160×160 | 17335 B |
+| ![tm72](tms/tm72.png) | `tms/tm72.png` | Gen 4 | 160×160 | 16563 B |
+| ![tm73](tms/tm73.png) | `tms/tm73.png` | Gen 4 | 160×160 | 17473 B |
+| ![tm74](tms/tm74.png) | `tms/tm74.png` | Gen 4 | 160×160 | 14874 B |
+| ![tm75](tms/tm75.png) | `tms/tm75.png` | Gen 4 | 160×160 | 16469 B |
+| ![tm76](tms/tm76.png) | `tms/tm76.png` | Gen 4 | 160×160 | 14510 B |
+| ![tm77](tms/tm77.png) | `tms/tm77.png` | Gen 4 | 160×160 | 17281 B |
+| ![tm78](tms/tm78.png) | `tms/tm78.png` | Gen 4 | 160×160 | 17444 B |
+| ![tm79](tms/tm79.png) | `tms/tm79.png` | Gen 4 | 160×160 | 16671 B |
+| ![tm80](tms/tm80.png) | `tms/tm80.png` | Gen 4 | 160×160 | 15124 B |
+| ![tm81](tms/tm81.png) | `tms/tm81.png` | Gen 4 | 160×160 | 17335 B |
+| ![tm82](tms/tm82.png) | `tms/tm82.png` | Gen 4 | 160×160 | 16563 B |
+| ![tm83](tms/tm83.png) | `tms/tm83.png` | Gen 4 | 160×160 | 17354 B |
+| ![tm84](tms/tm84.png) | `tms/tm84.png` | Gen 4 | 160×160 | 16468 B |
+| ![tm85](tms/tm85.png) | `tms/tm85.png` | Gen 4 | 160×160 | 16469 B |
+| ![tm86](tms/tm86.png) | `tms/tm86.png` | Gen 4 | 160×160 | 16743 B |
+| ![tm87](tms/tm87.png) | `tms/tm87.png` | Gen 4 | 160×160 | 16902 B |
+| ![tm88](tms/tm88.png) | `tms/tm88.png` | Gen 4 | 160×160 | 15124 B |
+| ![tm89](tms/tm89.png) | `tms/tm89.png` | Gen 4 | 160×160 | 17473 B |
+| ![tm90](tms/tm90.png) | `tms/tm90.png` | Gen 4 | 160×160 | 16468 B |
+| ![tm91](tms/tm91.png) | `tms/tm91.png` | Gen 4 | 160×160 | 17354 B |
+| ![tm92](tms/tm92.png) | `tms/tm92.png` | Gen 4 | 160×160 | 16469 B |
+| ![tm93](tms/tm93.png) | `tms/tm93.png` | Gen 5 | 160×160 | 16610 B |
+| ![tm94](tms/tm94.png) | `tms/tm94.png` | Gen 5 | 160×160 | 16902 B |
+| ![tm95](tms/tm95.png) | `tms/tm95.png` | Gen 5 | 160×160 | 16900 B |
+| ![tm96](tms/tm96.png) | `tms/tm96.png` | Gen 6 | 160×160 | 16563 B |
+| ![tm97](tms/tm97.png) | `tms/tm97.png` | Gen 6 | 160×160 | 16761 B |
+| ![tm98](tms/tm98.png) | `tms/tm98.png` | Gen 6 | 160×160 | 16469 B |
+| ![tm99](tms/tm99.png) | `tms/tm99.png` | Gen 6 | 160×160 | 14696 B |
+| ![tr00](tms/tr00.png) | `tms/tr00.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr01](tms/tr01.png) | `tms/tr01.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr02](tms/tr02.png) | `tms/tr02.png` | Gen 8 | 64×64 | 1021 B |
+| ![tr03](tms/tr03.png) | `tms/tr03.png` | Gen 8 | 64×64 | 978 B |
+| ![tr04](tms/tr04.png) | `tms/tr04.png` | Gen 8 | 64×64 | 978 B |
+| ![tr05](tms/tr05.png) | `tms/tr05.png` | Gen 8 | 64×64 | 1007 B |
+| ![tr06](tms/tr06.png) | `tms/tr06.png` | Gen 8 | 64×64 | 1007 B |
+| ![tr07](tms/tr07.png) | `tms/tr07.png` | Gen 8 | 64×64 | 990 B |
+| ![tr08](tms/tr08.png) | `tms/tr08.png` | Gen 8 | 64×64 | 990 B |
+| ![tr09](tms/tr09.png) | `tms/tr09.png` | Gen 8 | 64×64 | 990 B |
+| ![tr10](tms/tr10.png) | `tms/tr10.png` | Gen 8 | 64×64 | 972 B |
+| ![tr11](tms/tr11.png) | `tms/tr11.png` | Gen 8 | 64×64 | 989 B |
+| ![tr12](tms/tr12.png) | `tms/tr12.png` | Gen 8 | 64×64 | 989 B |
+| ![tr13](tms/tr13.png) | `tms/tr13.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr14](tms/tr14.png) | `tms/tr14.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr15](tms/tr15.png) | `tms/tr15.png` | Gen 8 | 64×64 | 1021 B |
+| ![tr16](tms/tr16.png) | `tms/tr16.png` | Gen 8 | 64×64 | 978 B |
+| ![tr17](tms/tr17.png) | `tms/tr17.png` | Gen 8 | 64×64 | 989 B |
+| ![tr18](tms/tr18.png) | `tms/tr18.png` | Gen 8 | 64×64 | 1029 B |
+| ![tr19](tms/tr19.png) | `tms/tr19.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr20](tms/tr20.png) | `tms/tr20.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr21](tms/tr21.png) | `tms/tr21.png` | Gen 8 | 64×64 | 990 B |
+| ![tr22](tms/tr22.png) | `tms/tr22.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr23](tms/tr23.png) | `tms/tr23.png` | Gen 8 | 64×64 | 972 B |
+| ![tr24](tms/tr24.png) | `tms/tr24.png` | Gen 8 | 64×64 | 1000 B |
+| ![tr25](tms/tr25.png) | `tms/tr25.png` | Gen 8 | 64×64 | 989 B |
+| ![tr26](tms/tr26.png) | `tms/tr26.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr27](tms/tr27.png) | `tms/tr27.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr28](tms/tr28.png) | `tms/tr28.png` | Gen 8 | 64×64 | 1029 B |
+| ![tr29](tms/tr29.png) | `tms/tr29.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr30](tms/tr30.png) | `tms/tr30.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr31](tms/tr31.png) | `tms/tr31.png` | Gen 8 | 64×64 | 991 B |
+| ![tr32](tms/tr32.png) | `tms/tr32.png` | Gen 8 | 64×64 | 931 B |
+| ![tr33](tms/tr33.png) | `tms/tr33.png` | Gen 8 | 64×64 | 964 B |
+| ![tr34](tms/tr34.png) | `tms/tr34.png` | Gen 8 | 64×64 | 989 B |
+| ![tr35](tms/tr35.png) | `tms/tr35.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr36](tms/tr36.png) | `tms/tr36.png` | Gen 8 | 64×64 | 1021 B |
+| ![tr37](tms/tr37.png) | `tms/tr37.png` | Gen 8 | 64×64 | 931 B |
+| ![tr38](tms/tr38.png) | `tms/tr38.png` | Gen 8 | 64×64 | 989 B |
+| ![tr39](tms/tr39.png) | `tms/tr39.png` | Gen 8 | 64×64 | 990 B |
+| ![tr40](tms/tr40.png) | `tms/tr40.png` | Gen 8 | 64×64 | 989 B |
+| ![tr41](tms/tr41.png) | `tms/tr41.png` | Gen 8 | 64×64 | 1021 B |
+| ![tr42](tms/tr42.png) | `tms/tr42.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr43](tms/tr43.png) | `tms/tr43.png` | Gen 8 | 64×64 | 1021 B |
+| ![tr44](tms/tr44.png) | `tms/tr44.png` | Gen 8 | 64×64 | 989 B |
+| ![tr45](tms/tr45.png) | `tms/tr45.png` | Gen 8 | 64×64 | 978 B |
+| ![tr46](tms/tr46.png) | `tms/tr46.png` | Gen 8 | 64×64 | 991 B |
+| ![tr47](tms/tr47.png) | `tms/tr47.png` | Gen 8 | 64×64 | 1000 B |
+| ![tr48](tms/tr48.png) | `tms/tr48.png` | Gen 8 | 64×64 | 990 B |
+| ![tr49](tms/tr49.png) | `tms/tr49.png` | Gen 8 | 64×64 | 989 B |
+| ![tr50](tms/tr50.png) | `tms/tr50.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr51](tms/tr51.png) | `tms/tr51.png` | Gen 8 | 64×64 | 1000 B |
+| ![tr52](tms/tr52.png) | `tms/tr52.png` | Gen 8 | 64×64 | 991 B |
+| ![tr53](tms/tr53.png) | `tms/tr53.png` | Gen 8 | 64×64 | 990 B |
+| ![tr54](tms/tr54.png) | `tms/tr54.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr55](tms/tr55.png) | `tms/tr55.png` | Gen 8 | 64×64 | 1021 B |
+| ![tr56](tms/tr56.png) | `tms/tr56.png` | Gen 8 | 64×64 | 990 B |
+| ![tr57](tms/tr57.png) | `tms/tr57.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr58](tms/tr58.png) | `tms/tr58.png` | Gen 8 | 64×64 | 931 B |
+| ![tr59](tms/tr59.png) | `tms/tr59.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr60](tms/tr60.png) | `tms/tr60.png` | Gen 8 | 64×64 | 1029 B |
+| ![tr61](tms/tr61.png) | `tms/tr61.png` | Gen 8 | 64×64 | 1029 B |
+| ![tr62](tms/tr62.png) | `tms/tr62.png` | Gen 8 | 64×64 | 1000 B |
+| ![tr63](tms/tr63.png) | `tms/tr63.png` | Gen 8 | 64×64 | 1007 B |
+| ![tr64](tms/tr64.png) | `tms/tr64.png` | Gen 8 | 64×64 | 990 B |
+| ![tr65](tms/tr65.png) | `tms/tr65.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr66](tms/tr66.png) | `tms/tr66.png` | Gen 8 | 64×64 | 1003 B |
+| ![tr67](tms/tr67.png) | `tms/tr67.png` | Gen 8 | 64×64 | 972 B |
+| ![tr68](tms/tr68.png) | `tms/tr68.png` | Gen 8 | 64×64 | 931 B |
+| ![tr69](tms/tr69.png) | `tms/tr69.png` | Gen 8 | 64×64 | 989 B |
+| ![tr70](tms/tr70.png) | `tms/tr70.png` | Gen 8 | 64×64 | 991 B |
+| ![tr71](tms/tr71.png) | `tms/tr71.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr72](tms/tr72.png) | `tms/tr72.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr73](tms/tr73.png) | `tms/tr73.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr74](tms/tr74.png) | `tms/tr74.png` | Gen 8 | 64×64 | 991 B |
+| ![tr75](tms/tr75.png) | `tms/tr75.png` | Gen 8 | 64×64 | 1007 B |
+| ![tr76](tms/tr76.png) | `tms/tr76.png` | Gen 8 | 64×64 | 1007 B |
+| ![tr77](tms/tr77.png) | `tms/tr77.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr78](tms/tr78.png) | `tms/tr78.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr79](tms/tr79.png) | `tms/tr79.png` | Gen 8 | 64×64 | 991 B |
+| ![tr80](tms/tr80.png) | `tms/tr80.png` | Gen 8 | 64×64 | 990 B |
+| ![tr81](tms/tr81.png) | `tms/tr81.png` | Gen 8 | 64×64 | 931 B |
+| ![tr82](tms/tr82.png) | `tms/tr82.png` | Gen 8 | 64×64 | 989 B |
+| ![tr83](tms/tr83.png) | `tms/tr83.png` | Gen 8 | 64×64 | 989 B |
+| ![tr84](tms/tr84.png) | `tms/tr84.png` | Gen 8 | 64×64 | 978 B |
+| ![tr85](tms/tr85.png) | `tms/tr85.png` | Gen 8 | 64×64 | 1034 B |
+| ![tr86](tms/tr86.png) | `tms/tr86.png` | Gen 8 | 64×64 | 990 B |
+| ![tr87](tms/tr87.png) | `tms/tr87.png` | Gen 8 | 64×64 | 972 B |
+| ![tr88](tms/tr88.png) | `tms/tr88.png` | Gen 8 | 64×64 | 1021 B |
+| ![tr89](tms/tr89.png) | `tms/tr89.png` | Gen 8 | 64×64 | 1003 B |
+| ![tr90](tms/tr90.png) | `tms/tr90.png` | Gen 8 | 64×64 | 998 B |
+| ![tr91](tms/tr91.png) | `tms/tr91.png` | Gen 8 | 64×64 | 1006 B |
+| ![tr92](tms/tr92.png) | `tms/tr92.png` | Gen 8 | 64×64 | 998 B |
+| ![tr93](tms/tr93.png) | `tms/tr93.png` | Gen 8 | 64×64 | 931 B |
+| ![tr94](tms/tr94.png) | `tms/tr94.png` | Gen 8 | 64×64 | 972 B |
+| ![tr95](tms/tr95.png) | `tms/tr95.png` | Gen 8 | 64×64 | 931 B |
+| ![tr96](tms/tr96.png) | `tms/tr96.png` | Gen 8 | 64×64 | 1029 B |
+| ![tr97](tms/tr97.png) | `tms/tr97.png` | Gen 8 | 64×64 | 989 B |
+| ![tr98](tms/tr98.png) | `tms/tr98.png` | Gen 8 | 64×64 | 978 B |
+| ![tr99](tms/tr99.png) | `tms/tr99.png` | Gen 8 | 64×64 | 990 B |
+
+## other/ — 其他 Other（邮件、野餐/三明治食材、TM 材料、未使用道具等）（561）
+
+| 图标 | 文件 | 首次出现世代 | 尺寸 | 大小 |
+|---|---|---|---|---|
+| ![academy-ball](other/academy-ball.png) | `other/academy-ball.png` | Gen 9 | 160×160 | 27990 B |
+| ![academy-bottle](other/academy-bottle.png) | `other/academy-bottle.png` | Gen 9 | 160×160 | 27990 B |
+| ![academy-cup](other/academy-cup.png) | `other/academy-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![academy-tablecloth](other/academy-tablecloth.png) | `other/academy-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![aipom-hair](other/aipom-hair.png) | `other/aipom-hair.png` | Gen 9 | 160×160 | 21660 B |
+| ![air-mail](other/air-mail.png) | `other/air-mail.png` | Gen 4 | 24×24 | 231 B |
+| ![alomomola-mucus](other/alomomola-mucus.png) | `other/alomomola-mucus.png` | Gen 9 | 160×160 | 21660 B |
+| ![aloraichium-z--bag](other/aloraichium-z--bag.png) | `other/aloraichium-z--bag.png` | Gen 7 | 30×30 | 225 B |
+| ![amaze-mulch](other/amaze-mulch.png) | `other/amaze-mulch.png` | Gen 6 | 30×30 | 275 B |
+| ![apple](other/apple.png) | `other/apple.png` | Gen 9 | 160×160 | 13299 B |
+| ![applin-juice](other/applin-juice.png) | `other/applin-juice.png` | Gen 9 | 160×160 | 21660 B |
+| ![arrokuda-scales](other/arrokuda-scales.png) | `other/arrokuda-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![auspicious-armor](other/auspicious-armor.png) | `other/auspicious-armor.png` | Gen 9 | 160×160 | 25577 B |
+| ![autograph](other/autograph.png) | `other/autograph.png` | Gen 7 | 32×32 | 500 B |
+| ![avocado](other/avocado.png) | `other/avocado.png` | Gen 9 | 160×160 | 12399 B |
+| ![axew-scales](other/axew-scales.png) | `other/axew-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![azurill-fur](other/azurill-fur.png) | `other/azurill-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![bachs-food-tin](other/bachs-food-tin.png) | `other/bachs-food-tin.png` | Gen 8 | 64×64 | 1204 B |
+| ![bacon](other/bacon.png) | `other/bacon.png` | Gen 9 | 160×160 | 18818 B |
+| ![bagon-scales](other/bagon-scales.png) | `other/bagon-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![baguette](other/baguette.png) | `other/baguette.png` | Gen 9 | 160×160 | 13875 B |
+| ![banana](other/banana.png) | `other/banana.png` | Gen 9 | 160×160 | 12881 B |
+| ![band-autograph](other/band-autograph.png) | `other/band-autograph.png` | Gen 8 | 64×64 | 906 B |
+| ![barboach-slime](other/barboach-slime.png) | `other/barboach-slime.png` | Gen 9 | 160×160 | 21660 B |
+| ![barred-cup](other/barred-cup.png) | `other/barred-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![basculin-fang](other/basculin-fang.png) | `other/basculin-fang.png` | Gen 9 | 160×160 | 21660 B |
+| ![basement-key--goldenrod](other/basement-key--goldenrod.png) | `other/basement-key--goldenrod.png` | Gen 6 | 30×30 | 221 B |
+| ![basement-key--new-mauville](other/basement-key--new-mauville.png) | `other/basement-key--new-mauville.png` | Gen 6 | 30×30 | 216 B |
+| ![basil](other/basil.png) | `other/basil.png` | Gen 9 | 160×160 | 16189 B |
+| ![battle-pocket](other/battle-pocket.png) | `other/battle-pocket.png` | Gen 7 | 32×32 | 767 B |
+| ![battle-tablecloth](other/battle-tablecloth.png) | `other/battle-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![bead-mail](other/bead-mail.png) | `other/bead-mail.png` | Gen 3 | 24×24 | 237 B |
+| ![bellsprout-vine](other/bellsprout-vine.png) | `other/bellsprout-vine.png` | Gen 9 | 160×160 | 21660 B |
+| ![bergmite-ice](other/bergmite-ice.png) | `other/bergmite-ice.png` | Gen 9 | 160×160 | 21660 B |
+| ![bike--green](other/bike--green.png) | `other/bike--green.png` | Gen 6 | 30×30 | 293 B |
+| ![bike--yellow](other/bike--yellow.png) | `other/bike--yellow.png` | Gen 6 | 30×30 | 292 B |
+| ![bitter-herba-mystica](other/bitter-herba-mystica.png) | `other/bitter-herba-mystica.png` | Gen 9 | 160×160 | 23322 B |
+| ![black-apricorn](other/black-apricorn.png) | `other/black-apricorn.png` | Gen 2 | 30×30 | 276 B |
+| ![bloom-mail](other/bloom-mail.png) | `other/bloom-mail.png` | Gen 4 | 24×24 | 275 B |
+| ![blue-apricorn](other/blue-apricorn.png) | `other/blue-apricorn.png` | Gen 2 | 30×30 | 276 B |
+| ![blue-bottle](other/blue-bottle.png) | `other/blue-bottle.png` | Gen 9 | 160×160 | 27990 B |
+| ![blue-cup](other/blue-cup.png) | `other/blue-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![blue-dish](other/blue-dish.png) | `other/blue-dish.png` | Gen 9 | 160×160 | 27990 B |
+| ![blue-flag-pick](other/blue-flag-pick.png) | `other/blue-flag-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![blue-petal](other/blue-petal.png) | `other/blue-petal.png` | Gen 7 | 30×30 | 244 B |
+| ![blue-poke-ball-pick](other/blue-poke-ball-pick.png) | `other/blue-poke-ball-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![blue-sky-flower-pick](other/blue-sky-flower-pick.png) | `other/blue-sky-flower-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![blue-tablecloth](other/blue-tablecloth.png) | `other/blue-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![bobs-food-tin](other/bobs-food-tin.png) | `other/bobs-food-tin.png` | Gen 8 | 64×64 | 1357 B |
+| ![boiled-egg](other/boiled-egg.png) | `other/boiled-egg.png` | Gen 8 | 64×64 | 1038 B |
+| ![bombirdier-feather](other/bombirdier-feather.png) | `other/bombirdier-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![bonsly-tears](other/bonsly-tears.png) | `other/bonsly-tears.png` | Gen 9 | 160×160 | 21660 B |
+| ![boost-mulch](other/boost-mulch.png) | `other/boost-mulch.png` | Gen 6 | 30×30 | 266 B |
+| ![bounsweet-sweat](other/bounsweet-sweat.png) | `other/bounsweet-sweat.png` | Gen 9 | 160×160 | 21660 B |
+| ![bramblin-twig](other/bramblin-twig.png) | `other/bramblin-twig.png` | Gen 9 | 160×160 | 21660 B |
+| ![bread](other/bread.png) | `other/bread.png` | Gen 8 | 64×64 | 1040 B |
+| ![brick-mail](other/brick-mail.png) | `other/brick-mail.png` | Gen 4 | 24×24 | 243 B |
+| ![bridge-mail-d](other/bridge-mail-d.png) | `other/bridge-mail-d.png` | Gen 5 | 30×30 | 232 B |
+| ![bridge-mail-m](other/bridge-mail-m.png) | `other/bridge-mail-m.png` | Gen 5 | 30×30 | 242 B |
+| ![bridge-mail-s](other/bridge-mail-s.png) | `other/bridge-mail-s.png` | Gen 5 | 30×30 | 240 B |
+| ![bridge-mail-t](other/bridge-mail-t.png) | `other/bridge-mail-t.png` | Gen 5 | 30×30 | 242 B |
+| ![bridge-mail-v](other/bridge-mail-v.png) | `other/bridge-mail-v.png` | Gen 5 | 30×30 | 241 B |
+| ![brittle-bones](other/brittle-bones.png) | `other/brittle-bones.png` | Gen 8 | 64×64 | 1193 B |
+| ![bronze-bottle](other/bronze-bottle.png) | `other/bronze-bottle.png` | Gen 9 | 160×160 | 27990 B |
+| ![bronze-cup](other/bronze-cup.png) | `other/bronze-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![bronzor-fragment](other/bronzor-fragment.png) | `other/bronzor-fragment.png` | Gen 9 | 160×160 | 21660 B |
+| ![bruxish-tooth](other/bruxish-tooth.png) | `other/bruxish-tooth.png` | Gen 9 | 160×160 | 21660 B |
+| ![bubble-mail](other/bubble-mail.png) | `other/bubble-mail.png` | Gen 4 | 24×24 | 249 B |
+| ![buginium-z--bag](other/buginium-z--bag.png) | `other/buginium-z--bag.png` | Gen 7 | 30×30 | 233 B |
+| ![buizel-fur](other/buizel-fur.png) | `other/buizel-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![butter](other/butter.png) | `other/butter.png` | Gen 9 | 160×160 | 11844 B |
+| ![bw-grass-tablecloth](other/bw-grass-tablecloth.png) | `other/bw-grass-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![cacnea-needle](other/cacnea-needle.png) | `other/cacnea-needle.png` | Gen 9 | 160×160 | 21660 B |
+| ![candy-jar](other/candy-jar.png) | `other/candy-jar.png` | Gen 7 | 32×32 | 718 B |
+| ![capsakid-seed](other/capsakid-seed.png) | `other/capsakid-seed.png` | Gen 9 | 160×160 | 21660 B |
+| ![carbink-jewel](other/carbink-jewel.png) | `other/carbink-jewel.png` | Gen 9 | 160×160 | 21660 B |
+| ![catching-pocket](other/catching-pocket.png) | `other/catching-pocket.png` | Gen 7 | 32×32 | 753 B |
+| ![cetoddle-grease](other/cetoddle-grease.png) | `other/cetoddle-grease.png` | Gen 9 | 160×160 | 21660 B |
+| ![charcadet-soot](other/charcadet-soot.png) | `other/charcadet-soot.png` | Gen 9 | 160×160 | 21660 B |
+| ![cheese](other/cheese.png) | `other/cheese.png` | Gen 9 | 160×160 | 13661 B |
+| ![cherry-tomatoes](other/cherry-tomatoes.png) | `other/cherry-tomatoes.png` | Gen 9 | 160×160 | 13042 B |
+| ![chewtle-claw](other/chewtle-claw.png) | `other/chewtle-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![chili-sauce](other/chili-sauce.png) | `other/chili-sauce.png` | Gen 9 | 160×160 | 9724 B |
+| ![chingling-fragment](other/chingling-fragment.png) | `other/chingling-fragment.png` | Gen 9 | 160×160 | 21660 B |
+| ![chorizo](other/chorizo.png) | `other/chorizo.png` | Gen 9 | 160×160 | 12065 B |
+| ![clauncher-claw](other/clauncher-claw.png) | `other/clauncher-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![cleffa-fur](other/cleffa-fur.png) | `other/cleffa-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![clothing-trunk](other/clothing-trunk.png) | `other/clothing-trunk.png` | Gen 7 | 32×32 | 478 B |
+| ![coconut-milk](other/coconut-milk.png) | `other/coconut-milk.png` | Gen 8 | 64×64 | 1181 B |
+| ![combee-honey](other/combee-honey.png) | `other/combee-honey.png` | Gen 9 | 160×160 | 21660 B |
+| ![common-stone](other/common-stone.png) | `other/common-stone.png` | Gen 6 | 30×30 | 244 B |
+| ![contest-costume--dress](other/contest-costume--dress.png) | `other/contest-costume--dress.png` | Gen 6 | 30×30 | 238 B |
+| ![corphish-shell](other/corphish-shell.png) | `other/corphish-shell.png` | Gen 9 | 160×160 | 21660 B |
+| ![crabrawler-shell](other/crabrawler-shell.png) | `other/crabrawler-shell.png` | Gen 9 | 160×160 | 21660 B |
+| ![cramorant-down](other/cramorant-down.png) | `other/cramorant-down.png` | Gen 9 | 160×160 | 21660 B |
+| ![cream-cheese](other/cream-cheese.png) | `other/cream-cheese.png` | Gen 9 | 160×160 | 20735 B |
+| ![croagunk-poison](other/croagunk-poison.png) | `other/croagunk-poison.png` | Gen 9 | 160×160 | 21660 B |
+| ![cryogonal-ice](other/cryogonal-ice.png) | `other/cryogonal-ice.png` | Gen 9 | 160×160 | 21660 B |
+| ![cubchoo-fur](other/cubchoo-fur.png) | `other/cubchoo-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![cucumber](other/cucumber.png) | `other/cucumber.png` | Gen 9 | 160×160 | 10345 B |
+| ![cufant-tarnish](other/cufant-tarnish.png) | `other/cufant-tarnish.png` | Gen 9 | 160×160 | 21660 B |
+| ![curry-powder](other/curry-powder.png) | `other/curry-powder.png` | Gen 9 | 160×160 | 13186 B |
+| ![cutiefly-powder](other/cutiefly-powder.png) | `other/cutiefly-powder.png` | Gen 9 | 160×160 | 21660 B |
+| ![cyber-ball](other/cyber-ball.png) | `other/cyber-ball.png` | Gen 9 | 160×160 | 27990 B |
+| ![cyclizar-scales](other/cyclizar-scales.png) | `other/cyclizar-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![damp-mulch](other/damp-mulch.png) | `other/damp-mulch.png` | Gen 4 | 30×30 | 269 B |
+| ![darkinium-z--bag](other/darkinium-z--bag.png) | `other/darkinium-z--bag.png` | Gen 7 | 30×30 | 233 B |
+| ![decidium-z--bag](other/decidium-z--bag.png) | `other/decidium-z--bag.png` | Gen 7 | 30×30 | 223 B |
+| ![dedenne-fur](other/dedenne-fur.png) | `other/dedenne-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![deerling-hair](other/deerling-hair.png) | `other/deerling-hair.png` | Gen 9 | 160×160 | 21660 B |
+| ![deino-scales](other/deino-scales.png) | `other/deino-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![delibird-parcel](other/delibird-parcel.png) | `other/delibird-parcel.png` | Gen 9 | 160×160 | 21660 B |
+| ![diamond-bottle](other/diamond-bottle.png) | `other/diamond-bottle.png` | Gen 9 | 160×160 | 27990 B |
+| ![diamond-pattern-cup](other/diamond-pattern-cup.png) | `other/diamond-pattern-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![diamond-tablecloth](other/diamond-tablecloth.png) | `other/diamond-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![diglett-dirt](other/diglett-dirt.png) | `other/diglett-dirt.png` | Gen 9 | 160×160 | 21660 B |
+| ![ditto-goo](other/ditto-goo.png) | `other/ditto-goo.png` | Gen 9 | 160×160 | 21660 B |
+| ![dna-splicers--merge](other/dna-splicers--merge.png) | `other/dna-splicers--merge.png` | Gen 5 | 30×30 | 254 B |
+| ![dna-splicers--split](other/dna-splicers--split.png) | `other/dna-splicers--split.png` | Gen 5 | 30×30 | 254 B |
+| ![dondozo-whisker](other/dondozo-whisker.png) | `other/dondozo-whisker.png` | Gen 9 | 160×160 | 21660 B |
+| ![dragonium-z--bag](other/dragonium-z--bag.png) | `other/dragonium-z--bag.png` | Gen 7 | 30×30 | 225 B |
+| ![dratini-scales](other/dratini-scales.png) | `other/dratini-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![dream-mail](other/dream-mail.png) | `other/dream-mail.png` | Gen 3 | 24×24 | 260 B |
+| ![dreepy-powder](other/dreepy-powder.png) | `other/dreepy-powder.png` | Gen 9 | 160×160 | 21660 B |
+| ![drifloon-gas](other/drifloon-gas.png) | `other/drifloon-gas.png` | Gen 9 | 160×160 | 21660 B |
+| ![dropped-item--red](other/dropped-item--red.png) | `other/dropped-item--red.png` | Gen 5 | 30×30 | 280 B |
+| ![dropped-item--yellow](other/dropped-item--yellow.png) | `other/dropped-item--yellow.png` | Gen 5 | 30×30 | 280 B |
+| ![drowzee-fur](other/drowzee-fur.png) | `other/drowzee-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![ducklett-feather](other/ducklett-feather.png) | `other/ducklett-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![dunsparce-scales](other/dunsparce-scales.png) | `other/dunsparce-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![duskull-fragment](other/duskull-fragment.png) | `other/duskull-fragment.png` | Gen 9 | 160×160 | 21660 B |
+| ![eevee-cup](other/eevee-cup.png) | `other/eevee-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![eevee-fur](other/eevee-fur.png) | `other/eevee-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![eevium-z--bag](other/eevium-z--bag.png) | `other/eevium-z--bag.png` | Gen 7 | 30×30 | 223 B |
+| ![egg](other/egg.png) | `other/egg.png` | Gen 9 | 160×160 | 11381 B |
+| ![eiscue-down](other/eiscue-down.png) | `other/eiscue-down.png` | Gen 9 | 160×160 | 21660 B |
+| ![ekans-fang](other/ekans-fang.png) | `other/ekans-fang.png` | Gen 9 | 160×160 | 21660 B |
+| ![electrium-z--bag](other/electrium-z--bag.png) | `other/electrium-z--bag.png` | Gen 7 | 30×30 | 217 B |
+| ![exercise-ball](other/exercise-ball.png) | `other/exercise-ball.png` | Gen 9 | 160×160 | 27990 B |
+| ![fab-mail](other/fab-mail.png) | `other/fab-mail.png` | Gen 3 | 24×24 | 234 B |
+| ![fairium-z--bag](other/fairium-z--bag.png) | `other/fairium-z--bag.png` | Gen 7 | 30×30 | 224 B |
+| ![falinks-sweat](other/falinks-sweat.png) | `other/falinks-sweat.png` | Gen 9 | 160×160 | 21660 B |
+| ![fancy-apple](other/fancy-apple.png) | `other/fancy-apple.png` | Gen 8 | 64×64 | 1142 B |
+| ![favored-mail](other/favored-mail.png) | `other/favored-mail.png` | Gen 5 | 30×30 | 250 B |
+| ![feebas-scales](other/feebas-scales.png) | `other/feebas-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![fidough-fur](other/fidough-fur.png) | `other/fidough-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![fightinium-z--bag](other/fightinium-z--bag.png) | `other/fightinium-z--bag.png` | Gen 7 | 30×30 | 225 B |
+| ![finizen-mucus](other/finizen-mucus.png) | `other/finizen-mucus.png` | Gen 9 | 160×160 | 21660 B |
+| ![finneon-scales](other/finneon-scales.png) | `other/finneon-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![fire-pattern-cup](other/fire-pattern-cup.png) | `other/fire-pattern-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![firium-z--bag](other/firium-z--bag.png) | `other/firium-z--bag.png` | Gen 7 | 30×30 | 227 B |
+| ![flabebe-pollen](other/flabebe-pollen.png) | `other/flabebe-pollen.png` | Gen 9 | 160×160 | 21660 B |
+| ![flame-mail](other/flame-mail.png) | `other/flame-mail.png` | Gen 4 | 24×24 | 248 B |
+| ![flamigo-down](other/flamigo-down.png) | `other/flamigo-down.png` | Gen 9 | 160×160 | 21660 B |
+| ![fletchling-feather](other/fletchling-feather.png) | `other/fletchling-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![flittle-down](other/flittle-down.png) | `other/flittle-down.png` | Gen 9 | 160×160 | 21660 B |
+| ![flower-pattern-cup](other/flower-pattern-cup.png) | `other/flower-pattern-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![flyinium-z--bag](other/flyinium-z--bag.png) | `other/flyinium-z--bag.png` | Gen 7 | 30×30 | 224 B |
+| ![fomantis-leaf](other/fomantis-leaf.png) | `other/fomantis-leaf.png` | Gen 9 | 160×160 | 21660 B |
+| ![foongus-spores](other/foongus-spores.png) | `other/foongus-spores.png` | Gen 9 | 160×160 | 21660 B |
+| ![fresh-cream](other/fresh-cream.png) | `other/fresh-cream.png` | Gen 8 | 64×64 | 1079 B |
+| ![fried-fillet](other/fried-fillet.png) | `other/fried-fillet.png` | Gen 9 | 160×160 | 14757 B |
+| ![fried-food](other/fried-food.png) | `other/fried-food.png` | Gen 8 | 64×64 | 1045 B |
+| ![frigibax-scales](other/frigibax-scales.png) | `other/frigibax-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![fruit-bunch](other/fruit-bunch.png) | `other/fruit-bunch.png` | Gen 8 | 64×64 | 1322 B |
+| ![gastly-gas](other/gastly-gas.png) | `other/gastly-gas.png` | Gen 9 | 160×160 | 21660 B |
+| ![geodude-fragment](other/geodude-fragment.png) | `other/geodude-fragment.png` | Gen 9 | 160×160 | 21660 B |
+| ![ghostium-z--bag](other/ghostium-z--bag.png) | `other/ghostium-z--bag.png` | Gen 7 | 30×30 | 231 B |
+| ![gible-scales](other/gible-scales.png) | `other/gible-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![gigantamix](other/gigantamix.png) | `other/gigantamix.png` | Gen 8 | 64×64 | 1102 B |
+| ![gimmighoul-coin](other/gimmighoul-coin.png) | `other/gimmighoul-coin.png` | Gen 9 | 160×160 | 21660 B |
+| ![girafarig-fur](other/girafarig-fur.png) | `other/girafarig-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![gligar-fang](other/gligar-fang.png) | `other/gligar-fang.png` | Gen 9 | 160×160 | 21660 B |
+| ![glimmet-crystal](other/glimmet-crystal.png) | `other/glimmet-crystal.png` | Gen 9 | 160×160 | 21660 B |
+| ![glitter-mail](other/glitter-mail.png) | `other/glitter-mail.png` | Gen 3 | 24×24 | 295 B |
+| ![god-stone](other/god-stone.png) | `other/god-stone.png` | Gen 5 | 30×30 | 252 B |
+| ![gold-bottle](other/gold-bottle.png) | `other/gold-bottle.png` | Gen 9 | 160×160 | 27990 B |
+| ![gold-cup](other/gold-cup.png) | `other/gold-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![gold-pick](other/gold-pick.png) | `other/gold-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![gooey-mulch](other/gooey-mulch.png) | `other/gooey-mulch.png` | Gen 4 | 30×30 | 269 B |
+| ![goomy-goo](other/goomy-goo.png) | `other/goomy-goo.png` | Gen 9 | 160×160 | 21660 B |
+| ![gothita-eyelash](other/gothita-eyelash.png) | `other/gothita-eyelash.png` | Gen 9 | 160×160 | 21660 B |
+| ![grass-mail](other/grass-mail.png) | `other/grass-mail.png` | Gen 4 | 24×24 | 249 B |
+| ![grassium-z--bag](other/grassium-z--bag.png) | `other/grassium-z--bag.png` | Gen 7 | 30×30 | 219 B |
+| ![greavard-wax](other/greavard-wax.png) | `other/greavard-wax.png` | Gen 9 | 160×160 | 21660 B |
+| ![green-apricorn](other/green-apricorn.png) | `other/green-apricorn.png` | Gen 2 | 30×30 | 276 B |
+| ![green-bell-pepper](other/green-bell-pepper.png) | `other/green-bell-pepper.png` | Gen 9 | 160×160 | 21005 B |
+| ![green-dish](other/green-dish.png) | `other/green-dish.png` | Gen 9 | 160×160 | 27990 B |
+| ![green-petal](other/green-petal.png) | `other/green-petal.png` | Gen 7 | 30×30 | 247 B |
+| ![green-poke-ball-pick](other/green-poke-ball-pick.png) | `other/green-poke-ball-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![greet-mail](other/greet-mail.png) | `other/greet-mail.png` | Gen 5 | 30×30 | 244 B |
+| ![grimer-toxin](other/grimer-toxin.png) | `other/grimer-toxin.png` | Gen 9 | 160×160 | 21660 B |
+| ![groundium-z--bag](other/groundium-z--bag.png) | `other/groundium-z--bag.png` | Gen 7 | 30×30 | 226 B |
+| ![growlithe-fur](other/growlithe-fur.png) | `other/growlithe-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![growth-mulch](other/growth-mulch.png) | `other/growth-mulch.png` | Gen 4 | 30×30 | 266 B |
+| ![grubbin-thread](other/grubbin-thread.png) | `other/grubbin-thread.png` | Gen 9 | 160×160 | 21660 B |
+| ![gulpin-mucus](other/gulpin-mucus.png) | `other/gulpin-mucus.png` | Gen 9 | 160×160 | 21660 B |
+| ![ham](other/ham.png) | `other/ham.png` | Gen 9 | 160×160 | 13800 B |
+| ![hamburger](other/hamburger.png) | `other/hamburger.png` | Gen 9 | 160×160 | 13625 B |
+| ![happiny-dust](other/happiny-dust.png) | `other/happiny-dust.png` | Gen 9 | 160×160 | 21660 B |
+| ![harbor-mail](other/harbor-mail.png) | `other/harbor-mail.png` | Gen 3 | 24×24 | 256 B |
+| ![hatenna-dust](other/hatenna-dust.png) | `other/hatenna-dust.png` | Gen 9 | 160×160 | 21660 B |
+| ![hawlucha-down](other/hawlucha-down.png) | `other/hawlucha-down.png` | Gen 9 | 160×160 | 21660 B |
+| ![heart-mail](other/heart-mail.png) | `other/heart-mail.png` | Gen 4 | 24×24 | 256 B |
+| ![heracross-claw](other/heracross-claw.png) | `other/heracross-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![herbed-sausage](other/herbed-sausage.png) | `other/herbed-sausage.png` | Gen 9 | 160×160 | 11924 B |
+| ![heroic-sword-pick](other/heroic-sword-pick.png) | `other/heroic-sword-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![hippopotas-sand](other/hippopotas-sand.png) | `other/hippopotas-sand.png` | Gen 9 | 160×160 | 21660 B |
+| ![holo-caster--green](other/holo-caster--green.png) | `other/holo-caster--green.png` | Gen 6 | 30×30 | 243 B |
+| ![holo-caster--red](other/holo-caster--red.png) | `other/holo-caster--red.png` | Gen 6 | 30×30 | 243 B |
+| ![hoothoot-feather](other/hoothoot-feather.png) | `other/hoothoot-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![hoppip-leaf](other/hoppip-leaf.png) | `other/hoppip-leaf.png` | Gen 9 | 160×160 | 21660 B |
+| ![horseradish](other/horseradish.png) | `other/horseradish.png` | Gen 9 | 160×160 | 19150 B |
+| ![houndour-fang](other/houndour-fang.png) | `other/houndour-fang.png` | Gen 9 | 160×160 | 21660 B |
+| ![icium-z--bag](other/icium-z--bag.png) | `other/icium-z--bag.png` | Gen 7 | 30×30 | 229 B |
+| ![igglybuff-fluff](other/igglybuff-fluff.png) | `other/igglybuff-fluff.png` | Gen 9 | 160×160 | 21660 B |
+| ![ilimas-normalium-z](other/ilimas-normalium-z.png) | `other/ilimas-normalium-z.png` | Gen 7 | 30×30 | 240 B |
+| ![illumise-fluid](other/illumise-fluid.png) | `other/illumise-fluid.png` | Gen 9 | 160×160 | 21660 B |
+| ![impidimp-hair](other/impidimp-hair.png) | `other/impidimp-hair.png` | Gen 9 | 160×160 | 21660 B |
+| ![incinium-z--bag](other/incinium-z--bag.png) | `other/incinium-z--bag.png` | Gen 7 | 30×30 | 231 B |
+| ![indeedee-fur](other/indeedee-fur.png) | `other/indeedee-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![inquiry-mail](other/inquiry-mail.png) | `other/inquiry-mail.png` | Gen 5 | 30×30 | 248 B |
+| ![instant-noodles](other/instant-noodles.png) | `other/instant-noodles.png` | Gen 8 | 64×64 | 1188 B |
+| ![jalapeno](other/jalapeno.png) | `other/jalapeno.png` | Gen 9 | 160×160 | 14464 B |
+| ![jam](other/jam.png) | `other/jam.png` | Gen 9 | 160×160 | 17356 B |
+| ![jangmo-o-scales](other/jangmo-o-scales.png) | `other/jangmo-o-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![ketchup](other/ketchup.png) | `other/ketchup.png` | Gen 9 | 160×160 | 5615 B |
+| ![kiwi](other/kiwi.png) | `other/kiwi.png` | Gen 9 | 160×160 | 15511 B |
+| ![klawf-claw](other/klawf-claw.png) | `other/klawf-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![klawf-stick](other/klawf-stick.png) | `other/klawf-stick.png` | Gen 9 | 160×160 | 16403 B |
+| ![klefki-key](other/klefki-key.png) | `other/klefki-key.png` | Gen 9 | 160×160 | 21660 B |
+| ![koffing-gas](other/koffing-gas.png) | `other/koffing-gas.png` | Gen 9 | 160×160 | 21660 B |
+| ![komala-claw](other/komala-claw.png) | `other/komala-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![kommonium-z--bag](other/kommonium-z--bag.png) | `other/kommonium-z--bag.png` | Gen 7 | 30×30 | 297 B |
+| ![kommonium-z--held](other/kommonium-z--held.png) | `other/kommonium-z--held.png` | Gen 7 | 30×30 | 223 B |
+| ![kricketot-shell](other/kricketot-shell.png) | `other/kricketot-shell.png` | Gen 9 | 160×160 | 21660 B |
+| ![large-leek](other/large-leek.png) | `other/large-leek.png` | Gen 8 | 64×64 | 857 B |
+| ![larvesta-fuzz](other/larvesta-fuzz.png) | `other/larvesta-fuzz.png` | Gen 9 | 160×160 | 21660 B |
+| ![larvitar-claw](other/larvitar-claw.png) | `other/larvitar-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![leaders-crest](other/leaders-crest.png) | `other/leaders-crest.png` | Gen 9 | 160×160 | 20903 B |
+| ![leafy-tablecloth](other/leafy-tablecloth.png) | `other/leafy-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![lechonk-hair](other/lechonk-hair.png) | `other/lechonk-hair.png` | Gen 9 | 160×160 | 21660 B |
+| ![left-poke-ball](other/left-poke-ball.png) | `other/left-poke-ball.png` | Gen 7 | 30×30 | 241 B |
+| ![lettuce](other/lettuce.png) | `other/lettuce.png` | Gen 9 | 160×160 | 21896 B |
+| ![like-mail](other/like-mail.png) | `other/like-mail.png` | Gen 5 | 30×30 | 232 B |
+| ![lilac-tablecloth](other/lilac-tablecloth.png) | `other/lilac-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![litleo-tuft](other/litleo-tuft.png) | `other/litleo-tuft.png` | Gen 9 | 160×160 | 21660 B |
+| ![litwick-soot](other/litwick-soot.png) | `other/litwick-soot.png` | Gen 9 | 160×160 | 21660 B |
+| ![lock-capsule](other/lock-capsule.png) | `other/lock-capsule.png` | Gen 4 | 30×30 | 272 B |
+| ![loot-sack](other/loot-sack.png) | `other/loot-sack.png` | Gen 4 | 30×30 | 290 B |
+| ![lotad-leaf](other/lotad-leaf.png) | `other/lotad-leaf.png` | Gen 9 | 160×160 | 21660 B |
+| ![lunalium-z--bag](other/lunalium-z--bag.png) | `other/lunalium-z--bag.png` | Gen 7 | 30×30 | 297 B |
+| ![lunalium-z--held](other/lunalium-z--held.png) | `other/lunalium-z--held.png` | Gen 7 | 30×30 | 230 B |
+| ![luvdisc-scales](other/luvdisc-scales.png) | `other/luvdisc-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![lycanium-z--bag](other/lycanium-z--bag.png) | `other/lycanium-z--bag.png` | Gen 7 | 30×30 | 302 B |
+| ![lycanium-z--held](other/lycanium-z--held.png) | `other/lycanium-z--held.png` | Gen 7 | 30×30 | 223 B |
+| ![magical-heart-pick](other/magical-heart-pick.png) | `other/magical-heart-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![magical-star-pick](other/magical-star-pick.png) | `other/magical-star-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![magikarp-scales](other/magikarp-scales.png) | `other/magikarp-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![magnemite-screw](other/magnemite-screw.png) | `other/magnemite-screw.png` | Gen 9 | 160×160 | 21660 B |
+| ![makuhita-sweat](other/makuhita-sweat.png) | `other/makuhita-sweat.png` | Gen 9 | 160×160 | 21660 B |
+| ![mankey-fur](other/mankey-fur.png) | `other/mankey-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![mareanie-spike](other/mareanie-spike.png) | `other/mareanie-spike.png` | Gen 9 | 160×160 | 21660 B |
+| ![mareep-wool](other/mareep-wool.png) | `other/mareep-wool.png` | Gen 9 | 160×160 | 21660 B |
+| ![marill-ball](other/marill-ball.png) | `other/marill-ball.png` | Gen 9 | 160×160 | 27990 B |
+| ![marmalade](other/marmalade.png) | `other/marmalade.png` | Gen 9 | 160×160 | 15094 B |
+| ![marshadium-z--bag](other/marshadium-z--bag.png) | `other/marshadium-z--bag.png` | Gen 7 | 30×30 | 229 B |
+| ![maschiff-fang](other/maschiff-fang.png) | `other/maschiff-fang.png` | Gen 9 | 160×160 | 21660 B |
+| ![mayonnaise](other/mayonnaise.png) | `other/mayonnaise.png` | Gen 9 | 160×160 | 10858 B |
+| ![mech-mail](other/mech-mail.png) | `other/mech-mail.png` | Gen 3 | 24×24 | 278 B |
+| ![medicine-pocket](other/medicine-pocket.png) | `other/medicine-pocket.png` | Gen 7 | 32×32 | 703 B |
+| ![meditite-sweat](other/meditite-sweat.png) | `other/meditite-sweat.png` | Gen 9 | 160×160 | 21660 B |
+| ![mega-anchor](other/mega-anchor.png) | `other/mega-anchor.png` | Gen 6 | 30×30 | 164 B |
+| ![mega-anklet](other/mega-anklet.png) | `other/mega-anklet.png` | Gen 6 | 30×30 | 164 B |
+| ![mega-charm](other/mega-charm.png) | `other/mega-charm.png` | Gen 6 | 30×30 | 304 B |
+| ![mega-cuff](other/mega-cuff.png) | `other/mega-cuff.png` | Gen 6 | 30×30 | 312 B |
+| ![mega-glasses](other/mega-glasses.png) | `other/mega-glasses.png` | Gen 6 | 30×30 | 164 B |
+| ![mega-glove](other/mega-glove.png) | `other/mega-glove.png` | Gen 6 | 30×30 | 164 B |
+| ![mega-pendant](other/mega-pendant.png) | `other/mega-pendant.png` | Gen 6 | 30×30 | 164 B |
+| ![mega-stickpin](other/mega-stickpin.png) | `other/mega-stickpin.png` | Gen 6 | 30×30 | 164 B |
+| ![mega-tiara](other/mega-tiara.png) | `other/mega-tiara.png` | Gen 6 | 30×30 | 164 B |
+| ![meowth-fur](other/meowth-fur.png) | `other/meowth-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![meteorite--2](other/meteorite--2.png) | `other/meteorite--2.png` | Gen 6 | 30×30 | 258 B |
+| ![meteorite--3](other/meteorite--3.png) | `other/meteorite--3.png` | Gen 6 | 30×30 | 256 B |
+| ![meteorite--4](other/meteorite--4.png) | `other/meteorite--4.png` | Gen 6 | 30×30 | 250 B |
+| ![mewnium-z--bag](other/mewnium-z--bag.png) | `other/mewnium-z--bag.png` | Gen 7 | 30×30 | 223 B |
+| ![mienfoo-claw](other/mienfoo-claw.png) | `other/mienfoo-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![mimikium-z--bag](other/mimikium-z--bag.png) | `other/mimikium-z--bag.png` | Gen 7 | 30×30 | 295 B |
+| ![mimikium-z--held](other/mimikium-z--held.png) | `other/mimikium-z--held.png` | Gen 7 | 30×30 | 223 B |
+| ![mimikyu-scrap](other/mimikyu-scrap.png) | `other/mimikyu-scrap.png` | Gen 9 | 160×160 | 21660 B |
+| ![mint-tablecloth](other/mint-tablecloth.png) | `other/mint-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![misdreavus-tears](other/misdreavus-tears.png) | `other/misdreavus-tears.png` | Gen 9 | 160×160 | 21660 B |
+| ![mixed-mushrooms](other/mixed-mushrooms.png) | `other/mixed-mushrooms.png` | Gen 8 | 64×64 | 1098 B |
+| ![monstrous-tablecloth](other/monstrous-tablecloth.png) | `other/monstrous-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![moomoo-cheese](other/moomoo-cheese.png) | `other/moomoo-cheese.png` | Gen 8 | 64×64 | 1282 B |
+| ![morpeko-snack](other/morpeko-snack.png) | `other/morpeko-snack.png` | Gen 9 | 160×160 | 21660 B |
+| ![mosaic-mail](other/mosaic-mail.png) | `other/mosaic-mail.png` | Gen 4 | 24×24 | 287 B |
+| ![mudbray-mud](other/mudbray-mud.png) | `other/mudbray-mud.png` | Gen 9 | 160×160 | 21660 B |
+| ![munchlax-fang](other/munchlax-fang.png) | `other/munchlax-fang.png` | Gen 9 | 160×160 | 21660 B |
+| ![murkrow-bauble](other/murkrow-bauble.png) | `other/murkrow-bauble.png` | Gen 9 | 160×160 | 21660 B |
+| ![mustard](other/mustard.png) | `other/mustard.png` | Gen 9 | 160×160 | 8241 B |
+| ![n-lunarizer--merge](other/n-lunarizer--merge.png) | `other/n-lunarizer--merge.png` | Gen 7 | 30×30 | 286 B |
+| ![n-lunarizer--split](other/n-lunarizer--split.png) | `other/n-lunarizer--split.png` | Gen 7 | 30×30 | 286 B |
+| ![n-solarizer--merge](other/n-solarizer--merge.png) | `other/n-solarizer--merge.png` | Gen 7 | 30×30 | 290 B |
+| ![n-solarizer--split](other/n-solarizer--split.png) | `other/n-solarizer--split.png` | Gen 7 | 30×30 | 290 B |
+| ![nacli-salt](other/nacli-salt.png) | `other/nacli-salt.png` | Gen 9 | 160×160 | 21660 B |
+| ![noibat-fur](other/noibat-fur.png) | `other/noibat-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![noodles](other/noodles.png) | `other/noodles.png` | Gen 9 | 160×160 | 15711 B |
+| ![normalium-z--bag](other/normalium-z--bag.png) | `other/normalium-z--bag.png` | Gen 7 | 30×30 | 240 B |
+| ![nosepass-fragment](other/nosepass-fragment.png) | `other/nosepass-fragment.png` | Gen 9 | 160×160 | 21660 B |
+| ![numel-lava](other/numel-lava.png) | `other/numel-lava.png` | Gen 9 | 160×160 | 21660 B |
+| ![nymble-claw](other/nymble-claw.png) | `other/nymble-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![olive-oil](other/olive-oil.png) | `other/olive-oil.png` | Gen 9 | 160×160 | 20244 B |
+| ![onion](other/onion.png) | `other/onion.png` | Gen 9 | 160×160 | 9892 B |
+| ![orange-dish](other/orange-dish.png) | `other/orange-dish.png` | Gen 9 | 160×160 | 27990 B |
+| ![orange-mail](other/orange-mail.png) | `other/orange-mail.png` | Gen 3 | 24×24 | 266 B |
+| ![orange-petal](other/orange-petal.png) | `other/orange-petal.png` | Gen 7 | 30×30 | 245 B |
+| ![oranguru-fur](other/oranguru-fur.png) | `other/oranguru-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![oricorio-feather](other/oricorio-feather.png) | `other/oricorio-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![orthworm-tarnish](other/orthworm-tarnish.png) | `other/orthworm-tarnish.png` | Gen 9 | 160×160 | 21660 B |
+| ![pachirisu-fur](other/pachirisu-fur.png) | `other/pachirisu-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![pack-of-potatoes](other/pack-of-potatoes.png) | `other/pack-of-potatoes.png` | Gen 8 | 64×64 | 1133 B |
+| ![packaged-curry](other/packaged-curry.png) | `other/packaged-curry.png` | Gen 8 | 64×64 | 1112 B |
+| ![parasol-pick](other/parasol-pick.png) | `other/parasol-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![party-sparkler-pick](other/party-sparkler-pick.png) | `other/party-sparkler-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![passimian-fur](other/passimian-fur.png) | `other/passimian-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![pasta](other/pasta.png) | `other/pasta.png` | Gen 8 | 64×64 | 1087 B |
+| ![pawmi-fur](other/pawmi-fur.png) | `other/pawmi-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![pawniard-blade](other/pawniard-blade.png) | `other/pawniard-blade.png` | Gen 9 | 160×160 | 21660 B |
+| ![peach-tablecloth](other/peach-tablecloth.png) | `other/peach-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![peanut-butter](other/peanut-butter.png) | `other/peanut-butter.png` | Gen 9 | 160×160 | 18609 B |
+| ![pepper](other/pepper.png) | `other/pepper.png` | Gen 9 | 160×160 | 13098 B |
+| ![petilil-leaf](other/petilil-leaf.png) | `other/petilil-leaf.png` | Gen 9 | 160×160 | 21660 B |
+| ![phanpy-nail](other/phanpy-nail.png) | `other/phanpy-nail.png` | Gen 9 | 160×160 | 21660 B |
+| ![phantump-twig](other/phantump-twig.png) | `other/phantump-twig.png` | Gen 9 | 160×160 | 21660 B |
+| ![photo-album](other/photo-album.png) | `other/photo-album.png` | Gen 4 | 24×24 | 335 B |
+| ![pichu-fur](other/pichu-fur.png) | `other/pichu-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![pickle](other/pickle.png) | `other/pickle.png` | Gen 9 | 160×160 | 9712 B |
+| ![picnic-set](other/picnic-set.png) | `other/picnic-set.png` | Gen 9 | 160×160 | 27990 B |
+| ![pika-pika-pick](other/pika-pika-pick.png) | `other/pika-pika-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![pikachu-cup](other/pikachu-cup.png) | `other/pikachu-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![pikanium-z--bag](other/pikanium-z--bag.png) | `other/pikanium-z--bag.png` | Gen 7 | 30×30 | 224 B |
+| ![pikashunium-z--bag](other/pikashunium-z--bag.png) | `other/pikashunium-z--bag.png` | Gen 7 | 30×30 | 262 B |
+| ![pincurchin-spines](other/pincurchin-spines.png) | `other/pincurchin-spines.png` | Gen 9 | 160×160 | 21660 B |
+| ![pineapple](other/pineapple.png) | `other/pineapple.png` | Gen 9 | 160×160 | 14103 B |
+| ![pineco-husk](other/pineco-husk.png) | `other/pineco-husk.png` | Gen 9 | 160×160 | 21660 B |
+| ![pink-apricorn](other/pink-apricorn.png) | `other/pink-apricorn.png` | Gen 2 | 30×30 | 276 B |
+| ![pink-bottle](other/pink-bottle.png) | `other/pink-bottle.png` | Gen 9 | 160×160 | 27990 B |
+| ![pink-cup](other/pink-cup.png) | `other/pink-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![pink-petal](other/pink-petal.png) | `other/pink-petal.png` | Gen 7 | 30×30 | 233 B |
+| ![pink-tablecloth](other/pink-tablecloth.png) | `other/pink-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![plaid-tablecloth-b](other/plaid-tablecloth-b.png) | `other/plaid-tablecloth-b.png` | Gen 9 | 160×160 | 27990 B |
+| ![plaid-tablecloth-r](other/plaid-tablecloth-r.png) | `other/plaid-tablecloth-r.png` | Gen 9 | 160×160 | 27990 B |
+| ![plaid-tablecloth-y](other/plaid-tablecloth-y.png) | `other/plaid-tablecloth-y.png` | Gen 9 | 160×160 | 27990 B |
+| ![poisonium-z--bag](other/poisonium-z--bag.png) | `other/poisonium-z--bag.png` | Gen 7 | 30×30 | 225 B |
+| ![pokemon-box](other/pokemon-box.png) | `other/pokemon-box.png` | Gen 7 | 32×32 | 632 B |
+| ![poliwag-slime](other/poliwag-slime.png) | `other/poliwag-slime.png` | Gen 9 | 160×160 | 21660 B |
+| ![polka-dot-bottle](other/polka-dot-bottle.png) | `other/polka-dot-bottle.png` | Gen 9 | 160×160 | 27990 B |
+| ![polka-dot-cup](other/polka-dot-cup.png) | `other/polka-dot-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![polka-dot-tablecloth](other/polka-dot-tablecloth.png) | `other/polka-dot-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![poltchageist-powder](other/poltchageist-powder.png) | `other/poltchageist-powder.png` | Gen 9 | 160×160 | 21660 B |
+| ![poochyena-fang](other/poochyena-fang.png) | `other/poochyena-fang.png` | Gen 9 | 160×160 | 21660 B |
+| ![potato-salad](other/potato-salad.png) | `other/potato-salad.png` | Gen 9 | 160×160 | 17523 B |
+| ![potato-tortilla](other/potato-tortilla.png) | `other/potato-tortilla.png` | Gen 9 | 160×160 | 15622 B |
+| ![power-up-pocket](other/power-up-pocket.png) | `other/power-up-pocket.png` | Gen 7 | 32×32 | 749 B |
+| ![precooked-burger](other/precooked-burger.png) | `other/precooked-burger.png` | Gen 8 | 64×64 | 1264 B |
+| ![primarium-z--bag](other/primarium-z--bag.png) | `other/primarium-z--bag.png` | Gen 7 | 30×30 | 229 B |
+| ![prosciutto](other/prosciutto.png) | `other/prosciutto.png` | Gen 9 | 160×160 | 17145 B |
+| ![psychium-z--bag](other/psychium-z--bag.png) | `other/psychium-z--bag.png` | Gen 7 | 30×30 | 222 B |
+| ![psyduck-down](other/psyduck-down.png) | `other/psyduck-down.png` | Gen 9 | 160×160 | 21660 B |
+| ![pungent-root](other/pungent-root.png) | `other/pungent-root.png` | Gen 8 | 64×64 | 1014 B |
+| ![purple-petal](other/purple-petal.png) | `other/purple-petal.png` | Gen 7 | 30×30 | 239 B |
+| ![qwilfish-spines](other/qwilfish-spines.png) | `other/qwilfish-spines.png` | Gen 9 | 160×160 | 21660 B |
+| ![rainbow-flower](other/rainbow-flower.png) | `other/rainbow-flower.png` | Gen 7 | 30×30 | 339 B |
+| ![ralts-dust](other/ralts-dust.png) | `other/ralts-dust.png` | Gen 9 | 160×160 | 21660 B |
+| ![red-apricorn](other/red-apricorn.png) | `other/red-apricorn.png` | Gen 2 | 30×30 | 276 B |
+| ![red-bell-pepper](other/red-bell-pepper.png) | `other/red-bell-pepper.png` | Gen 9 | 160×160 | 20803 B |
+| ![red-chain](other/red-chain.png) | `other/red-chain.png` | Gen 4 | 30×30 | 249 B |
+| ![red-dish](other/red-dish.png) | `other/red-dish.png` | Gen 9 | 160×160 | 27990 B |
+| ![red-flag-pick](other/red-flag-pick.png) | `other/red-flag-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![red-onion](other/red-onion.png) | `other/red-onion.png` | Gen 9 | 160×160 | 9827 B |
+| ![red-petal](other/red-petal.png) | `other/red-petal.png` | Gen 7 | 30×30 | 251 B |
+| ![red-poke-ball-pick](other/red-poke-ball-pick.png) | `other/red-poke-ball-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![reins-of-unity--merge](other/reins-of-unity--merge.png) | `other/reins-of-unity--merge.png` | Gen 8 | 64×64 | 891 B |
+| ![reins-of-unity--split](other/reins-of-unity--split.png) | `other/reins-of-unity--split.png` | Gen 8 | 64×64 | 891 B |
+| ![rellor-mud](other/rellor-mud.png) | `other/rellor-mud.png` | Gen 9 | 160×160 | 21660 B |
+| ![reply-mail](other/reply-mail.png) | `other/reply-mail.png` | Gen 5 | 30×30 | 240 B |
+| ![retro-mail](other/retro-mail.png) | `other/retro-mail.png` | Gen 3 | 24×24 | 214 B |
+| ![rice](other/rice.png) | `other/rice.png` | Gen 9 | 160×160 | 12090 B |
+| ![rich-mulch](other/rich-mulch.png) | `other/rich-mulch.png` | Gen 6 | 30×30 | 273 B |
+| ![ride-pager](other/ride-pager.png) | `other/ride-pager.png` | Gen 7 | 30×30 | 296 B |
+| ![riolu-fur](other/riolu-fur.png) | `other/riolu-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![rockium-z--bag](other/rockium-z--bag.png) | `other/rockium-z--bag.png` | Gen 7 | 30×30 | 219 B |
+| ![rockruff-rock](other/rockruff-rock.png) | `other/rockruff-rock.png` | Gen 9 | 160×160 | 21660 B |
+| ![rolycoly-coal](other/rolycoly-coal.png) | `other/rolycoly-coal.png` | Gen 9 | 160×160 | 21660 B |
+| ![rookidee-feather](other/rookidee-feather.png) | `other/rookidee-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![roto-bargain](other/roto-bargain.png) | `other/roto-bargain.png` | Gen 7 | 30×30 | 229 B |
+| ![roto-boost](other/roto-boost.png) | `other/roto-boost.png` | Gen 7 | 30×30 | 227 B |
+| ![roto-catch](other/roto-catch.png) | `other/roto-catch.png` | Gen 7 | 30×30 | 230 B |
+| ![roto-encounter](other/roto-encounter.png) | `other/roto-encounter.png` | Gen 7 | 30×30 | 230 B |
+| ![roto-exp-points](other/roto-exp-points.png) | `other/roto-exp-points.png` | Gen 7 | 30×30 | 229 B |
+| ![roto-friendship](other/roto-friendship.png) | `other/roto-friendship.png` | Gen 7 | 30×30 | 230 B |
+| ![roto-hatch](other/roto-hatch.png) | `other/roto-hatch.png` | Gen 7 | 30×30 | 240 B |
+| ![roto-hp-restore](other/roto-hp-restore.png) | `other/roto-hp-restore.png` | Gen 7 | 30×30 | 229 B |
+| ![roto-pp-restore](other/roto-pp-restore.png) | `other/roto-pp-restore.png` | Gen 7 | 30×30 | 229 B |
+| ![roto-prize-money](other/roto-prize-money.png) | `other/roto-prize-money.png` | Gen 7 | 30×30 | 229 B |
+| ![roto-stealth](other/roto-stealth.png) | `other/roto-stealth.png` | Gen 7 | 30×30 | 231 B |
+| ![rotom-bike--glistening-black](other/rotom-bike--glistening-black.png) | `other/rotom-bike--glistening-black.png` | Gen 8 | 64×64 | 1739 B |
+| ![rotom-bike--sparkling-white](other/rotom-bike--sparkling-white.png) | `other/rotom-bike--sparkling-white.png` | Gen 8 | 64×64 | 1712 B |
+| ![rotom-bike--water-mode](other/rotom-bike--water-mode.png) | `other/rotom-bike--water-mode.png` | Gen 8 | 64×64 | 1574 B |
+| ![rotom-sparks](other/rotom-sparks.png) | `other/rotom-sparks.png` | Gen 9 | 160×160 | 21660 B |
+| ![rsvp-mail](other/rsvp-mail.png) | `other/rsvp-mail.png` | Gen 5 | 30×30 | 246 B |
+| ![rufflet-feather](other/rufflet-feather.png) | `other/rufflet-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![rule-book](other/rule-book.png) | `other/rule-book.png` | Gen 4 | 30×30 | 286 B |
+| ![sableye-gem](other/sableye-gem.png) | `other/sableye-gem.png` | Gen 9 | 160×160 | 21660 B |
+| ![salad-mix](other/salad-mix.png) | `other/salad-mix.png` | Gen 8 | 64×64 | 1072 B |
+| ![salandit-gas](other/salandit-gas.png) | `other/salandit-gas.png` | Gen 9 | 160×160 | 21660 B |
+| ![salt](other/salt.png) | `other/salt.png` | Gen 9 | 160×160 | 12557 B |
+| ![salty-herba-mystica](other/salty-herba-mystica.png) | `other/salty-herba-mystica.png` | Gen 9 | 160×160 | 25079 B |
+| ![sandile-claw](other/sandile-claw.png) | `other/sandile-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![sandshrew-claw](other/sandshrew-claw.png) | `other/sandshrew-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![sandygast-sand](other/sandygast-sand.png) | `other/sandygast-sand.png` | Gen 9 | 160×160 | 21660 B |
+| ![sausages](other/sausages.png) | `other/sausages.png` | Gen 8 | 64×64 | 1053 B |
+| ![scatterbug-powder](other/scatterbug-powder.png) | `other/scatterbug-powder.png` | Gen 9 | 160×160 | 21660 B |
+| ![scyther-claw](other/scyther-claw.png) | `other/scyther-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![seal-bag](other/seal-bag.png) | `other/seal-bag.png` | Gen 4 | 30×30 | 272 B |
+| ![seedot-stem](other/seedot-stem.png) | `other/seedot-stem.png` | Gen 9 | 160×160 | 21660 B |
+| ![sentret-fur](other/sentret-fur.png) | `other/sentret-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![seviper-fang](other/seviper-fang.png) | `other/seviper-fang.png` | Gen 9 | 160×160 | 21660 B |
+| ![sewaddle-leaf](other/sewaddle-leaf.png) | `other/sewaddle-leaf.png` | Gen 9 | 160×160 | 21660 B |
+| ![shadow-mail](other/shadow-mail.png) | `other/shadow-mail.png` | Gen 3 | 24×24 | 273 B |
+| ![shellder-pearl](other/shellder-pearl.png) | `other/shellder-pearl.png` | Gen 9 | 160×160 | 21660 B |
+| ![shellos-mucus](other/shellos-mucus.png) | `other/shellos-mucus.png` | Gen 9 | 160×160 | 21660 B |
+| ![shinx-fang](other/shinx-fang.png) | `other/shinx-fang.png` | Gen 9 | 160×160 | 21660 B |
+| ![shroodle-ink](other/shroodle-ink.png) | `other/shroodle-ink.png` | Gen 9 | 160×160 | 21660 B |
+| ![shroomish-spores](other/shroomish-spores.png) | `other/shroomish-spores.png` | Gen 9 | 160×160 | 21660 B |
+| ![shuppet-scrap](other/shuppet-scrap.png) | `other/shuppet-scrap.png` | Gen 9 | 160×160 | 21660 B |
+| ![silicobra-sand](other/silicobra-sand.png) | `other/silicobra-sand.png` | Gen 9 | 160×160 | 21660 B |
+| ![silver-bottle](other/silver-bottle.png) | `other/silver-bottle.png` | Gen 9 | 160×160 | 27990 B |
+| ![silver-cup](other/silver-cup.png) | `other/silver-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![silver-pick](other/silver-pick.png) | `other/silver-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![sinistea-chip](other/sinistea-chip.png) | `other/sinistea-chip.png` | Gen 9 | 160×160 | 21660 B |
+| ![skiddo-leaf](other/skiddo-leaf.png) | `other/skiddo-leaf.png` | Gen 9 | 160×160 | 21660 B |
+| ![skrelp-kelp](other/skrelp-kelp.png) | `other/skrelp-kelp.png` | Gen 9 | 160×160 | 21660 B |
+| ![skwovet-fur](other/skwovet-fur.png) | `other/skwovet-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![slakoth-fur](other/slakoth-fur.png) | `other/slakoth-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![slowpoke-claw](other/slowpoke-claw.png) | `other/slowpoke-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![slowpoke-cup](other/slowpoke-cup.png) | `other/slowpoke-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![slowpoke-tail](other/slowpoke-tail.png) | `other/slowpoke-tail.png` | Gen 2 | 30×30 | 208 B |
+| ![slugma-lava](other/slugma-lava.png) | `other/slugma-lava.png` | Gen 9 | 160×160 | 21660 B |
+| ![smiling-vee-pick](other/smiling-vee-pick.png) | `other/smiling-vee-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![smoke-poke-tail](other/smoke-poke-tail.png) | `other/smoke-poke-tail.png` | Gen 8 | 64×64 | 1094 B |
+| ![smoked-fillet](other/smoked-fillet.png) | `other/smoked-fillet.png` | Gen 9 | 160×160 | 13672 B |
+| ![smoliv-oil](other/smoliv-oil.png) | `other/smoliv-oil.png` | Gen 9 | 160×160 | 21660 B |
+| ![sneasel-claw](other/sneasel-claw.png) | `other/sneasel-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![snom-thread](other/snom-thread.png) | `other/snom-thread.png` | Gen 9 | 160×160 | 21660 B |
+| ![snorlium-z--bag](other/snorlium-z--bag.png) | `other/snorlium-z--bag.png` | Gen 7 | 30×30 | 220 B |
+| ![snorunt-fur](other/snorunt-fur.png) | `other/snorunt-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![snover-berries](other/snover-berries.png) | `other/snover-berries.png` | Gen 9 | 160×160 | 21660 B |
+| ![snow-mail](other/snow-mail.png) | `other/snow-mail.png` | Gen 4 | 24×24 | 268 B |
+| ![solganium-z--bag](other/solganium-z--bag.png) | `other/solganium-z--bag.png` | Gen 7 | 30×30 | 298 B |
+| ![solganium-z--held](other/solganium-z--held.png) | `other/solganium-z--held.png` | Gen 7 | 30×30 | 230 B |
+| ![sour-herba-mystica](other/sour-herba-mystica.png) | `other/sour-herba-mystica.png` | Gen 9 | 160×160 | 25036 B |
+| ![space-mail](other/space-mail.png) | `other/space-mail.png` | Gen 4 | 24×24 | 285 B |
+| ![spice-mix](other/spice-mix.png) | `other/spice-mix.png` | Gen 8 | 64×64 | 980 B |
+| ![spicy-herba-mystica](other/spicy-herba-mystica.png) | `other/spicy-herba-mystica.png` | Gen 9 | 160×160 | 24548 B |
+| ![spinarak-thread](other/spinarak-thread.png) | `other/spinarak-thread.png` | Gen 9 | 160×160 | 21660 B |
+| ![spiritomb-fragment](other/spiritomb-fragment.png) | `other/spiritomb-fragment.png` | Gen 9 | 160×160 | 21660 B |
+| ![spoink-pearl](other/spoink-pearl.png) | `other/spoink-pearl.png` | Gen 9 | 160×160 | 21660 B |
+| ![spooky-tablecloth](other/spooky-tablecloth.png) | `other/spooky-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![squawkabilly-feather](other/squawkabilly-feather.png) | `other/squawkabilly-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![ss-ticket--hoenn](other/ss-ticket--hoenn.png) | `other/ss-ticket--hoenn.png` | Gen 6 | 30×30 | 206 B |
+| ![stable-mulch](other/stable-mulch.png) | `other/stable-mulch.png` | Gen 4 | 30×30 | 270 B |
+| ![stantler-hair](other/stantler-hair.png) | `other/stantler-hair.png` | Gen 9 | 160×160 | 21660 B |
+| ![starly-feather](other/starly-feather.png) | `other/starly-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![steel-bottle-b](other/steel-bottle-b.png) | `other/steel-bottle-b.png` | Gen 9 | 160×160 | 27990 B |
+| ![steel-bottle-r](other/steel-bottle-r.png) | `other/steel-bottle-r.png` | Gen 9 | 160×160 | 27990 B |
+| ![steel-bottle-y](other/steel-bottle-y.png) | `other/steel-bottle-y.png` | Gen 9 | 160×160 | 27990 B |
+| ![steel-mail](other/steel-mail.png) | `other/steel-mail.png` | Gen 4 | 24×24 | 269 B |
+| ![steelium-z--bag](other/steelium-z--bag.png) | `other/steelium-z--bag.png` | Gen 7 | 30×30 | 222 B |
+| ![stonjourner-stone](other/stonjourner-stone.png) | `other/stonjourner-stone.png` | Gen 9 | 160×160 | 21660 B |
+| ![storage-key--galactic-warehouse](other/storage-key--galactic-warehouse.png) | `other/storage-key--galactic-warehouse.png` | Gen 6 | 30×30 | 252 B |
+| ![storage-key--sea-mauville](other/storage-key--sea-mauville.png) | `other/storage-key--sea-mauville.png` | Gen 6 | 30×30 | 219 B |
+| ![strawberry](other/strawberry.png) | `other/strawberry.png` | Gen 9 | 160×160 | 15981 B |
+| ![striped-bottle](other/striped-bottle.png) | `other/striped-bottle.png` | Gen 9 | 160×160 | 27990 B |
+| ![striped-cup](other/striped-cup.png) | `other/striped-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![striped-tablecloth](other/striped-tablecloth.png) | `other/striped-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![stunky-fur](other/stunky-fur.png) | `other/stunky-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![sunkern-leaf](other/sunkern-leaf.png) | `other/sunkern-leaf.png` | Gen 9 | 160×160 | 21660 B |
+| ![sunrise-flower-pick](other/sunrise-flower-pick.png) | `other/sunrise-flower-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![sunset-flower-pick](other/sunset-flower-pick.png) | `other/sunset-flower-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![surge-badge](other/surge-badge.png) | `other/surge-badge.png` | Gen 7 | 30×30 | 286 B |
+| ![surprise-mulch](other/surprise-mulch.png) | `other/surprise-mulch.png` | Gen 6 | 30×30 | 266 B |
+| ![surskit-syrup](other/surskit-syrup.png) | `other/surskit-syrup.png` | Gen 9 | 160×160 | 21660 B |
+| ![swablu-fluff](other/swablu-fluff.png) | `other/swablu-fluff.png` | Gen 9 | 160×160 | 21660 B |
+| ![sweet-herba-mystica](other/sweet-herba-mystica.png) | `other/sweet-herba-mystica.png` | Gen 9 | 160×160 | 25705 B |
+| ![swinub-hair](other/swinub-hair.png) | `other/swinub-hair.png` | Gen 9 | 160×160 | 21660 B |
+| ![tadbulb-mucus](other/tadbulb-mucus.png) | `other/tadbulb-mucus.png` | Gen 9 | 160×160 | 21660 B |
+| ![tandemaus-fur](other/tandemaus-fur.png) | `other/tandemaus-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![tapunium-z--bag](other/tapunium-z--bag.png) | `other/tapunium-z--bag.png` | Gen 7 | 30×30 | 225 B |
+| ![tarountula-thread](other/tarountula-thread.png) | `other/tarountula-thread.png` | Gen 9 | 160×160 | 21660 B |
+| ![tatsugiri-scales](other/tatsugiri-scales.png) | `other/tatsugiri-scales.png` | Gen 9 | 160×160 | 21660 B |
+| ![tauros-hair](other/tauros-hair.png) | `other/tauros-hair.png` | Gen 9 | 160×160 | 21660 B |
+| ![teddiursa-claw](other/teddiursa-claw.png) | `other/teddiursa-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![thanks-mail](other/thanks-mail.png) | `other/thanks-mail.png` | Gen 5 | 30×30 | 256 B |
+| ![timburr-sweat](other/timburr-sweat.png) | `other/timburr-sweat.png` | Gen 9 | 160×160 | 21660 B |
+| ![tin-of-beans](other/tin-of-beans.png) | `other/tin-of-beans.png` | Gen 8 | 64×64 | 959 B |
+| ![tinkatink-hair](other/tinkatink-hair.png) | `other/tinkatink-hair.png` | Gen 9 | 160×160 | 21660 B |
+| ![toedscool-flaps](other/toedscool-flaps.png) | `other/toedscool-flaps.png` | Gen 9 | 160×160 | 21660 B |
+| ![tofu](other/tofu.png) | `other/tofu.png` | Gen 9 | 160×160 | 9034 B |
+| ![tomato](other/tomato.png) | `other/tomato.png` | Gen 9 | 160×160 | 19938 B |
+| ![torkoal-coal](other/torkoal-coal.png) | `other/torkoal-coal.png` | Gen 9 | 160×160 | 21660 B |
+| ![toxel-sparks](other/toxel-sparks.png) | `other/toxel-sparks.png` | Gen 9 | 160×160 | 21660 B |
+| ![travel-trunk](other/travel-trunk.png) | `other/travel-trunk.png` | Gen 6 | 30×30 | 267 B |
+| ![tropic-mail](other/tropic-mail.png) | `other/tropic-mail.png` | Gen 3 | 24×24 | 301 B |
+| ![tropius-leaf](other/tropius-leaf.png) | `other/tropius-leaf.png` | Gen 9 | 160×160 | 21660 B |
+| ![tunnel-mail](other/tunnel-mail.png) | `other/tunnel-mail.png` | Gen 4 | 24×24 | 269 B |
+| ![tynamo-slime](other/tynamo-slime.png) | `other/tynamo-slime.png` | Gen 9 | 160×160 | 21660 B |
+| ![ultranecrozium-z--bag](other/ultranecrozium-z--bag.png) | `other/ultranecrozium-z--bag.png` | Gen 7 | 30×30 | 297 B |
+| ![ultranecrozium-z--held](other/ultranecrozium-z--held.png) | `other/ultranecrozium-z--held.png` | Gen 7 | 30×30 | 223 B |
+| ![unknown](other/unknown.png) | `other/unknown.png` | 未标注 | 30×30 | 193 B |
+| ![varoom-fume](other/varoom-fume.png) | `other/varoom-fume.png` | Gen 9 | 160×160 | 21660 B |
+| ![vee-vee-pick](other/vee-vee-pick.png) | `other/vee-vee-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![veluza-fillet](other/veluza-fillet.png) | `other/veluza-fillet.png` | Gen 9 | 160×160 | 21660 B |
+| ![venonat-fang](other/venonat-fang.png) | `other/venonat-fang.png` | Gen 9 | 160×160 | 21660 B |
+| ![vinegar](other/vinegar.png) | `other/vinegar.png` | Gen 9 | 160×160 | 20480 B |
+| ![volbeat-fluid](other/volbeat-fluid.png) | `other/volbeat-fluid.png` | Gen 9 | 160×160 | 21660 B |
+| ![voltorb-sparks](other/voltorb-sparks.png) | `other/voltorb-sparks.png` | Gen 9 | 160×160 | 21660 B |
+| ![vullaby-feather](other/vullaby-feather.png) | `other/vullaby-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![vulpix-fur](other/vulpix-fur.png) | `other/vulpix-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![wasabi](other/wasabi.png) | `other/wasabi.png` | Gen 9 | 160×160 | 19139 B |
+| ![watercress](other/watercress.png) | `other/watercress.png` | Gen 9 | 160×160 | 21711 B |
+| ![waterium-z--bag](other/waterium-z--bag.png) | `other/waterium-z--bag.png` | Gen 7 | 30×30 | 223 B |
+| ![wattrel-feather](other/wattrel-feather.png) | `other/wattrel-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![wave-mail](other/wave-mail.png) | `other/wave-mail.png` | Gen 3 | 24×24 | 265 B |
+| ![whimsical-tablecloth](other/whimsical-tablecloth.png) | `other/whimsical-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![whipped-cream](other/whipped-cream.png) | `other/whipped-cream.png` | Gen 9 | 160×160 | 16063 B |
+| ![white-apricorn](other/white-apricorn.png) | `other/white-apricorn.png` | Gen 2 | 30×30 | 265 B |
+| ![white-dish](other/white-dish.png) | `other/white-dish.png` | Gen 9 | 160×160 | 27990 B |
+| ![wiglett-sand](other/wiglett-sand.png) | `other/wiglett-sand.png` | Gen 9 | 160×160 | 21660 B |
+| ![wingull-feather](other/wingull-feather.png) | `other/wingull-feather.png` | Gen 9 | 160×160 | 21660 B |
+| ![winking-pika-pick](other/winking-pika-pick.png) | `other/winking-pika-pick.png` | Gen 9 | 160×160 | 27990 B |
+| ![wishing-chip](other/wishing-chip.png) | `other/wishing-chip.png` | Gen 8 | 64×64 | 610 B |
+| ![wood-mail](other/wood-mail.png) | `other/wood-mail.png` | Gen 3 | 24×24 | 281 B |
+| ![wooper-slime](other/wooper-slime.png) | `other/wooper-slime.png` | Gen 9 | 160×160 | 21660 B |
+| ![xtransceiver--red](other/xtransceiver--red.png) | `other/xtransceiver--red.png` | Gen 5 | 64×64 | 2745 B |
+| ![xtransceiver--yellow](other/xtransceiver--yellow.png) | `other/xtransceiver--yellow.png` | Gen 5 | 64×64 | 2796 B |
+| ![yanma-spike](other/yanma-spike.png) | `other/yanma-spike.png` | Gen 9 | 160×160 | 21660 B |
+| ![yarn-ball](other/yarn-ball.png) | `other/yarn-ball.png` | Gen 9 | 160×160 | 27990 B |
+| ![yellow-apricorn](other/yellow-apricorn.png) | `other/yellow-apricorn.png` | Gen 2 | 30×30 | 276 B |
+| ![yellow-bell-pepper](other/yellow-bell-pepper.png) | `other/yellow-bell-pepper.png` | Gen 9 | 160×160 | 21976 B |
+| ![yellow-bottle](other/yellow-bottle.png) | `other/yellow-bottle.png` | Gen 9 | 160×160 | 27990 B |
+| ![yellow-cup](other/yellow-cup.png) | `other/yellow-cup.png` | Gen 9 | 160×160 | 27990 B |
+| ![yellow-dish](other/yellow-dish.png) | `other/yellow-dish.png` | Gen 9 | 160×160 | 27990 B |
+| ![yellow-petal](other/yellow-petal.png) | `other/yellow-petal.png` | Gen 7 | 30×30 | 232 B |
+| ![yellow-tablecloth](other/yellow-tablecloth.png) | `other/yellow-tablecloth.png` | Gen 9 | 160×160 | 27990 B |
+| ![yogurt](other/yogurt.png) | `other/yogurt.png` | Gen 9 | 160×160 | 13835 B |
+| ![yungoos-fur](other/yungoos-fur.png) | `other/yungoos-fur.png` | Gen 9 | 160×160 | 21660 B |
+| ![z-power-ring](other/z-power-ring.png) | `other/z-power-ring.png` | Gen 7 | 30×30 | 357 B |
+| ![zangoose-claw](other/zangoose-claw.png) | `other/zangoose-claw.png` | Gen 9 | 160×160 | 21660 B |
+| ![zorua-fur](other/zorua-fur.png) | `other/zorua-fur.png` | Gen 9 | 160×160 | 21660 B |

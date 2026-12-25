@@ -110,3 +110,21 @@ Pokémon / 宝可梦及相关角色名称与形象版权归 Nintendo / Creatures
   - `public/assets/frlg-full/trainers/`（33 张 PNG）：主角赤红（`red.png`）、碧蓝（`leaf.png`）及 31 位常用关都 NPC（大木博士、青绿、妈妈、乔伊、警察/君莎、火箭队男女、店员、钓鱼佬、短裤小子、登山男、迷你裙少女、露营少年、野餐少女、科学家、暴走族、绅士、大姐姐、老爷爷/老奶奶、泳装男女、捕虫少年、水手、空手道王、精英训练家、道馆向导、小刚、小霞、坂木）官方调色板四向精灵图；
   - `public/assets/frlg-full/INDEX.md`：完整文件清点（尺寸、体积、来源与用途）。
 - **版权声明**：本资产库仅限非营利粉丝同人项目学习与地图扩建使用，严禁任何商业用途；Pokémon / 宝可梦原作图像、瓦片与商标版权归 Nintendo / Creatures Inc. / GAME FREAK inc. / The Pokémon Company 所有。
+
+
+## 10. 多世代素材扩充与按世代 / 类别整理（Gen 1–5 战斗立绘与叫声、PokeAPI 全量道具图标）
+
+本次在不改动任何已有素材内容的前提下（原有文件仅按新目录结构移动位置，字节内容不变），扩充并按「世代 / 类别」重新整理以下素材库：
+
+| 素材 | 作者 / 来源 | 许可协议 | 仓库内路径与构成 |
+|---|---|---|---|
+| **Gen 5 黑白动态 / 静态战斗立绘与 Gen 7 队伍小图标（Gen 1–5，#001–#649）** | PokeAPI / PokéSprite 社区（[GitHub PokeAPI/sprites](https://github.com/PokeAPI/sprites)） | 社区素材库（原形象版权归 Nintendo / Creatures Inc. / GAME FREAK inc. 所有；本项目为免费非营利同人作品） | `public/assets/battle-sprites/gen{N}/{subdir}/{id}.gif` 或 `.png`：按全国图鉴世代分为 `gen1/`（#001–#151）、`gen2/`（#152–#251）、`gen3/`（#252–#386）、`gen4/`（#387–#493）、`gen5/`（#494–#649）；每个 `gen{N}/` 下含 7 个子目录 `front/`、`back/`、`front-shiny/`、`back-shiny/`、`front-static/`、`back-static/`、`icon/`。共 **649 只 × 7 = 4,543** 个文件（原 Gen 1 的 1,057 个由旧扁平目录迁入 `gen1/`，原 `shiny-front/`、`shiny-back/` 分别更名为 `front-shiny/`、`back-shiny/`；新增 Gen 2–5 共 3,486 个）。旧扁平目录已删除。 |
+| **宝可梦叫声（Gen 1–5，#0001–#0649）** | PokeAPI 社区（[GitHub PokeAPI/cries](https://github.com/PokeAPI/cries)） | 社区素材库（原始叫声版权归 Nintendo / Creatures Inc. / GAME FREAK inc. 所有） | `public/assets/audio/cries/gen{N}/{NNNN}.ogg`：`gen1/` 151、`gen2/` 100、`gen3/` 135、`gen4/` 107、`gen5/` 156，共 **649** 个 OGG Vorbis 原文件（新增 Gen 2–5 共 498 个）。648 个来自 `latest/`，仅 `gen1/0025.ogg`（皮卡丘）回退使用 `legacy/`。旧扁平 `cries/*.ogg` 已迁入对应世代目录。 |
+| **PokeAPI 全量道具图标** | PokeAPI / PokéSprite 社区（[GitHub PokeAPI/sprites](https://github.com/PokeAPI/sprites) `sprites/items/`）；类别与首次出现世代依据 [PokeAPI/pokeapi](https://github.com/PokeAPI/pokeapi) `data/v2/csv` | 社区素材库（原形象版权归 Pokémon 官方所有） | `public/assets/items/`：共 **2,258** 个 PNG。游戏引用的核心道具保留在根目录 `public/assets/items/{slug}.png`（原有 54 个核心道具 + 战斗道具表引用的 `hyper-potion.png`，共 55 个）；其余 2,203 个按类别放入 `balls/`（31）、`medicine/`（107）、`berries/`（45）、`evolution/`（126）、`held/`（260）、`treasures/`（447）、`key-items/`（268）、`tms/`（358）、`other/`（561）。分类与世代索引见 `public/assets/items/INDEX.md`。 |
+
+- 同步脚本：
+  - `node scripts/sync_pokemon_assets.mjs --ids 152-649`：写入 `battle-sprites/gen{N}/{subdir}/`，遇到旧扁平文件会自动迁移；
+  - `node scripts/sync_pokemon_cries.mjs --ids 152-649`：写入 `audio/cries/gen{N}/`，遇到旧扁平文件会自动迁移；
+  - `node scripts/sync_item_assets.mjs --all --skip-ui`：按 `scripts/item_asset_categories.json`（slug → 类别、首次出现世代）写入根目录或对应类别子目录，并把遗留在根目录的非核心道具迁移到类别目录。
+- 运行时代码路径：`dexToGen(dexId)` 与 `battleSpriteRelPath()` 导出在 `src/ui/battle/battleAssets.ts`，`src/ui/battle/`、`src/ui/App.tsx`、`src/ui/HideoutModals.tsx` 与 `src/game/state/coreAdapter.ts` 均通过它们解析 `battle-sprites/gen{N}/...` 路径。叫声目前尚未接入运行时播放逻辑。
+- 兜底情况：Gen 2–5 战斗立绘 3,486 个文件全部来自首选源，未使用 Showdown / Gen 8 图标等兜底源，无缺失编号。

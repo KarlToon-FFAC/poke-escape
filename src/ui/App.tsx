@@ -6,12 +6,13 @@ import { getSpeciesSafe } from '../game/state/coreAdapter';
 import { gameStore, type UIStateSnapshot } from '../game/state/gameStore';
 import { HIDEOUT_CATALOG, type BuildTabId } from '../game/state/hideoutCatalog';
 import { BattleOverlay } from './BattleOverlay';
+import { battleSpriteRelPath } from './battle/battleAssets';
 import { FacilityOrMerchantModal, SettingsModal } from './HideoutModals';
 import { InventoryModal } from './InventoryModal';
 import { WorldLabelsOverlay } from './WorldLabelsOverlay';
 
 const POKE_ICON_URL = (dexId: number) =>
-  `${import.meta.env.BASE_URL ?? './'}assets/battle-sprites/icon/${dexId}.png`;
+  `${import.meta.env.BASE_URL ?? './'}assets/battle-sprites/${battleSpriteRelPath(dexId, 'icon', 'png')}`;
 
 function hpBarClass(ratio: number): string {
   if (ratio <= 0.25) return 'hp-low';

@@ -17,7 +17,10 @@
  *   fallback: https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/legacy/{id}.ogg
  *
  * Output:
- *   public/assets/audio/cries/{pad4}.ogg   e.g. 0001.ogg … 0151.ogg
+ *   public/assets/audio/cries/gen{N}/{pad4}.ogg   e.g. gen1/0001.ogg … gen1/0151.ogg, gen2/0152.ogg …
+ *   Organized by National Dex generation: gen1/ (0001–0151), gen2/ (0152–0251), gen3/ (0252–0386),
+ *   gen4/ (0387–0493), gen5/ (0494–0649), …
+ *   Legacy flat files (cries/{pad4}.ogg) are moved into gen{N}/ instead of being downloaded again.
  *
  * Idempotent: existing files that start with the 4-byte "OggS" magic are skipped unless --force.
  * Transient failures are retried up to 3 times per source URL. Every written file is validated
@@ -154,10 +157,32 @@ async function fetchWithRetry(url) {
   return { error: lastError?.message ?? String(lastError) };
 }
 
+/** National Dex generation (Gen 1: 1–151, Gen 2: 152–251, Gen 3: 252–386, Gen 4: 387–493, Gen 5: 494–649, …). */
+export function dexToGen(dexId) {
+  if (dexId <= 151) return 1;
+  if (dexId <= 251) return 2;
+  if (dexId <= 386) return 3;
+  if (dexId <= 493) return 4;
+  if (dexId <= 649) return 5;
+  if (dexId <= 721) return 6;
+  if (dexId <= 809) return 7;
+  if (dexId <= 905) return 8;
+  return 9;
+}
+
+const cryPath = (id) => path.join(OUT_DIR, `gen${dexToGen(id)}`, `${pad4(id)}.ogg`);
+
 async function syncOne(id, opts) {
-  const dest = path.join(OUT_DIR, `${pad4(id)}.ogg`);
+  const dest = cryPath(id);
   if (!opts.force && (await isValidOggFile(dest))) return { id, status: 'skipped' };
+  const legacy = path.join(OUT_DIR, `${pad4(id)}.ogg`);
+  if (!opts.force && (await isValidOggFile(legacy))) {
+    await mkdir(path.dirname(dest), { recursive: true });
+    await rename(legacy, dest);
+    return { id, status: 'migrated' };
+  }
   if (opts.dryRun) return { id, status: 'planned' };
+  await mkdir(path.dirname(dest), { recursive: true });
 
   const errors = [];
   for (const src of SOURCES) {
@@ -224,7 +249,7 @@ async function main() {
   let invalid = 0;
   if (!opts.dryRun) {
     for (const id of ids) {
-      if (!(await isValidOggFile(path.join(OUT_DIR, `${pad4(id)}.ogg`)))) {
+      if (!(await isValidOggFile(cryPath(id)))) {
         invalid++;
         console.error(`  #${pad4(id)} missing or invalid OggS header`);
       }
@@ -233,7 +258,7 @@ async function main() {
 
   console.log(
     `Done: downloaded ${count('downloaded')} (latest ${count('downloaded') - fallback.length}, legacy ${fallback.length}), ` +
-      `skipped ${count('skipped')}, planned ${count('planned')}, failed ${failed.length}` +
+      `skipped ${count('skipped')}, migrated ${count('migrated')}, planned ${count('planned')}, failed ${failed.length}` +
       (opts.dryRun ? '' : `, invalid ${invalid}`),
   );
   if (failed.length > 0 || invalid > 0) process.exit(1);

@@ -1,3 +1,4 @@
+import { battleSpriteRelPath } from './battle/battleAssets';
 import { useEffect, useState } from 'preact/hooks';
 import {
   getAudioSettings,
@@ -115,9 +116,9 @@ function WorkerAssignmentPanel({
 
 
 const PC_ICON_URL = (dexId: number) =>
-  `${import.meta.env.BASE_URL ?? './'}assets/battle-sprites/icon/${dexId}.png`;
+  `${import.meta.env.BASE_URL ?? './'}assets/battle-sprites/${battleSpriteRelPath(dexId, 'icon', 'png')}`;
 const PC_SPRITE_URL = (dexId: number) =>
-  `${import.meta.env.BASE_URL ?? './'}assets/battle-sprites/front-static/${dexId}.png`;
+  `${import.meta.env.BASE_URL ?? './'}assets/battle-sprites/${battleSpriteRelPath(dexId, 'front-static', 'png')}`;
 
 function RanchPcBoxView({ st }: { st: UIStateSnapshot }) {
   const party = st.save.payload.party;

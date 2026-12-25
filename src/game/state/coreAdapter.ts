@@ -19,6 +19,7 @@ import type {
   PokemonType,
 } from '../../core/types';
 import { PMD_BY_DEX } from '../assets/pmdRegistry';
+import { battleSpriteRelPath, type BattleSpriteSubdir } from '../../ui/battle/battleAssets';
 
 /**
  * Maps legacy PMD dex IDs not present in the 39-species Gen 1 core table
@@ -98,11 +99,11 @@ export function getBattleSpriteUrls(
   const pmdDex = resolvePmdSpriteDexId(dexId);
   const padded = String(pmdDex).padStart(4, '0');
   const viteBase = (import.meta.env?.BASE_URL ?? '/').replace(/\/+$/, '/');
-  const animDir = isShiny ? `shiny-${side}` : side;
-  const staticDir = `${side}-static`;
+  const animDir: BattleSpriteSubdir = isShiny ? (side === 'back' ? 'back-shiny' : 'front-shiny') : side;
+  const staticDir: BattleSpriteSubdir = side === 'back' ? 'back-static' : 'front-static';
   return {
-    animated: `${viteBase}assets/battle-sprites/${animDir}/${dexId}.gif`,
-    staticPng: `${viteBase}assets/battle-sprites/${staticDir}/${dexId}.png`,
+    animated: `${viteBase}assets/battle-sprites/${battleSpriteRelPath(dexId, animDir, 'gif')}`,
+    staticPng: `${viteBase}assets/battle-sprites/${battleSpriteRelPath(dexId, staticDir, 'png')}`,
     localFallback: `${viteBase}assets/pmd/${padded}/Walk-Anim.png`,
   };
 }
