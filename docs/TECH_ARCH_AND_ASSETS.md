@@ -177,7 +177,7 @@ export type ClientCommand =
   | { type: 'MOVE_INPUT'; playerId: string; seq: number; dx: number; dy: number; sprint: boolean }
   | { type: 'LOOT_CLAIM'; playerId: string; containerId: string; itemId: string }
   | { type: 'TRIGGER_ENGAGE'; playerId: string; targetEntityId: string }
-  | { type: 'JOIN_BATTLE'; playerId: string; battleId: string }
+  // 不提供 JOIN_BATTLE：参战名单只在开战瞬间按卷入半径一次性锁定，禁止中途加入已开始的战斗
   | { type: 'BATTLE_CMD'; playerId: string; battleId: string; turn: number; action: BattleAction }
   | { type: 'START_EXTRACT'; playerId: string; zoneId: string };
 
@@ -208,7 +208,7 @@ export interface SessionAdapter {
 
 ### 2.3 博德之门式开战卷入半径判定（BG3-Style Engagement）
 
-这是本作区别于传统暗雷宝可梦的核心亮点：**大地图保持实时运转，仅将开战锚点半径内的友军与敌军拉入同一回合制战场，半径外的队友可继续自由探索或随后增援**。
+这是本作区别于传统暗雷宝可梦的核心亮点：**大地图保持实时运转，共斗只限于开战瞬间处于卷入半径（`ENGAGE_RADIUS_PX`）内的玩家与敌怪，由房主一次性共同卷入同一回合制战场。禁止中途加入，也禁止在后续回合把圈外单位补进已开始的战斗。**
 
 ```ts
 // src/core/engagement.ts
@@ -218,9 +218,9 @@ export interface BattleInstance {
   battleId: string;
   anchor: { x: number; y: number };
   radiusPx: number;
-  participantPlayerIds: string[];  // 已卷入玩家
-  pendingReinforceIds: string[];   // 半径外走入、等待下回合初加入的增援玩家
-  enemyEntityIds: string[];        // 已卷入的野生/精英/Boss 宝可梦
+  participantPlayerIds: string[];  // 开战瞬间处于卷入半径内、被一次性锁定的玩家；战斗进行中不再追加
+  enemyEntityIds: string[];        // 开战瞬间处于卷入半径内、被一次性锁定的野生/精英/Boss 宝可梦；战斗进行中不再追加
+  outsidePlayerIds: string[];      // 开战瞬间在半径外的队友：保持大地图自由移动，不会被拉入本场战斗
   turn: number;
   phase: 'WAITING_COMMANDS' | 'LOCKING' | 'RESOLVING' | 'ANIMATING' | 'ENDED';
   deadlineAt: number;              // 房主时钟基准的选招截止时间戳
@@ -229,12 +229,14 @@ export interface BattleInstance {
 
 **精确判定与生命周期流程**：
 1. **触发开战**：当玩家 A 触碰野生怪、主动先手投掷/攻击、或进入精英怪扇形警戒区满值时，房主计算开战锚点 `anchor = midpoint(playerA, enemy)`。
-2. **初次卷入扫描**：房主在 `anchor` 周围 `ENGAGE_RADIUS_PX`（默认 `96px`，精英/Boss 可配更大半径如 `128px`）内检索：
-   - 所有处于 `WORLD_FREE` 状态的己方队友 → 切换为 `IN_BATTLE(battleId)`，冻结大地图位移，镜头平滑缩放切入战斗舞台；
-   - 所有处于 `PATROL / ALERT` 状态的野生/精英宝可梦 → 同步冻结并拉入同一 `BattleInstance`（最多同时上场敌方上限建议设为 `4`，超出者在圈外待命避免过载）。
-3. **圈外队友自由行动与动态增援**：
-   - 半径外的队友保持 `WORLD_FREE`，大地图上以虚线脉冲圆环标出「战斗警戒圈」；
-   - 若圈外队友主动走入警戒圈并点击「增援」（或跨入内圈自动卷入），房主将其加入 `pendingReinforceIds`，并在**当前回合结算完毕、下一回合 `WAITING_COMMANDS` 开始前**将其正式编入参战阵列，既实现博德之门式伏击/包抄，又不破坏当前回合的状态一致性。
+2. **开战瞬间的唯一一次卷入扫描**：房主只在开战这一刻，于 `anchor` 周围 `ENGAGE_RADIUS_PX`（默认 `96px`，精英/Boss 可配更大半径如 `128px`）内检索，并立刻冻结参战名单：
+   - 所有处于 `WORLD_FREE` 状态、且此刻位于半径内的己方队友 → 写入 `participantPlayerIds`，切换为 `IN_BATTLE(battleId)`，冻结大地图位移，镜头平滑缩放切入战斗舞台；
+   - 所有处于 `PATROL / ALERT` 状态、且此刻位于半径内的野生/精英宝可梦 → 写入 `enemyEntityIds`，同步冻结并拉入同一 `BattleInstance`（若圈内敌方超过同时上场上限，建议上限 `4`，只取距锚点最近的敌方；未被选中的敌方留在大地图，本场战斗期间不会再被补入）。
+3. **圈外队友保持大地图自由行动，禁止进入已开始的战斗**：
+   - 开战瞬间位于半径外的队友写入 `outsidePlayerIds`，保持 `WORLD_FREE`，**不会被拉入这场已经开始的战斗**；
+   - 战斗进行中，即使圈外队友走进该战斗的半径圈，也不改变本场参战名单，房主拒绝任何试图加入已开始战斗的请求；
+   - 圈外队友可以继续在大地图搜刮、先前往撤离点，或等待这场战斗结束；
+   - 若卷入战斗的队友全灭，其掉落的「迷失精灵球盒」在战斗结束后留在大地图上，圈外队友可前往捡取。
 
 ### 2.4 回合制「同时选招 + 倒计时」状态机同步
 
@@ -246,7 +248,7 @@ export interface BattleInstance {
   │  (玩家并行选招/换宠) │                               │ (超时补默认动作) │
   └──────────────────────┘                               └────────┬─────────┘
              ▲                                                    │
-             │ 未分胜负（合入 pendingReinforceIds）                ▼
+             │ 未分胜负（参战名单保持开战瞬间锁定，不追加单位）      ▼
   ┌──────────┴───────────┐   全员动画回放完成(或超时)    ┌──────────────────┐
   │  CHECK_BATTLE_END    │ <──────────────────────────── │  RESOLVING_TURN  │
   │  (全灭/全捕获/全逃跑)│                               │ (房主按先制/速度 │
@@ -264,7 +266,7 @@ export interface BattleInstance {
 
 ### 2.5 断线重连、房主离线降级与防作弊边界
 
-- **普通队员断线重连**：房主为断线队员保留 **60 秒重连窗口**（通过 `profileId` 复用席位），期间大地图角色暂停原地、战斗内由 `ai-policy.ts` 自动托管选招；重连后下发全量 `WorldSnapshot` + 当前 `BattleInstance` 状态无缝恢复。超时未归则安全标记离队。
+- **普通队员断线重连**：房主为断线队员保留 **60 秒重连窗口**（通过 `profileId` 复用席位），期间大地图角色暂停原地、战斗内由 `ai-policy.ts` 自动托管选招；重连后下发全量 `WorldSnapshot` + 当前 `BattleInstance` 状态无缝恢复。该恢复仅适用于开战瞬间已被锁定进本场战斗、或断线前仍在大地图自由行动的原席位，**不构成中途加入**：开战瞬间在圈外的队友即使重连，也仍保持大地图自由移动，不会被补进已开始的战斗。超时未归则安全标记离队。
 - **房主离线降级（防止全队搜刮血本无归）**：Phase 2A（P2P）下，房主每 5 秒向所有客机同步一份可独立接管的 `SessionCheckpoint`；一旦房主连接断开超过 10 秒，客机自动弹出提示并**无缝降级为本地单机模式继续当前战局与撤离**，保证已搜刮的战利品和已捕获的宝可梦不会因房主掉线而丢失。
 - **防作弊边界**：本作定位为免费好友 PvE 同人游戏，以「防误操作与防状态分歧」为工程边界：所有掉落生成、伤害/捕获率判定、撤离结算由房主校验；不引入增加延迟与运维复杂度的重型反作弊。
 
