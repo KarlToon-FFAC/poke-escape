@@ -15,19 +15,31 @@ import {
   selectBattleArena,
 } from './battle/battleAssets';
 import {
-  isBattleAudioMuted,
+  getAudioSettings,
+  pushBattleBgm,
+  restorePreviousBgm,
+  subscribeAudioSettings,
+  toggleBgm,
+  toggleSfx,
+  unlockAudio,
+  type AudioSettings,
+} from '../audio/audioManager';
+import {
   playBallThrow,
   playBallWobble,
   playCaptureFail,
   playCaptureSuccess,
+  playEncounterStinger,
   playFlee,
   playHeal,
   playHit,
+  playLevelUp,
   playMoveLaunch,
   playShieldBreak,
   playShieldDeploy,
   playUiSelect,
-  setBattleAudioMuted,
+  playVictoryFanfare,
+  playWipeDefeat,
 } from './battle/battleAudio';
 import { BattleCommandDeck, type CommandView } from './battle/BattleCommandDeck';
 import { BattleHudCards } from './battle/BattleHudCards';
@@ -45,7 +57,47 @@ export function BattleOverlay({ st }: { st: UIStateSnapshot }) {
 
   const [cmdView, setCmdView] = useState<CommandView>('root');
   const [remainingMs, setRemainingMs] = useState<number>(COMMAND_COUNTDOWN_MS);
-  const [muted, setMuted] = useState<boolean>(() => isBattleAudioMuted());
+  const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => getAudioSettings());
+  const outcomeSoundBattleRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return subscribeAudioSettings(setAudioSettings);
+  }, []);
+
+  // Battle BGM & encounter stinger lifecycle
+  useEffect(() => {
+    const battleId = session?.state.battleId;
+    if (!battleId) return;
+    unlockAudio();
+    playEncounterStinger();
+    pushBattleBgm(Boolean(req?.isBoss), 450);
+    outcomeSoundBattleRef.current = null;
+    return () => {
+      restorePreviousBgm(500);
+    };
+  }, [session?.state.battleId, req?.isBoss]);
+
+  // Victory / Wipeout / Level-up fanfares when battle ends
+  useEffect(() => {
+    const battleId = session?.state.battleId;
+    const summary = st.battlePostSummary;
+    if (!battleId || !summary) return;
+    if (outcomeSoundBattleRef.current === battleId) return;
+    outcomeSoundBattleRef.current = battleId;
+
+    if (summary.outcome === 'wiped_out') {
+      playWipeDefeat();
+    } else if (summary.outcome === 'victory' || summary.outcome === 'captured') {
+      playVictoryFanfare();
+      const hasLevelUp = summary.details.some((line) => line.includes('升至 Lv.'));
+      if (hasLevelUp) {
+        const timerId = window.setTimeout(() => {
+          playLevelUp();
+        }, 720);
+        return () => window.clearTimeout(timerId);
+      }
+    }
+  }, [session?.state.battleId, st.battlePostSummary]);
 
   // VFX choreography state
   const [isBusy, setIsBusy] = useState(false);
@@ -510,11 +562,14 @@ export function BattleOverlay({ st }: { st: UIStateSnapshot }) {
     }, nextCursor);
   };
 
-  const handleToggleMute = () => {
-    const next = !muted;
-    setMuted(next);
-    setBattleAudioMuted(next);
-    if (!next) playUiSelect();
+  const handleToggleBgm = () => {
+    toggleBgm();
+    playUiSelect();
+  };
+
+  const handleToggleSfx = () => {
+    const enabled = toggleSfx();
+    if (enabled) playUiSelect();
   };
 
   const countdownPct = Math.round((remainingMs / COMMAND_COUNTDOWN_MS) * 100);
@@ -542,14 +597,28 @@ export function BattleOverlay({ st }: { st: UIStateSnapshot }) {
                 <span class="battle-countdown-sec">{Math.ceil(remainingMs / 1000)}s</span>
               </div>
             )}
-            <button
-              type="button"
-              class="battle-mute-btn"
-              onClick={handleToggleMute}
-              title={muted ? '开启战斗音效' : '静音战斗音效'}
-            >
-              {muted ? '🔇' : '🔊'}
-            </button>
+            <div class="battle-audio-controls" role="group" aria-label="音频开关">
+              <button
+                type="button"
+                class={`battle-audio-pill ${audioSettings.bgmEnabled ? '' : 'is-muted'}`}
+                onClick={handleToggleBgm}
+                title={audioSettings.bgmEnabled ? '关闭背景音乐 (BGM)' : '开启背景音乐 (BGM)'}
+                aria-pressed={audioSettings.bgmEnabled}
+              >
+                <span class="battle-audio-icon">{audioSettings.bgmEnabled ? '🎵' : '🔇'}</span>
+                <span class="battle-audio-label">BGM</span>
+              </button>
+              <button
+                type="button"
+                class={`battle-audio-pill ${audioSettings.sfxEnabled ? '' : 'is-muted'}`}
+                onClick={handleToggleSfx}
+                title={audioSettings.sfxEnabled ? '关闭音效 (SFX)' : '开启音效 (SFX)'}
+                aria-pressed={audioSettings.sfxEnabled}
+              >
+                <span class="battle-audio-icon">{audioSettings.sfxEnabled ? '🔊' : '🔇'}</span>
+                <span class="battle-audio-label">SFX</span>
+              </button>
+            </div>
           </div>
         </header>
 

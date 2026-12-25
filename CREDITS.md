@@ -26,3 +26,15 @@ Pokémon / 宝可梦及相关角色名称与形象版权归 Nintendo / Creatures
 |---|---|---|---|
 | **Ninja Adventure Asset Pack** | Pixel-boy & AAA ([Itch.io](https://pixel-boy.itch.io/ninja-adventure-asset-pack) / GitHub CC0 镜像) | **CC0 1.0 (Public Domain)** | `public/assets/tilesets/ninja/*.png` 及统一拼装生成的 `overworld.png`、`poke_extras.png`、`hideout_buildings.png` |
 | **PokeAPI Official Item Sprites** | PokeAPI / PokéSprite 社区 ([GitHub PokeAPI/sprites](https://github.com/PokeAPI/sprites)) | **MIT / 社区非营利素材库**（原形象版权归 Pokémon 官方） | `public/assets/items/*.png`（54 种全套精灵球、树果药剂、进化石、素材与封印房卡像素图） |
+
+## 5. 音频素材（BGM 背景音乐与全套交互/战斗 SFX）
+
+所有音频均为实采开源 CC0 素材经 `ffmpeg` 轻量化转码为全端兼容 MP3（兼容桌面浏览器、iOS Safari 与 Android Chrome），总包体约 2.9 MB。
+
+| 素材包 | 作者 / 来源 | 许可协议 | 仓库内路径与用途 |
+|---|---|---|---|
+| **Ninja Adventure Asset Pack (Musics & Sounds)** | Pixel-boy & AAA ([Itch.io](https://pixel-boy.itch.io/ninja-adventure-asset-pack) · [GitHub](https://github.com/pixel-boy/NinjaAdventure)) | **CC0 1.0 (Public Domain)** | `public/assets/audio/bgm/` 全部 4 首循环 BGM（`hideout.mp3` ← `4 - Village`、`raid.mp3` ← `1 - Adventure Begin`、`battle_wild.mp3` ← `17 - Fight`、`battle_boss.mp3` ← `24 - Final Area`）；`public/assets/audio/sfx/` 遭遇/胜负短曲与战斗/探索/UI 音效（`encounter_stinger`, `victory_fanfare`, `extract_success`, `wipe_defeat`, `ledge_jump`, `item_pickup`, `boss_key_unlock`, `build_demolish`, `craft_complete`, `shop_coin`, `heal_chime`, `ui_confirm`, `ui_cancel`, `move_launch`, `hit_normal`, `hit_super`, `hit_resist`, `hit_crit`, `shield_deploy`, `ball_throw`, `capture_success`） |
+| **Kenney Interface Sounds** | Kenney ([Kenney.nl](https://kenney.nl/assets/interface-sounds)) | **CC0 1.0 (Public Domain)** | `public/assets/audio/sfx/` 补给箱、撤离倒计时、背包与精灵球摇晃音效（`crate_open`, `extract_tick`, `bag_open`, `bag_move`, `ball_wobble`） |
+| **Kenney Impact Sounds** | Kenney ([Kenney.nl](https://kenney.nl/assets/impact-sounds)) | **CC0 1.0 (Public Domain)** | `public/assets/audio/sfx/` 高草沙沙声、建筑放置与 Boss 护盾碎裂音效（`grass_rustle`, `build_place`, `shield_break`） |
+| **Kenney Digital Audio** | Kenney ([Kenney.nl](https://kenney.nl/assets/digital-audio)) | **CC0 1.0 (Public Domain)** | `public/assets/audio/sfx/` 坐骑切换、捕获逃脱、升级与逃跑音效（`mount_switch`, `capture_fail`, `level_up`, `flee`） |
+
