@@ -1,5 +1,12 @@
 import Phaser from 'phaser';
+import { isProductionFacility } from '../core';
 import type { HideoutFacilityId, HideoutMerchantId } from '../core/types';
+import {
+  WORKER_FACILITY_LABELS,
+  getSpeciesSafe,
+  resolvePmdSpriteDexId,
+  type WorkerFacilityId,
+} from './state/coreAdapter';
 import {
   PMD_BY_DEX,
   pmdAnimKey,
@@ -23,6 +30,19 @@ import {
 import { gameStore } from './state/gameStore';
 import { HIDEOUT_CATALOG_BY_ID } from './state/hideoutCatalog';
 
+interface CampWorkerActor {
+  facilityId: WorkerFacilityId;
+  dexId: number;
+  pmdDexId: number;
+  homeX: number;
+  homeY: number;
+  sprite: Phaser.GameObjects.Sprite;
+  bubble: Phaser.GameObjects.Text;
+  vx: number;
+  vy: number;
+  timer: number;
+}
+
 interface DoorInteractable {
   kind: 'facility' | 'merchant' | 'depart';
   id: string;
@@ -45,6 +65,7 @@ export class HideoutScene extends Phaser.Scene {
   private dynamicGroup!: Phaser.GameObjects.Group;
   private dynamicBlocked: boolean[][] = [];
   private interactables: DoorInteractable[] = [];
+  private campWorkers: CampWorkerActor[] = [];
   private nearestInteractable: DoorInteractable | null = null;
 
   private gridOverlay!: Phaser.GameObjects.Graphics;
@@ -209,7 +230,7 @@ export class HideoutScene extends Phaser.Scene {
   }
 
   private spawnPartnerSprite(x: number, y: number): void {
-    const dexId = gameStore.state.partnerDexId;
+    const dexId = resolvePmdSpriteDexId(gameStore.state.partnerDexId);
     const sp = PMD_BY_DEX.get(dexId) ?? PMD_BY_DEX.get(25)!;
     this.partner = this.add
       .sprite(x, y, pmdSheetKey(sp.dexId), 0)
@@ -220,7 +241,7 @@ export class HideoutScene extends Phaser.Scene {
 
   private refreshPartnerSpecies(): void {
     if (!this.partner) return;
-    const dexId = gameStore.state.partnerDexId;
+    const dexId = resolvePmdSpriteDexId(gameStore.state.partnerDexId);
     const sp = PMD_BY_DEX.get(dexId) ?? PMD_BY_DEX.get(25)!;
     this.partner.setTexture(pmdSheetKey(sp.dexId), 0);
     this.partner.setScale(sp.displayScale);
@@ -254,6 +275,7 @@ export class HideoutScene extends Phaser.Scene {
 
   private rebuildDynamicPlacements(): void {
     this.dynamicGroup.clear(true, true);
+    this.campWorkers = [];
     this.dynamicBlocked = Array.from({ length: HIDEOUT_HEIGHT }, () =>
       Array.from({ length: HIDEOUT_WIDTH }, () => false)
     );
@@ -366,7 +388,86 @@ export class HideoutScene extends Phaser.Scene {
           worldX: doorX,
           worldY: doorY + 4,
         });
+
+        // Palworld-style Camp Worker Pokémon patrolling around production facilities!
+        if (isProductionFacility(pl.buildingId)) {
+          const fid = pl.buildingId as WorkerFacilityId;
+          const workers = gameStore.getFacilityWorkers(fid);
+          const badge = WORKER_FACILITY_LABELS[fid];
+          workers.forEach((mon, idx) => {
+            const pmdDex = resolvePmdSpriteDexId(mon.dexId);
+            const pmdMeta = PMD_BY_DEX.get(pmdDex) ?? PMD_BY_DEX.get(25)!;
+            const homeX = doorX + (idx - (workers.length - 1) / 2) * 20;
+            const homeY = doorY + 12 + (idx % 2) * 6;
+            const spr = this.add
+              .sprite(homeX, homeY, pmdSheetKey(pmdMeta.dexId), 0)
+              .setScale(pmdMeta.displayScale)
+              .setOrigin(0.5, 0.72)
+              .setDepth(homeY);
+            spr.play(pmdAnimKey(pmdMeta.dexId, 'down'));
+            this.dynamicGroup.add(spr);
+
+            const spName = mon.nickname || getSpeciesSafe(mon.dexId).cnName;
+            const bubble = this.add
+              .text(homeX, homeY - 16, `${badge.bubble} ${spName}`, {
+                fontFamily: 'monospace',
+                fontSize: '7px',
+                color: '#fef08a',
+                backgroundColor: 'rgba(15,23,42,0.78)',
+                padding: { x: 2, y: 1 },
+              })
+              .setOrigin(0.5, 1)
+              .setDepth(homeY + 8);
+            this.dynamicGroup.add(bubble);
+
+            this.campWorkers.push({
+              facilityId: fid,
+              dexId: mon.dexId,
+              pmdDexId: pmdMeta.dexId,
+              homeX,
+              homeY,
+              sprite: spr,
+              bubble,
+              vx: 0,
+              vy: 0,
+              timer: 600 + idx * 500,
+            });
+          });
+        }
       }
+    }
+  }
+
+  private updateCampWorkers(delta: number): void {
+    for (const w of this.campWorkers) {
+      w.timer -= delta;
+      if (w.timer <= 0) {
+        w.timer = 1100 + Math.random() * 1700;
+        if (Math.random() < 0.45) {
+          w.vx = 0;
+          w.vy = 0;
+        } else {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 16;
+          w.vx = Math.cos(ang) * spd;
+          w.vy = Math.sin(ang) * spd;
+        }
+      }
+      if (Math.abs(w.vx) > 0.1 || Math.abs(w.vy) > 0.1) {
+        const nx = w.sprite.x + w.vx * (delta / 1000);
+        const ny = w.sprite.y + w.vy * (delta / 1000);
+        if (Phaser.Math.Distance.Between(nx, ny, w.homeX, w.homeY) < 22 && !this.isBlockedWorld(nx, ny)) {
+          w.sprite.x = nx;
+          w.sprite.y = ny;
+          w.sprite.play(pmdAnimKey(w.pmdDexId, vectorToPmdDirection(w.vx, w.vy)), true);
+        } else {
+          w.vx = -w.vx * 0.5;
+          w.vy = -w.vy * 0.5;
+        }
+      }
+      w.sprite.setDepth(w.sprite.y);
+      const bob = Math.sin(this.time.now * 0.004 + w.homeX) * 1.4;
+      w.bubble.setPosition(w.sprite.x, w.sprite.y - 16 + bob).setDepth(w.sprite.y + 8);
     }
   }
 
@@ -513,8 +614,11 @@ export class HideoutScene extends Phaser.Scene {
       gameStore.closeAllModals();
     }
 
+    // Always animate Palworld camp workers around their facilities
+    this.updateCampWorkers(delta);
+
     // Pause movement when modal open
-    if (gameStore.state.activeFacilityModal || gameStore.state.bagModalOpen) {
+    if (gameStore.state.activeFacilityModal || gameStore.state.bagModalOpen || gameStore.state.settingsOpen) {
       this.player.play(`trainer_idle_${this.playerDir}`, true);
       return;
     }
@@ -564,7 +668,7 @@ export class HideoutScene extends Phaser.Scene {
         this.partner.x += pdx * 0.25;
         this.partner.y += pdy * 0.25;
         const pDir = vectorToPmdDirection(pdx, pdy);
-        this.partner.play(pmdAnimKey(gameStore.state.partnerDexId, pDir), true);
+        this.partner.play(pmdAnimKey(resolvePmdSpriteDexId(gameStore.state.partnerDexId), pDir), true);
       }
     } else {
       this.player.play(`trainer_idle_${this.playerDir}`, true);

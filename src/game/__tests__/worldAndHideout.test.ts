@@ -7,8 +7,11 @@ import { createDefaultHideoutState } from '../state/gameStore';
 import { HIDEOUT_CATALOG } from '../state/hideoutCatalog';
 
 describe('PMD SpriteCollab registry & AnimData.xml parser', () => {
-  it('registers all 15 Gen 1 species including 4 Legendary Bosses', () => {
-    expect(PMD_SPECIES.length).toBe(15);
+  it('registers all 18 Gen 1 species including Abra line & 4 Legendary Bosses', () => {
+    expect(PMD_SPECIES.length).toBe(18);
+    expect(PMD_SPECIES.some((s) => s.dexId === 63)).toBe(true);
+    expect(PMD_SPECIES.some((s) => s.dexId === 64)).toBe(true);
+    expect(PMD_SPECIES.some((s) => s.dexId === 65)).toBe(true);
     const bossIds = PMD_SPECIES.filter((s) => s.isBoss).map((s) => s.dexId);
     expect(bossIds).toEqual([144, 145, 146, 150]);
   });
