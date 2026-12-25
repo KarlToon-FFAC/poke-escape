@@ -1,0 +1,482 @@
+# 《宝可梦搜打撤》（Poké Escape）技术架构与开源素材落地文档
+
+- **版本**：v1.0（MVP 架构基准）
+- **更新日期**：2026-12-25（UTC+8）
+- **适用范围**：MVP 第一世代（Gen 1）宝可梦 + 1 张探索撤离地图 + Gen 4–5（NDS）像素风 + PMD 俯视行走图
+- **默认托管方案**：GitHub Pages（<https://karltoon-ffac.github.io/poke-escape/>）
+
+---
+
+## 目录
+
+1. [前端技术栈与目录架构](#1-前端技术栈与目录架构)
+2. [1–4 人 PvE 合作联机架构](#2-14-人-pve-合作联机架构)
+3. [开源/社区素材实测清单与加载管线](#3-开源社区素材实测清单与加载管线)
+4. [GitHub Pages 自动部署方案](#4-github-pages-自动部署方案)
+
+---
+
+## 1. 前端技术栈与目录架构
+
+### 1.1 引擎选型量化对比与拍板结论
+
+本项目核心交互由两部分组成：**2D 俯视像素大地图即时探索（Tiled 瓦片地图 + PMD 8 方向精灵动画 + 卷入半径空间查询 + 巡逻 AI）** 与 **NDS 风格回合制战斗面板（动态立绘 + 血条/状态/技能栏 + 背包搜刮界面）**。
+
+| 评估维度 | TypeScript + Vite + **Phaser 3**（推荐） | TypeScript + Vite + **PixiJS v8** | 原生 **Canvas 2D** |
+| --- | --- | --- | --- |
+| Tiled 瓦片地图支持 | **原生内建** `Tilemap` / 图层碰撞 / 对象层刷新点 | 需自研或接第三方瓦片插件 | 全手写解析与视口裁剪 |
+| 像素精灵与 8 方向动画 | **原生内建** `Spritesheet` / `AnimationManager` + `pixelArt: true` | 需自研帧时长表与状态机 | 全手写帧调度 |
+| 物理碰撞与卷入半径判定 | **原生 Arcade Physics**（AABB/圆形触发器，极轻量） | 需外接碰撞库或手写四叉树 | 全手写 |
+| 音频管理与移动端解锁 | **原生 SoundManager**（自动处理 iOS/Android 首次触控解锁） | 需额外引入 Howler.js | 需手写 Web Audio 封装 |
+| 复杂 UI（背包/技能栏/大厅） | 配合轻量 **Preact / 原生 DOM 叠加层**，开发效率极高 | 同左，需 DOM 叠加层 | 同左 |
+| 生产包体（gzip） | ~320 KB（Tree-shaking 后可进一步裁剪） | ~140 KB（加碰撞+音频+Tiled 后接近 260 KB） | < 40 KB（但研发与维护成本最高） |
+| 适用性结论 | **拍板采用**：MVP 周期最短、Tiled/像素动画/触控最稳 | 次选：偏渲染底座，重复造轮子多 | 不推荐用于多系统 RPG |
+
+**最终前端技术栈拍板**：
+- **语言与构建**：`TypeScript 5.x`（strict 模式）+ `Vite 6.x` + `pnpm`
+- **2D 游戏引擎**：`Phaser 3.80+`（负责大地图渲染、Tiled 地图加载、PMD 8 方向行走动画、Arcade 碰撞、相机缩放、音效播放与战斗场景舞台）
+- **HUD / 复杂面板 UI**：**Preact（或轻量 DOM + Tailwind CSS）覆盖层**，通过类型安全的 `EventBus` 与 Phaser 双向通信，避免在 Canvas 里硬写复杂滚动背包、战利品对比、联机房间码输入和触控按钮
+- **测试与校验**：`Vitest`（纯 TypeScript 核心规则层 `src/core/` 与 `src/battle/` 100% 脱离浏览器可单测）
+
+### 1.2 推荐项目目录架构（领域逻辑与渲染严格解耦）
+
+为了保证 Phase 1 单机与 Phase 2 房主权威联机共用同一套模拟规则，**所有战斗公式、卷入判定、战利品表与存档迁移严禁依赖 `Phaser` 对象**：
+
+```text
+poke-escape/
+├── .github/
+│   └── workflows/
+│       └── deploy-pages.yml         # GitHub Pages 自动构建发布（脚手架阶段启用）
+├── docs/
+│   └── TECH_ARCH_AND_ASSETS.md      # 本架构与素材文档
+├── public/
+│   └── assets/
+│       ├── asset-manifest.json      # 资产版本、路径、尺寸与校验清单
+│       ├── sprites/pmd/             # PMDCollab 俯视行走图与 AnimData.xml（按 4 位图鉴号）
+│       ├── sprites/gen5/            # Gen 5 战斗立绘（front/back/shiny）
+│       ├── tilesets/                # Kenney CC0 16x16 瓦片与 Tiled .tmj 地图
+│       ├── ui/                      # Kenney CC0 像素 UI 与键位图标
+│       └── audio/                   # Kenney CC0 音效（ogg/mp3 双格式兼容 Safari）
+├── scripts/
+│   └── fetch-assets.ts              # 一键拉取 PMD/Gen5 资产并生成 credits 与 manifest
+├── src/
+│   ├── main.ts                      # 入口：初始化 Phaser + Preact HUD + SaveManager
+│   ├── core/                        # 【纯 TS 领域层，零 Phaser 依赖】
+│   │   ├── types.ts                 # PokemonInstance / LootItem / MapZone / PlayerState
+│   │   ├── rng.ts                   # 可复现 Mulberry32 / Xoshiro128** 确定性 PRNG
+│   │   ├── type-chart.ts            # Gen 1 属性克制表（可配置兼容后续世代）
+│   │   ├── engagement.ts            # 博德之门式开战卷入半径 R_engage 纯函数判定
+│   │   └── extraction.ts            # 搜刮背包负重、撤离倒计时与带出/掉落结算
+│   ├── battle/                      # 【纯 TS 回合制战斗状态机】
+│   │   ├── state-machine.ts         # WAITING_COMMANDS -> RESOLVING -> ANIMATING 状态机
+│   │   ├── damage-calc.ts           # 伤害、命中、暴击、异常状态与捕获率计算
+│   │   └── ai-policy.ts             # 野生怪/精英怪 AI + 断线玩家托管 AI
+│   ├── net/                         # 【联机传输与会话适配层】
+│   │   ├── transport.ts             # NetworkTransport & SessionAdapter 抽象接口
+│   │   ├── local-session.ts         # Phase 1 单机本地驱动实现
+│   │   ├── peerjs-transport.ts      # Phase 2A WebRTC/PeerJS 房主权威 P2P 实现
+│   │   └── ws-transport.ts          # Phase 2B 轻量 WebSocket 房间服预留实现
+│   ├── world/                       # 【Phaser 场景与渲染层】
+│   │   ├── BootScene.ts             # 首屏加载 manifest 与核心像素字体/UI
+│   │   ├── OverworldScene.ts        # 大地图渲染、PMD 8 方向精灵、巡逻与卷入警戒圈
+│   │   ├── BattleScene.ts           # NDS 像素风战斗舞台（Gen 5 动态立绘与技能演出）
+│   │   └── pmd-anim-loader.ts       # AnimData.xml 解析与 Phaser 动画注册器
+│   ├── ui/                          # 【Preact / DOM 叠加层】
+│   │   ├── VirtualJoystick.tsx      # 移动端动态虚拟摇杆 + 右侧热键
+│   │   ├── BattleHud.tsx            # 4 技能 / 倒计时 / 换宠 / 投球 / 逃跑面板
+│   │   ├── InventoryModal.tsx       # 搜打撤背包、战利品估值与快捷丢弃
+│   │   └── LobbyModal.tsx           # Phase 2 房间码创建/加入与队员状态
+│   ├── storage/                     # 【持久化与导入导出】
+│   │   ├── save-schema.ts           # SaveSchemaV1 + Checksum + migrateSave()
+│   │   └── save-manager.ts          # IndexedDB 主存 + 双槽快照 + JSON 导入导出
+│   └── data/                        # 【静态游戏数据】
+│       ├── gen1-species.json        # Gen 1 种族值、属性、学习面、捕获率
+│       ├── gen1-moves.json          # 技能威力、命中、先制、异常状态
+│       └── map01-config.json        # 首张地图分区、巡逻刷新、宝箱与撤离点
+├── index.html
+├── package.json
+├── tsconfig.json
+└── vite.config.ts
+```
+
+### 1.3 像素渲染清晰度与移动端虚拟摇杆 + 触控 UI 适配
+
+1. **NDS 像素风整数缩放配置（Phaser 3）**：
+   - 逻辑基础分辨率建议定为 **`480 × 270`（16:9）**，恰好是 16×16 瓦片 `30 × 16.875` 格，放大 2×（960×540）、3×（1440×810）、4×（1920×1080）均为标准整数倍，既保留 NDS 时代紧凑精致的像素颗粒感，又兼顾移动端视野。
+   - Phaser 初始化必须开启 `pixelArt: true`、`antialias: false`、`roundPixels: true`，并在 CSS 中对 `<canvas>` 强制 `image-rendering: pixelated;`。
+
+```ts
+// src/world/game-config.ts
+export const GAME_CONFIG: Phaser.Types.Core.GameConfig = {
+  type: Phaser.AUTO,
+  width: 480,
+  height: 270,
+  pixelArt: true,
+  antialias: false,
+  roundPixels: true,
+  scale: {
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH,
+  },
+  physics: {
+    default: 'arcade',
+    arcade: { gravity: { x: 0, y: 0 }, debug: false },
+  },
+};
+```
+
+2. **移动端触控与横竖屏自适应方案**：
+   - **输入自动感知**：监听 `pointerdown`（`pointerType === 'touch'`）与 `keydown` 动态切换显示/隐藏虚拟摇杆；桌面端支持 `WASD / 方向键 + Space(交互) + Shift(冲刺) + B(背包) + 1~4(技能)`。
+   - **横屏优先布局（推荐）**：
+     - 左下角 `140×140px` 触发区为**动态浮动虚拟摇杆**（手指按下处生成摇杆圆心，死区 `12%`，输出归一化 8 方向向量 `(dx, dy)`，与 PMD 8 方向动画一一对应）；
+     - 右下角布置大拇指扇形热键：**交互/搜刮（主大键）**、**冲刺/潜行**、**背包**、**紧急撤离信标**；
+     - 顶部紧凑 HUD 仅显示队伍 1–6 只宝可梦缩略血条、背包负重/价值、撤离倒计时与小地图。
+   - **竖屏降级布局**：当 `window.innerHeight > window.innerWidth` 时，将 Phaser 视口置顶（约占屏高 `55%`），下半屏固定放置不遮挡画面的虚拟摇杆与技能/交互按钮面板，并适配刘海屏安全区 `padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)`。
+   - **防误触**：在游戏容器上设置 `touch-action: none; user-select: none; -webkit-touch-callout: none;`，避免移动端长按弹出菜单或滑动触发浏览器返回。
+
+### 1.4 本地存档、双槽防坏档与 JSON 导入/导出方案
+
+纯静态网页游戏若只写单份 `localStorage`，在浏览器强杀或移动端切后台时容易出现写入截断，且容量受限（~5MB）。推荐采用 **IndexedDB 主存 + 双槽滚动快照 + 校验和**：
+
+```ts
+// src/storage/save-schema.ts
+export interface SaveSchemaV1 {
+  schemaVersion: 1;
+  updatedAt: number; // UTC ms
+  profileId: string;
+  checksum: string;  // FNV-1a / SHA-256 over canonical payload
+  payload: {
+    stash: LootItem[];          // 仓库中已安全撤离带出的战利品与货币
+    party: PokemonInstance[];   // 随身出战队伍（最多 6 只）
+    pcBox: PokemonInstance[];   // 已捕获宝可梦盒子
+    pokedexSeen: number[];      // 已遭遇图鉴号
+    pokedexCaught: number[];    // 已捕获图鉴号
+    stats: { runs: number; extractions: number; faints: number };
+    settings: { volume: number; touchScale: number; fastBattleAnim: boolean };
+  };
+}
+```
+
+- **双槽滚动写入**：IndexedDB 中交替写入 `slot_a` 与 `slot_b`；读档时优先校验最新槽位的 `checksum`，若损坏自动回退另一槽位，彻底杜绝坏档。
+- **版本迁移**：每次加载先过 `migrateSave(raw)`，按 `schemaVersion` 逐级升级字段，确保后续新增 Gen 2 或新地图不丢老玩家进度。
+- **一键导出/导入**：支持导出带版本号与校验和的 `poke-escape-save-YYYYMMDD.json` 文件（`Blob` + `URL.createObjectURL`），导入时先做 JSON Schema + `checksum` 校验并提示覆盖确认，方便 Chelsea 在手机与 PC 浏览器间自由迁移存档。
+
+---
+
+## 2. 1–4 人 PvE 合作联机架构
+
+由于项目默认部署在 **GitHub Pages（纯静态托管，无后端服务器）**，联机架构必须做到：**Phase 1 单机零依赖立即可玩，Phase 2 无缝接入 1–4 人合作，且核心玩法逻辑零重写**。
+
+### 2.1 阶段演进与 `SessionAdapter` 抽象
+
+所有玩家输入均封装为可序列化的 `ClientCommand`，由 `SessionAdapter` 提交给权威模拟层，再通过 `StateEvent` 驱动 Phaser 场景与 Preact HUD：
+
+```ts
+// src/net/transport.ts
+export type ClientCommand =
+  | { type: 'MOVE_INPUT'; playerId: string; seq: number; dx: number; dy: number; sprint: boolean }
+  | { type: 'LOOT_CLAIM'; playerId: string; containerId: string; itemId: string }
+  | { type: 'TRIGGER_ENGAGE'; playerId: string; targetEntityId: string }
+  | { type: 'JOIN_BATTLE'; playerId: string; battleId: string }
+  | { type: 'BATTLE_CMD'; playerId: string; battleId: string; turn: number; action: BattleAction }
+  | { type: 'START_EXTRACT'; playerId: string; zoneId: string };
+
+export interface SessionAdapter {
+  readonly mode: 'local' | 'p2p-host' | 'p2p-client' | 'ws-client';
+  readonly localPlayerId: string;
+  sendCommand(cmd: ClientCommand): void;
+  onSnapshot(cb: (snapshot: WorldSnapshot) => void): () => void;
+  onEvent(cb: (event: DomainEvent) => void): () => void;
+  disconnect(): Promise<void>;
+}
+```
+
+- **Phase 1（MVP 单机闭环）**：使用 `LocalSessionAdapter`，直接在本地同帧调用 `SimulationEngine.apply(cmd)`，立即可在 GitHub Pages 游玩全部搜打撤与战斗内容。
+- **Phase 2A（零后端 1–4 人联机 — 推荐首发）**：基于 **WebRTC DataChannel + PeerJS（`peerjs`）** 的**房主权威 P2P 架构**。100% 兼容 GitHub Pages 纯静态托管，无需自备游戏服务器，通过 6 位房间码（如 `PE-7K4M9Q`）即可邀好友入房。
+- **Phase 2B（可选升级 — 轻量开源 WebSocket 房间服）**：若后续遇到严格企业网/对称 NAT 无法 P2P 穿透，或希望消除房主掉线风险，可零改动玩法层、仅新增 `WebSocketTransport` 对接 **PartyKit / Cloudflare Durable Objects / Colyseus**（免费额度即可承载数十并发房间）。
+
+| 联机方案 | 静态托管兼容性 | 运维成本 | NAT 穿透率 | 房主掉线影响 | 适用阶段 |
+| --- | --- | --- | --- | --- | --- |
+| **PeerJS / WebRTC（房主权威 P2P）** | 100% 兼容 GitHub Pages | 零成本（可配免费 STUN / 按需挂 Metered TURN） | ~85–90%（加 TURN >99%） | 需触发快照降级/单机接管 | **Phase 2A 首发推荐** |
+| **PartyKit / CF Durable Objects / Colyseus** | 前端仍在 GitHub Pages，后端单独部署 | 免费层可起步，需维护轻量服务端 | 100%（标准 WSS） | 无影响（服务端权威） | **Phase 2B 按需升级** |
+
+### 2.2 大地图巡逻与玩家位置状态同步
+
+- **权威模拟频率（Tick Rate）**：房主以 **20 Hz（每 50ms 一次固定步长）** 运行大地图物理、野生宝可梦巡逻 AI、警戒视野检测与撤离区倒计时，向客机广播精简增量快照 `WorldSnapshot`（仅含可见/活跃实体坐标、朝向、状态枚举与 `serverTick`）。
+- **客户端渲染插值**：客机以 60fps 渲染，对远程队友与野生巡逻怪保留 **100ms（2 个快照）插值缓冲** 做线性位置插值（LERP），同时对本地玩家开启**客户端预测（Client-side Prediction）**，保证摇杆走位零延迟手感。
+- **战利品拾取互斥锁**：大地图宝箱与掉落物采用房主权威锁——客户端发送 `LOOT_CLAIM`，房主校验容器内物品仍存在且玩家在交互半径内后，原子扣减并广播 `LOOT_CLAIMED(winnerPlayerId, itemId)`，彻底杜绝 2 名玩家同时点开宝箱复制道具。
+
+### 2.3 博德之门式开战卷入半径判定（BG3-Style Engagement）
+
+这是本作区别于传统暗雷宝可梦的核心亮点：**大地图保持实时运转，仅将开战锚点半径内的友军与敌军拉入同一回合制战场，半径外的队友可继续自由探索或随后增援**。
+
+```ts
+// src/core/engagement.ts
+export const ENGAGE_RADIUS_PX = 96; // 6 tiles (16px/tile)
+
+export interface BattleInstance {
+  battleId: string;
+  anchor: { x: number; y: number };
+  radiusPx: number;
+  participantPlayerIds: string[];  // 已卷入玩家
+  pendingReinforceIds: string[];   // 半径外走入、等待下回合初加入的增援玩家
+  enemyEntityIds: string[];        // 已卷入的野生/精英/Boss 宝可梦
+  turn: number;
+  phase: 'WAITING_COMMANDS' | 'LOCKING' | 'RESOLVING' | 'ANIMATING' | 'ENDED';
+  deadlineAt: number;              // 房主时钟基准的选招截止时间戳
+}
+```
+
+**精确判定与生命周期流程**：
+1. **触发开战**：当玩家 A 触碰野生怪、主动先手投掷/攻击、或进入精英怪扇形警戒区满值时，房主计算开战锚点 `anchor = midpoint(playerA, enemy)`。
+2. **初次卷入扫描**：房主在 `anchor` 周围 `ENGAGE_RADIUS_PX`（默认 `96px`，精英/Boss 可配更大半径如 `128px`）内检索：
+   - 所有处于 `WORLD_FREE` 状态的己方队友 → 切换为 `IN_BATTLE(battleId)`，冻结大地图位移，镜头平滑缩放切入战斗舞台；
+   - 所有处于 `PATROL / ALERT` 状态的野生/精英宝可梦 → 同步冻结并拉入同一 `BattleInstance`（最多同时上场敌方上限建议设为 `4`，超出者在圈外待命避免过载）。
+3. **圈外队友自由行动与动态增援**：
+   - 半径外的队友保持 `WORLD_FREE`，大地图上以虚线脉冲圆环标出「战斗警戒圈」；
+   - 若圈外队友主动走入警戒圈并点击「增援」（或跨入内圈自动卷入），房主将其加入 `pendingReinforceIds`，并在**当前回合结算完毕、下一回合 `WAITING_COMMANDS` 开始前**将其正式编入参战阵列，既实现博德之门式伏击/包抄，又不破坏当前回合的状态一致性。
+
+### 2.4 回合制「同时选招 + 倒计时」状态机同步
+
+为避免 1–4 人联机时逐个等待选招拖慢节奏，采用**同时选招 + 20 秒倒计时 + 房主权威确定性结算**：
+
+```text
+  ┌──────────────────────┐  全员锁定 OR 20s 倒计时归零   ┌──────────────────┐
+  │  WAITING_COMMANDS    │ ────────────────────────────> │ LOCKING_COMMANDS │
+  │  (玩家并行选招/换宠) │                               │ (超时补默认动作) │
+  └──────────────────────┘                               └────────┬─────────┘
+             ▲                                                    │
+             │ 未分胜负（合入 pendingReinforceIds）                ▼
+  ┌──────────┴───────────┐   全员动画回放完成(或超时)    ┌──────────────────┐
+  │  CHECK_BATTLE_END    │ <──────────────────────────── │  RESOLVING_TURN  │
+  │  (全灭/全捕获/全逃跑)│                               │ (房主按先制/速度 │
+  └──────────┬───────────┘                               │  + PRNG Seed结算)│
+             │ 战斗结束                                  └────────┬─────────┘
+             ▼                                                    │ 广播 TurnResolutionPacket
+  ┌──────────────────────┐                                        ▼
+  │   EXIT_TO_WORLD      │                               ┌──────────────────┐
+  │ (掉落归属/捕获入队)  │                               │PLAYING_ANIMATIONS│
+  └──────────────────────┘                               └──────────────────┘
+```
+
+- **锁定与防抖**：客户端提交 `BATTLE_CMD(turn, action)` 后立即高亮「已锁定」，房主只接收 `cmd.turn === battle.turn` 的首条合法指令；所有参战者均锁定后立即提前结束倒计时进入结算。
+- **权威结算与确定性回放**：房主使用当回合唯一 `turnSeed = hash(roomSeed, battleId, turn)` 驱动 PRNG，按 `动作类型优先级（逃跑/道具/换宠 > 高先制技能 > 速度降序 > 确定性拼速）` 一次性算出完整 `TurnActionLog[]`（每条记录明确给出伤害值、是否暴击、属性倍率、状态变化、捕获摇晃次数与结果），广播 `TurnResolutionPacket` 给所有客机按序播放动画——**所有玩家看到的伤害数字、暴击与精灵球摇晃次数 100% 一致**。
+
+### 2.5 断线重连、房主离线降级与防作弊边界
+
+- **普通队员断线重连**：房主为断线队员保留 **60 秒重连窗口**（通过 `profileId` 复用席位），期间大地图角色暂停原地、战斗内由 `ai-policy.ts` 自动托管选招；重连后下发全量 `WorldSnapshot` + 当前 `BattleInstance` 状态无缝恢复。超时未归则安全标记离队。
+- **房主离线降级（防止全队搜刮血本无归）**：Phase 2A（P2P）下，房主每 5 秒向所有客机同步一份可独立接管的 `SessionCheckpoint`；一旦房主连接断开超过 10 秒，客机自动弹出提示并**无缝降级为本地单机模式继续当前战局与撤离**，保证已搜刮的战利品和已捕获的宝可梦不会因房主掉线而丢失。
+- **防作弊边界**：本作定位为免费好友 PvE 同人游戏，以「防误操作与防状态分歧」为工程边界：所有掉落生成、伤害/捕获率判定、撤离结算由房主校验；不引入增加延迟与运维复杂度的重型反作弊。
+
+---
+
+## 3. 开源/社区素材实测清单与加载管线
+
+> 以下所有链接均于 **2026-12-25** 通过自动化 HTTP 请求实测返回 **HTTP 200**，并核验原始许可协议，无任何编造路径。
+
+### 3.1 大地图 8 方向行走/巡逻图：PMDCollab/SpriteCollab
+
+- **官方仓库**：<https://github.com/PMDCollab/SpriteCollab>
+- **官方网站**：<https://sprites.pmdcollab.org/>
+- **原始许可协议**：**CC BY-NC 4.0（Attribution-NonCommercial 4.0 International）**（实测文件：`https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/LICENSE.md`）
+- **目录与文件结构实测**（以 Gen 1 代表精灵为例，全部实测 `HTTP 200`）：
+
+| Gen 1 精灵 | 4 位图鉴目录 | 实测可访问核心文件（`raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite/{id}/`） |
+| --- | --- | --- |
+| 妙蛙种子 Bulbasaur | `0001` | `Walk-Anim.png` (200), `AnimData.xml` (200) |
+| 小火龙 Charmander | `0004` | `Walk-Anim.png` (200), `AnimData.xml` (200) |
+| 杰尼龟 Squirtle | `0007` | `Walk-Anim.png` (200), `AnimData.xml` (200) |
+| 皮卡丘 Pikachu | `0025` | `Walk-Anim.png` (200), `Idle-Anim.png` (200), `Attack-Anim.png`, `Hurt-Anim.png`, `AnimData.xml` (200), `credits.txt` |
+| 耿鬼 Gengar | `0094` | `Walk-Anim.png` (200), `Idle-Anim.png` (200), `AnimData.xml` (200) |
+| 伊布 Eevee | `0133` | `Walk-Anim.png` (200), `AnimData.xml` (200) |
+| 卡比兽 Snorlax | `0143` | `Walk-Anim.png` (200), `AnimData.xml` (200) |
+| 超梦 Mewtwo | `0150` | `Walk-Anim.png` (200), `AnimData.xml` (200) |
+
+- **`AnimData.xml` 实测结构**（`0025/AnimData.xml` 实测片段）：包含 `<ShadowSize>` 与 `<Anims><Anim>` 列表，每个动画声明 `<Name>`（如 `Walk` / `Idle` / `Attack` / `Hurt`）、`<FrameWidth>`、`<FrameHeight>` 与 60fps 帧时长 `<Durations><Duration>8</Duration>...`。图集纵向固定为 **8 行方向**（按 PMD 标准顺序：`Down, DownRight, Right, UpRight, Up, UpLeft, Left, DownLeft`），横向为该动画帧序列。
+- **批量拉取脚本方案（`scripts/fetch-assets.ts`）**：
+  - **严禁全仓克隆**（SpriteCollab 全世代含上万张图，体积庞大）；改为按 `gen1-mvp-ids.json`（如 MVP 首批 30–50 只或全 151 只 Gen 1）精准拉取每只精灵的 `AnimData.xml`、`Walk-Anim.png`、`Idle-Anim.png`（缺失时自动回退复用 `Walk`）、`Walk-Shadow.png`、`credits.txt`，并拉取根目录 `credit_names.txt` 自动生成 `public/assets/CREDITS_PMD.json` 供游戏内署名页展示。
+
+```ts
+// scripts/fetch-assets.ts 核心逻辑蓝图（Node 20+ 原生 fetch）
+const PMD_BASE = 'https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite';
+const REQUIRED_FILES = ['AnimData.xml', 'Walk-Anim.png', 'Walk-Shadow.png', 'Idle-Anim.png', 'credits.txt'];
+
+export async function fetchPmdPokemon(dexId: number, outDir: string) {
+  const padded = String(dexId).padStart(4, '0');
+  for (const file of REQUIRED_FILES) {
+    const res = await fetch(`${PMD_BASE}/${padded}/${file}`);
+    if (!res.ok) {
+      if (file === 'Idle-Anim.png') continue; // 部分精灵无独立 Idle，运行时回退 Walk 第 0 帧
+      throw new Error(`PMD fetch failed: ${padded}/${file} (${res.status})`);
+    }
+    // 写入 public/assets/sprites/pmd/${padded}/${file}
+  }
+}
+```
+
+### 3.2 回合制战斗像素立绘：Gen 5 黑白动态像素（NDS 风格）
+
+| 来源 | 实测 URL 模板（以皮卡丘 #25 为例，全部实测 HTTP 200） | 许可与版权说明 | 使用建议 |
+| --- | --- | --- | --- |
+| **PokeAPI/sprites**（主选） | 正面：`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/25.gif`<br>背面：`.../animated/back/25.gif`<br>闪光：`.../animated/shiny/25.gif`<br>背面闪光：`.../animated/back/shiny/25.gif`<br>静态保底：`.../black-white/25.png` | 仓库 `LICENCE.txt` 分发协议为 **CC0 1.0 Universal**，顶部明确注明：**"All image contents within are Copyright The Pokémon Company."** | **构建期脚本预拉取**至 `public/assets/sprites/gen5/`（已实测 #1/#4/#7/#25/#94/#133/#143/#150 均为 HTTP 200），严禁线上直连热链第三方服务器 |
+| **Pokémon Showdown `gen5ani`**（备选） | 正面：`https://play.pokemonshowdown.com/sprites/gen5ani/pikachu.gif`<br>背面：`.../gen5ani-back/pikachu.gif`<br>闪光：`.../gen5ani-shiny/pikachu.gif`<br>背面闪光：`.../gen5ani-back-shiny/pikachu.gif` | 同上（受 Pokémon 原IP 版权约束，仅限免费非营利同人参考与本地缓存） | 作为补充核对源；命名按英文小写无连字符 slug |
+
+> **Web 渲染提示**：Phaser 3 WebGL 纹理不直接播放 `.gif` 动画帧。推荐两种落地方案之一：① 在 BattleScene 中直接用 DOM `<img>` 叠加在战斗舞台定位锚点（零转码、完美保留原版帧率与像素 `image-rendering: pixelated`）；② 或在 `scripts/fetch-assets.ts` 中用 `ffmpeg` / `sharp` 将 GIF 转为 PNG 水平精灵图 + JSON 帧时长表供 Phaser 原生渲染。**MVP 阶段推荐方案 ①（DOM 叠加层渲染动态 GIF，Canvas 负责背景/地面阴影/粒子特效）**，开发最快且帧率 100% 还原 NDS 黑白。
+
+### 3.3 2D 俯视像素地图瓦片、UI 图标与音效（全 CC0 实测）
+
+以下全部来自 **Kenney.nl**，于 2026-12-25 逐页实测返回 **HTTP 200** 且页面明确标注 **CC0 1.0 Public Domain**（可免费修改、打包与分发，无强制署名要求但仍建议在 Credits 致谢）：
+
+| 类别 | 素材包名称 | 实测可访问 URL | 许可协议 | 在《宝可梦搜打撤》中的适用用途 |
+| --- | --- | --- | --- | --- |
+| 俯视地图瓦片 | **Roguelike/RPG pack** | <https://kenney.nl/assets/roguelike-rpg-pack> | CC0 | 主地图 16×16 森林、草丛、溪流/水岸、断崖、石路与地形过渡 |
+| 俯视地图瓦片 | **Tiny Town** | <https://kenney.nl/assets/tiny-town> | CC0 | 撤离营地、栅栏、木牌、补给箱、森林树冠与路标道具 |
+| 俯视地图瓦片 | **Tiny Dungeon** | <https://kenney.nl/assets/tiny-dungeon> | CC0 | 高价值「遗迹/地牢」搜刮区地板、石柱、宝箱与机关 |
+| 俯视地图瓦片 | **RPG Urban Pack** | <https://kenney.nl/assets/rpg-urban-pack> | CC0 | 研究所前哨/城镇边缘撤离点建筑与道路装饰 |
+| 像素 UI | **Pixel UI Pack** | <https://kenney.nl/assets/pixel-ui-pack> | CC0 | 通用像素弹窗、按钮、血条底框与复选框 |
+| 像素 UI | **UI Pack - Pixel Adventure** | <https://kenney.nl/assets/ui-pack-pixel-adventure> | CC0 | 大地图 HUD、HP/EXP 像素进度条、战利品稀有度边框 |
+| 像素 UI | **UI Pack (RPG Expansion)** | <https://kenney.nl/assets/ui-pack-rpg-expansion> | CC0 | 搜打撤背包格子、战斗指令框、装备与道具栏 |
+| 按键/触控提示 | **Input Prompts Pixel 1-Bit** | <https://kenney.nl/assets/input-prompts-pixel-1-bit> | CC0 | 键鼠快捷键提示、手柄与移动端交互图标 |
+| 音效 SFX | **RPG Audio** | <https://kenney.nl/assets/rpg-audio> | CC0 | 草地/石路脚步声、开箱搜刮、拾取物品、整理背包 |
+| 音效 SFX | **Impact Sounds** | <https://kenney.nl/assets/impact-sounds> | CC0 | 物理命中、效果绝佳重击、精灵球弹跳撞击声 |
+| 音效 SFX | **Interface Sounds** | <https://kenney.nl/assets/interface-sounds> | CC0 | 菜单切换、选招锁定、20s 倒计时滴答、撤离信标激活 |
+| 音效 SFX | **Digital Audio** | <https://kenney.nl/assets/digital-audio> | CC0 | 复古 NDS/像素风状态异常、属性升降、捕获成功提示音 |
+
+> 补充说明：调研阶段同时检索了 OpenGameArt 与 itch.io 上的 CC0 像素森林瓦片包，但两站对自动化抓取存在 Cloudflare / 403 拦截；而 Kenney.nl 全部 12 套素材包均无拦截、统一 16×16 网格体系且打包下载清晰，**MVP 阶段统一以 Kenney CC0 作为地图瓦片、UI 与音效基线**即可实现极高美术一致性。
+
+### 3.4 资产清单 `asset-manifest.json` 与懒加载缓存管线
+
+```json
+{
+  "version": "0.1.0",
+  "pmd": {
+    "0025": {
+      "walk": "assets/sprites/pmd/0025/Walk-Anim.png",
+      "idle": "assets/sprites/pmd/0025/Idle-Anim.png",
+      "animData": "assets/sprites/pmd/0025/AnimData.xml"
+    }
+  },
+  "gen5": {
+    "25": {
+      "front": "assets/sprites/gen5/25.gif",
+      "back": "assets/sprites/gen5/back/25.gif",
+      "shiny": "assets/sprites/gen5/shiny/25.gif"
+    }
+  }
+}
+```
+
+- **分级加载策略**（控制移动端首屏 < 3 MB）：
+  1. **Boot 阶段**：仅加载 UI 精灵、基础音效与当前地图的 16×16 瓦片图集；
+  2. **进图预加载**：根据 `map01-config.json` 中本图可能刷新的 15–25 种 Gen 1 宝可梦 + 玩家随身队伍，按需批量加载其 PMD `Walk-Anim.png` + `AnimData.xml`；
+  3. **战斗懒加载**：仅在开战卷入瞬间预载参战双方的 Gen 5 动态立绘，并由浏览器 HTTP Cache / Service Worker 缓存，重复遭遇零额外下载。
+- **PMD `AnimData.xml` 解析规则**：解析 `<FrameWidth>`、`<FrameHeight>` 后以 `this.load.spritesheet()` 注册纹理；将 `<Durations>`（以 60fps 计的帧持续数 `d`）转换为毫秒 `durationMs = Math.round((d / 60) * 1000)`，为 8 个方向行（`row = 0..7`）循环注册 `pmd_{id}_{anim}_{dir}` 动画。
+
+### 3.5 合规与署名清单
+
+- **README 与游戏标题页**：醒目展示免费非营利同人免责声明与「版权方通知即下架」联系渠道；
+- **游戏内 Credits 面板**：自动读取 `public/assets/CREDITS_PMD.json`（由 `scripts/fetch-assets.ts` 从 PMDCollab 各精灵 `credits.txt` + `credit_names.txt` 汇总），完整履行 **CC BY-NC 4.0** 署名义务，同时致谢 Kenney.nl（CC0）与 PokeAPI 社区。
+
+---
+
+## 4. GitHub Pages 自动部署方案（默认主方案）
+
+本仓库已设为 **Public（公开）**，直接使用 **GitHub Pages + GitHub Actions** 作为唯一默认自动构建与发布方案，推送 `main` 分支即自动发布至：
+
+- **线上试玩 URL**：<https://karltoon-ffac.github.io/poke-escape/>
+
+### 4.1 Vite `base` 路径配置
+
+GitHub Pages 项目站点托管在子路径 `/poke-escape/` 下，**必须在 `vite.config.ts` 中配置 `base`**，且代码中引用 `public/assets/...` 时一律拼接 `import.meta.env.BASE_URL`（避免绝对路径 `/assets/...` 导致 404）：
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
+
+export default defineConfig(({ mode }) => ({
+  base: process.env.VITE_BASE_PATH ?? (mode === 'production' ? '/poke-escape/' : '/'),
+  build: {
+    outDir: 'dist',
+    assetsDir: 'assets',
+    sourcemap: false,
+  },
+}));
+```
+
+### 4.2 GitHub Actions 工作流（`.github/workflows/deploy-pages.yml`）
+
+> 注：当前仓库处于纯文档初始化阶段，尚未提交 `package.json`，为避免空仓触发红色失败构建，本工作流文件将在前端脚手架 PR 中一并落地启用。
+
+```yaml
+name: Deploy Poké Escape to GitHub Pages
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck & Unit Tests
+        run: pnpm run typecheck && pnpm run test -- --run
+
+      - name: Build production bundle
+        env:
+          VITE_BASE_PATH: /poke-escape/
+        run: pnpm run build
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './dist'
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+```
+
+### 4.3 GitHub Pages 开启步骤（一次性操作）
+
+1. 在 GitHub 打开仓库 `KarlToon-FFAC/poke-escape` → **Settings** → **Pages**；
+2. 在 **Build and deployment → Source** 下拉菜单选择 **`GitHub Actions`**；
+3. 待前端脚手架 PR 连同 `.github/workflows/deploy-pages.yml` 合入 `main` 后，Actions 将自动执行构建并发布到 <https://karltoon-ffac.github.io/poke-escape/>。
+
+*(附注：若未来有独立域名或 PR 预览链接需求，本项目为纯静态 Vite 构建产物，也可零改动通过 `VITE_BASE_PATH=/` 接入 Cloudflare Pages 或 Vercel 作为补充预览渠道。)*
