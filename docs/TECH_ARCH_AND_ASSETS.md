@@ -74,7 +74,9 @@ poke-escape/
 │   ├── net/                         # 【联机传输与会话适配层】
 │   │   ├── transport.ts             # NetworkTransport & SessionAdapter 抽象接口
 │   │   ├── local-session.ts         # Phase 1 单机本地驱动实现
-│   │   ├── peerjs-transport.ts      # Phase 2A WebRTC/PeerJS 房主权威 P2P 实现
+│   │   ├── peerjs-transport.ts      # Phase 2A WebRTC/PeerJS 房主权威 P2P 实现（同局域网自动走 ICE host 直连）
+│   │   ├── manual-sdp-session.ts    # 纯无外网局域网：Offer/Answer SDP 二维码或文本码手动交换
+│   │   ├── lan-ws-session.ts        # 纯无外网局域网：连接房主本机轻量 WebSocket 房间服
 │   │   └── ws-transport.ts          # Phase 2B 轻量 WebSocket 房间服预留实现
 │   ├── world/                       # 【Phaser 场景与渲染层】
 │   │   ├── BootScene.ts             # 首屏加载 manifest 与核心像素字体/UI
@@ -182,7 +184,7 @@ export type ClientCommand =
   | { type: 'START_EXTRACT'; playerId: string; zoneId: string };
 
 export interface SessionAdapter {
-  readonly mode: 'local' | 'p2p-host' | 'p2p-client' | 'ws-client';
+  readonly mode: 'local' | 'p2p-host' | 'p2p-client' | 'manual-sdp-host' | 'manual-sdp-client' | 'lan-ws-host' | 'lan-ws-client' | 'ws-client';
   readonly localPlayerId: string;
   sendCommand(cmd: ClientCommand): void;
   onSnapshot(cb: (snapshot: WorldSnapshot) => void): () => void;
@@ -269,6 +271,97 @@ export interface BattleInstance {
 - **普通队员断线重连**：房主为断线队员保留 **60 秒重连窗口**（通过 `profileId` 复用席位），期间大地图角色暂停原地、战斗内由 `ai-policy.ts` 自动托管选招；重连后下发全量 `WorldSnapshot` + 当前 `BattleInstance` 状态无缝恢复。该恢复仅适用于开战瞬间已被锁定进本场战斗、或断线前仍在大地图自由行动的原席位，**不构成中途加入**：开战瞬间在圈外的队友即使重连，也仍保持大地图自由移动，不会被补进已开始的战斗。超时未归则安全标记离队。
 - **房主离线降级（防止全队搜刮血本无归）**：Phase 2A（P2P）下，房主每 5 秒向所有客机同步一份可独立接管的 `SessionCheckpoint`；一旦房主连接断开超过 10 秒，客机自动弹出提示并**无缝降级为本地单机模式继续当前战局与撤离**，保证已搜刮的战利品和已捕获的宝可梦不会因房主掉线而丢失。
 - **防作弊边界**：本作定位为免费好友 PvE 同人游戏，以「防误操作与防状态分歧」为工程边界：所有掉落生成、伤害/捕获率判定、撤离结算由房主校验；不引入增加延迟与运维复杂度的重型反作弊。
+
+### 2.6 局域网（LAN）联机支持
+
+局域网联机不另起一套玩法协议。无论是同 Wi-Fi 下的 WebRTC 直连，还是完全没有外网时的手动 SDP 交换或本地房间服，**都只实现同一个 `SessionAdapter` 接口**。上层大地图同步、开战瞬间卷入判定与回合制「同时选招 + 倒计时」状态机不因传输方式改变。
+
+#### 2.6.1 同一局域网 / Wi-Fi 下的 WebRTC 内网直连
+
+- **ICE `host` candidate**：同一局域网内，浏览器会收集本机内网地址作为 `host` candidate。ICE 连通性检查成功后，DataChannel 走内网直连，不再绕公网 TURN。
+- **延迟**：同一 Wi-Fi / 有线局域网下，端到端延迟通常可到约 **1–5ms**。这是同网段直连的典型预期，不是本项目实测值；实际延迟仍受 Wi-Fi 干扰、省电策略和设备性能影响。
+- **信令仍可能需要外网**：PeerJS 默认用公共信令服务器交换 Offer/Answer SDP。因此「对局数据走局域网」不等于「握手也不需要外网」。只有信令阶段依赖外网；连通后的位置快照与战斗指令走 ICE 选中的内网路径。
+- **免外网信令**：若现场完全没有外网，不要依赖 PeerJS 云信令，改用下面两种纯局域网握手方式。局域网场景可将 `iceServers` 设为空数组，避免浏览器去访问公网 STUN。
+- **注意 mDNS**：Chrome 等浏览器可能把内网 IP 隐藏成 `.local` mDNS candidate。同一局域网通常仍能解析并直连；若某台设备禁用了 mDNS 且没有其他 candidate，手动 SDP 或本地 WS 更稳。
+
+#### 2.6.2 纯无外网方案一：无服务器手动交换 SDP（二维码 / 邀请码）
+
+零服务器完成 ICE `host` 直连。实现放在 `src/net/manual-sdp-session.ts`，类名 `ManualSdpSessionAdapter`，实现 `SessionAdapter`。
+
+交互流程：
+
+1. 房主创建 `RTCPeerConnection({ iceServers: [] })` 与 DataChannel，生成 Offer。
+2. **等待 `iceGatheringState === 'complete'`** 后再导出 SDP，确保二维码/文本码里已经带上 `host` candidate。不要用 trickle 的半截 SDP。
+3. 将完整 Offer SDP 用 deflate 压缩后再编码为 base64url，展示为二维码，并同时提供可复制的文本邀请码（SDP 较长，二维码过密时以文本码为准）。
+4. 队员扫码或粘贴 Offer，生成 Answer，同样等到 ICE 收集完成后再压缩导出 Answer 二维码/文本码。
+5. 房主扫码或粘贴 Answer，`setRemoteDescription` 后 DataChannel 打开，双方进入与 PeerJS 相同的房主权威会话。
+6. 1–4 人时，房主为每名队员各建一条 PeerConnection，逐个完成 Offer/Answer 交换；队员之间不直连，全部消息经房主转发。
+
+```ts
+// src/net/manual-sdp-session.ts
+export class ManualSdpSessionAdapter implements SessionAdapter {
+  readonly mode: 'manual-sdp-host' | 'manual-sdp-client';
+  readonly localPlayerId: string;
+
+  constructor(mode: 'manual-sdp-host' | 'manual-sdp-client', localPlayerId: string) {
+    this.mode = mode;
+    this.localPlayerId = localPlayerId;
+  }
+
+  /** 房主：生成 Offer，等到 ICE 收集完成，返回压缩后的邀请码 */
+  async createOfferCode(): Promise<string> { /* RTCPeerConnection + wait iceGatheringState complete + deflate */ return ''; }
+  /** 队员：吃进 Offer 邀请码，返回压缩后的 Answer 邀请码 */
+  async acceptOfferCode(offerCode: string): Promise<string> { return ''; }
+  /** 房主：吃进 Answer 邀请码，打开 DataChannel */
+  async acceptAnswerCode(answerCode: string): Promise<void> {}
+
+  sendCommand(cmd: ClientCommand): void {}
+  onSnapshot(cb: (snapshot: WorldSnapshot) => void): () => void { return () => {}; }
+  onEvent(cb: (event: DomainEvent) => void): () => void { return () => {}; }
+  async disconnect(): Promise<void> {}
+}
+```
+
+#### 2.6.3 纯无外网方案二：房主本机轻量 Node/WS 房间服
+
+同局域网内，由房主电脑运行一个单文件轻量 WebSocket 房间服（Node.js，例如监听 `0.0.0.0:8787`）。队友在游戏大厅输入 `ws://<房主局域网IP>:8787` 直连。实现放在 `src/net/lan-ws-session.ts`，类名 `LanWsSessionAdapter`，同样实现 `SessionAdapter`。房间服只转发 `ClientCommand`、快照和领域事件，权威模拟仍由房主客户端执行，规则与 Phase 2A 一致。
+
+接入说明：
+
+- 房主本机启动房间服后，在同一 Wi-Fi 下查看本机局域网 IP（如 `192.168.x.x`），把 `ws://<房主IP>:8787` 告诉队友。
+- 防火墙需放行该端口；访客网络若开启 AP 隔离，设备之间无法互访，此时局域网直连会失败。
+- **混合内容限制**：GitHub Pages 是 `https://`。浏览器会拦截从 HTTPS 页面发起的明文 `ws://` 连接。因此队友**不能**在 `https://karltoon-ffac.github.io/poke-escape/` 上直接连 `ws://192.168.x.x:8787`。
+- **本地 HTTP 访问**：纯局域网 WS 模式要求页面本身也通过 HTTP 打开。做法是让房主的轻量服务同时托管构建产物（`dist/`），队友访问 `http://<房主IP>:8787/` 进入游戏，再连同主机的 `ws://`。本地开发时也可用 `http://localhost` / 局域网 HTTP 预览。
+- 手动 SDP 方案不走 `ws://`，因此即使页面来自 HTTPS 的 GitHub Pages，也可以在无外网信令的情况下用二维码/文本码完成 WebRTC `host` 直连。完全离线时，仍需事先把静态页面缓存到本地，或由房主用 HTTP 提供页面。
+
+```ts
+// src/net/lan-ws-session.ts
+export class LanWsSessionAdapter implements SessionAdapter {
+  readonly mode: 'lan-ws-host' | 'lan-ws-client';
+  readonly localPlayerId: string;
+
+  /** endpoint 形如 ws://192.168.1.8:8787 ；仅在页面本身为 http:// 时可用 */
+  constructor(mode: 'lan-ws-host' | 'lan-ws-client', localPlayerId: string, endpoint: string) {
+    this.mode = mode;
+    this.localPlayerId = localPlayerId;
+  }
+
+  sendCommand(cmd: ClientCommand): void {}
+  onSnapshot(cb: (snapshot: WorldSnapshot) => void): () => void { return () => {}; }
+  onEvent(cb: (event: DomainEvent) => void): () => void { return () => {}; }
+  async disconnect(): Promise<void> {}
+}
+```
+
+#### 2.6.4 模式对照
+
+| 模式 | 适配器 | 是否需要外网 | 页面来源限制 | 适用场景 |
+| --- | --- | --- | --- | --- |
+| 单机 | `LocalSessionAdapter` | 否 | 无 | Phase 1 MVP |
+| PeerJS / WebRTC | `peerjs-transport.ts` | 信令阶段通常需要；同网段数据面走 ICE `host` | 可用 GitHub Pages（HTTPS） | 有外网的远程联机，以及有外网信令的同 Wi-Fi 联机 |
+| 手动 SDP 二维码/文本码 | `ManualSdpSessionAdapter` | 否 | WebRTC 不依赖 `ws://`；完全离线时页面需本地或局域网 HTTP 提供 | 纯无外网、不想开房间服 |
+| 本地 WS 房间服 | `LanWsSessionAdapter` | 否 | 不能从 HTTPS 页面连 `ws://`，需房主用 HTTP 托管页面 | 纯无外网、同一局域网多人，且方便在房主电脑跑一个小服务 |
+| 公网房间服 | `ws-transport.ts` | 是 | 使用 `wss://`，可从 GitHub Pages 连接 | Phase 2B 可选升级 |
 
 ---
 
