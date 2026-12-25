@@ -29,18 +29,42 @@ import {
 } from './maps/hideoutMapData';
 import { gameStore } from './state/gameStore';
 import { HIDEOUT_CATALOG_BY_ID } from './state/hideoutCatalog';
+import {
+  AtmosphereController,
+  computeResponsiveCameraZoom,
+  type GlowLightSpec,
+} from './visuals/atmosphere';
+import {
+  buildCameraProjection,
+  worldLabelsBridge,
+  type WorldLabelItem,
+} from './worldLabels';
 
 interface CampWorkerActor {
+  id: string;
   facilityId: WorkerFacilityId;
   dexId: number;
   pmdDexId: number;
+  displayName: string;
+  statusText: string;
   homeX: number;
   homeY: number;
   sprite: Phaser.GameObjects.Sprite;
-  bubble: Phaser.GameObjects.Text;
+  shadow: Phaser.GameObjects.Ellipse;
   vx: number;
   vy: number;
   timer: number;
+}
+
+interface StaticLabelAnchor {
+  id: string;
+  kind: 'building' | 'npc' | 'beacon';
+  text: string;
+  icon?: string;
+  accentColor?: string;
+  worldX: number;
+  worldY: number;
+  priority: number;
 }
 
 interface DoorInteractable {
@@ -51,6 +75,14 @@ interface DoorInteractable {
   worldY: number;
 }
 
+const CAMP_SPEECH_LINES = [
+  '今天营地的炉火也很温暖呢！',
+  '精神满满，随时准备出征翠叶林湾！',
+  '记得把重要房卡放进安全口袋哦～',
+  '工坊派驻满员，省料加成生效中！',
+  '听说遗迹深处有传说宝可梦的气息！',
+];
+
 export class HideoutScene extends Phaser.Scene {
   private staticMap!: HideoutStaticLayers;
   private waterLayer!: Phaser.Tilemaps.TilemapLayer;
@@ -58,16 +90,20 @@ export class HideoutScene extends Phaser.Scene {
   private waterTimer = 0;
 
   private player!: Phaser.GameObjects.Sprite;
+  private playerShadow!: Phaser.GameObjects.Ellipse;
   private playerDir: 'down' | 'up' | 'left' | 'right' = 'down';
   private partner!: Phaser.GameObjects.Sprite;
+  private partnerShadow!: Phaser.GameObjects.Ellipse;
   private partnerHistory: { x: number; y: number }[] = [];
 
   private dynamicGroup!: Phaser.GameObjects.Group;
   private dynamicBlocked: boolean[][] = [];
   private interactables: DoorInteractable[] = [];
+  private staticLabelAnchors: StaticLabelAnchor[] = [];
   private campWorkers: CampWorkerActor[] = [];
   private nearestInteractable: DoorInteractable | null = null;
 
+  private atmosphereCtrl!: AtmosphereController;
   private gridOverlay!: Phaser.GameObjects.Graphics;
   private hoverGraphics!: Phaser.GameObjects.Graphics;
   private hoverGhost!: Phaser.GameObjects.Sprite;
@@ -85,12 +121,14 @@ export class HideoutScene extends Phaser.Scene {
     ESC: Phaser.Input.Keyboard.Key;
   };
   private unsubStore: (() => void) | null = null;
+  private onWindowResize: (() => void) | null = null;
 
   constructor() {
     super('hideout');
   }
 
   create(): void {
+    this.cameras.main.setBackgroundColor('#0e1a14');
     this.staticMap = buildHideoutStaticLayers();
     this.buildTilemap();
 
@@ -98,35 +136,19 @@ export class HideoutScene extends Phaser.Scene {
     this.gridOverlay = this.add.graphics().setDepth(50);
     this.drawMeadowOverlay();
 
+    // Day / Sunset / Warm-Night Atmosphere & Glow System
+    const worldW = HIDEOUT_WIDTH * TILE_SIZE;
+    const worldH = HIDEOUT_HEIGHT * TILE_SIZE;
+    this.atmosphereCtrl = new AtmosphereController(this, worldW, worldH, gameStore.state.atmosphere);
+
     // Dynamic buildings & paving container
     this.dynamicGroup = this.add.group();
     this.rebuildDynamicPlacements();
 
-    // Departure Pier glowing indicator
-    const pierX = DEPARTURE_PIER_TILE.x * TILE_SIZE + 8;
-    const pierY = DEPARTURE_PIER_TILE.y * TILE_SIZE + 8;
-    const pierBadge = this.add
-      .text(pierX, pierY - 20, '⛵ 出征：翠叶林湾', {
-        fontFamily: 'monospace',
-        fontSize: '8px',
-        color: '#fef08a',
-        backgroundColor: 'rgba(16,36,24,0.82)',
-        padding: { x: 3, y: 2 },
-      })
-      .setOrigin(0.5)
-      .setDepth(9500);
-    this.tweens.add({
-      targets: pierBadge,
-      y: pierY - 23,
-      duration: 900,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
-
-    // Player Trainer
+    // Player Trainer + grounded soft shadow
     const startX = HIDEOUT_SPAWN_TILE.x * TILE_SIZE + 8;
     const startY = HIDEOUT_SPAWN_TILE.y * TILE_SIZE + 8;
+    this.playerShadow = this.add.ellipse(startX, startY + 2, 11, 5, 0x07100c, 0.48).setDepth(startY - 1);
     this.player = this.add.sprite(startX, startY, 'trainer', 0).setOrigin(0.5, 0.78);
     this.player.play('trainer_idle_down');
 
@@ -138,16 +160,18 @@ export class HideoutScene extends Phaser.Scene {
     this.hoverGraphics = this.add.graphics().setDepth(9600);
     this.hoverGhost = this.add
       .sprite(0, 0, 'hideout_buildings', 0)
-      .setAlpha(0.65)
+      .setAlpha(0.68)
       .setVisible(false)
       .setDepth(9590);
 
-    // Camera
-    const worldW = HIDEOUT_WIDTH * TILE_SIZE;
-    const worldH = HIDEOUT_HEIGHT * TILE_SIZE;
+    // Camera with responsive portrait pull-back
     this.cameras.main.setBounds(0, 0, worldW, worldH);
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
     this.cameras.main.setRoundPixels(true);
+    this.applyResponsiveZoom();
+
+    this.onWindowResize = () => this.applyResponsiveZoom();
+    window.addEventListener('resize', this.onWindowResize);
 
     // Keyboard
     this.cursors = this.input.keyboard!.createCursorKeys();
@@ -179,10 +203,11 @@ export class HideoutScene extends Phaser.Scene {
       this.rebuildDynamicPlacements();
       this.refreshPartnerSpecies();
     });
-    this.unsubStore = gameStore.subscribe(() => {
+    this.unsubStore = gameStore.subscribe((st) => {
       if (!this.scene.isActive('hideout')) return;
+      this.atmosphereCtrl.applyMode(st.atmosphere);
       this.drawMeadowOverlay();
-      if (!gameStore.state.buildMode) {
+      if (!st.buildMode) {
         this.hoverGraphics.clear();
         this.hoverGhost.setVisible(false);
       } else if (this.hoverTile) {
@@ -194,9 +219,20 @@ export class HideoutScene extends Phaser.Scene {
       gameStore.bindHideoutRefresh(null);
       this.unsubStore?.();
       this.unsubStore = null;
+      if (this.onWindowResize) {
+        window.removeEventListener('resize', this.onWindowResize);
+        this.onWindowResize = null;
+      }
+      this.atmosphereCtrl.destroy();
+      worldLabelsBridge.clear();
     });
 
     gameStore.setInteractPrompt(null);
+  }
+
+  private applyResponsiveZoom(): void {
+    const zoom = computeResponsiveCameraZoom(window.innerWidth, window.innerHeight);
+    this.cameras.main.setZoom(zoom);
   }
 
   private buildTilemap(): void {
@@ -232,6 +268,7 @@ export class HideoutScene extends Phaser.Scene {
   private spawnPartnerSprite(x: number, y: number): void {
     const dexId = resolvePmdSpriteDexId(gameStore.state.partnerDexId);
     const sp = PMD_BY_DEX.get(dexId) ?? PMD_BY_DEX.get(25)!;
+    this.partnerShadow = this.add.ellipse(x, y + 2, 10, 4.5, 0x07100c, 0.42).setDepth(y - 1.5);
     this.partner = this.add
       .sprite(x, y, pmdSheetKey(sp.dexId), 0)
       .setScale(sp.displayScale)
@@ -256,19 +293,19 @@ export class HideoutScene extends Phaser.Scene {
     const rh = BUILDABLE_RECT.h * TILE_SIZE;
 
     if (gameStore.state.buildMode) {
-      this.gridOverlay.fillStyle(0x74c69d, 0.08);
+      this.gridOverlay.fillStyle(0xd9a84e, 0.08);
       this.gridOverlay.fillRect(rx, ry, rw, rh);
-      this.gridOverlay.lineStyle(1, 0xd8f3dc, 0.25);
+      this.gridOverlay.lineStyle(1, 0xfdf8ea, 0.22);
       for (let x = BUILDABLE_RECT.x; x <= BUILDABLE_RECT.x + BUILDABLE_RECT.w; x++) {
         this.gridOverlay.lineBetween(x * TILE_SIZE, ry, x * TILE_SIZE, ry + rh);
       }
       for (let y = BUILDABLE_RECT.y; y <= BUILDABLE_RECT.y + BUILDABLE_RECT.h; y++) {
         this.gridOverlay.lineBetween(rx, y * TILE_SIZE, rx + rw, y * TILE_SIZE);
       }
-      this.gridOverlay.lineStyle(1.5, 0x95d5b2, 0.85);
+      this.gridOverlay.lineStyle(1.5, 0xd9a84e, 0.85);
       this.gridOverlay.strokeRect(rx, ry, rw, rh);
     } else {
-      this.gridOverlay.lineStyle(1, 0xd8f3dc, 0.22);
+      this.gridOverlay.lineStyle(1, 0xfdf8ea, 0.14);
       this.gridOverlay.strokeRect(rx, ry, rw, rh);
     }
   }
@@ -279,13 +316,43 @@ export class HideoutScene extends Phaser.Scene {
     this.dynamicBlocked = Array.from({ length: HIDEOUT_HEIGHT }, () =>
       Array.from({ length: HIDEOUT_WIDTH }, () => false)
     );
+
+    const pierX = DEPARTURE_PIER_TILE.x * TILE_SIZE + 8;
+    const pierY = DEPARTURE_PIER_TILE.y * TILE_SIZE + 8;
+
     this.interactables = [
       {
         kind: 'depart',
         id: 'depart_raid',
         label: '出征翠叶林湾 (160×120 大地图)',
-        worldX: DEPARTURE_PIER_TILE.x * TILE_SIZE + 8,
-        worldY: DEPARTURE_PIER_TILE.y * TILE_SIZE + 8,
+        worldX: pierX,
+        worldY: pierY,
+      },
+    ];
+
+    this.staticLabelAnchors = [
+      {
+        id: 'depart_pier',
+        kind: 'beacon',
+        icon: '⛵',
+        text: '出征：翠叶林湾',
+        accentColor: '#facc15',
+        worldX: pierX,
+        worldY: pierY - 22,
+        priority: 95,
+      },
+    ];
+
+    const glowLights: GlowLightSpec[] = [
+      // Departure pier lantern glow
+      { x: pierX - 10, y: pierY - 8, radius: 56, color: 0xffd166, baseAlpha: 0.72 },
+      // Spawn stone plaza subtle warm ambiance
+      {
+        x: HIDEOUT_SPAWN_TILE.x * TILE_SIZE + 8,
+        y: HIDEOUT_SPAWN_TILE.y * TILE_SIZE + 4,
+        radius: 46,
+        color: 0xffd89b,
+        baseAlpha: 0.42,
       },
     ];
 
@@ -301,7 +368,7 @@ export class HideoutScene extends Phaser.Scene {
       this.dynamicGroup.add(spr);
     }
 
-    // 2. Render buildings, merchant stalls, and decorations
+    // 2. Render open-cutaway buildings, merchant stalls, and decorations
     for (const pl of hideout.placements) {
       const meta = HIDEOUT_CATALOG_BY_ID.get(pl.buildingId);
       if (!meta) continue;
@@ -310,26 +377,39 @@ export class HideoutScene extends Phaser.Scene {
       const bottomY = (pl.tileY + meta.heightTiles) * TILE_SIZE;
 
       if (meta.textureKey === 'hideout_buildings') {
+        // Soft ambient drop shadow beneath building footprint
+        const bShadow = this.add
+          .ellipse(cx, bottomY - 2, meta.widthTiles * TILE_SIZE + 4, 10, 0x060c09, 0.38)
+          .setDepth(bottomY - 4);
+        this.dynamicGroup.add(bShadow);
+
         const spr = this.add
           .sprite(cx, bottomY, meta.textureKey, meta.frameIndex)
           .setOrigin(0.5, 1)
           .setDepth(bottomY);
         this.dynamicGroup.add(spr);
 
-        // Building label plate
-        const tag = this.add
-          .text(cx, pl.tileY * TILE_SIZE - 2, meta.name, {
-            fontFamily: 'monospace',
-            fontSize: '7px',
-            color: '#f8fafc',
-            backgroundColor: 'rgba(15,23,42,0.72)',
-            padding: { x: 2, y: 1 },
-          })
-          .setOrigin(0.5, 1)
-          .setDepth(bottomY + 5);
-        this.dynamicGroup.add(tag);
+        // Register crisp DOM nameplate (replaces blurry Phaser canvas text!)
+        this.staticLabelAnchors.push({
+          id: `b_${pl.buildingId}_${pl.tileX}_${pl.tileY}`,
+          kind: meta.category === 'merchant' ? 'npc' : 'building',
+          text: meta.name,
+          accentColor: meta.accentColor,
+          worldX: cx,
+          worldY: pl.tileY * TILE_SIZE - 4,
+          priority: meta.category === 'facility' ? 80 : 72,
+        });
+
+        // Warm interior & doorway lantern glow (extra warm orange forge glow for workshop!)
+        if (pl.buildingId === 'workshop') {
+          glowLights.push({ x: cx - 10, y: bottomY - 26, radius: 64, color: 0xff9233, baseAlpha: 0.85, pulseSpeed: 0.005 });
+          glowLights.push({ x: cx + 10, y: bottomY - 6, radius: 44, color: 0xffcf70, baseAlpha: 0.55 });
+        } else if (pl.buildingId === 'pokemon_center') {
+          glowLights.push({ x: cx, y: bottomY - 18, radius: 60, color: 0xffe0a3, baseAlpha: 0.72 });
+        } else {
+          glowLights.push({ x: cx, y: bottomY - 14, radius: 50, color: 0xffd27d, baseAlpha: 0.6 });
+        }
       } else if (pl.buildingId.startsWith('statue_')) {
-        // 16x32 statue (top + bottom frames)
         const topSpr = this.add
           .sprite(cx, bottomY - 16, meta.textureKey, meta.frameIndex)
           .setOrigin(0.5, 1)
@@ -340,12 +420,25 @@ export class HideoutScene extends Phaser.Scene {
           .setDepth(bottomY);
         this.dynamicGroup.add(topSpr);
         this.dynamicGroup.add(botSpr);
+        glowLights.push({
+          x: cx,
+          y: bottomY - 16,
+          radius: 42,
+          color: Phaser.Display.Color.HexStringToColor(meta.accentColor).color,
+          baseAlpha: 0.62,
+        });
       } else {
         const spr = this.add
           .sprite(cx, bottomY, meta.textureKey, meta.frameIndex)
           .setOrigin(0.5, 1)
           .setDepth(bottomY);
         this.dynamicGroup.add(spr);
+
+        if (pl.buildingId === 'decor_campfire') {
+          glowLights.push({ x: cx, y: bottomY - 8, radius: 74, color: 0xff9838, baseAlpha: 0.92, pulseSpeed: 0.0065 });
+        } else if (pl.buildingId === 'decor_lamp') {
+          glowLights.push({ x: cx, y: bottomY - 12, radius: 58, color: 0xffdf80, baseAlpha: 0.82, pulseSpeed: 0.0032 });
+        }
       }
 
       // Mark collision tiles
@@ -367,17 +460,19 @@ export class HideoutScene extends Phaser.Scene {
         const doorY = (pl.tileY + meta.doorOffsetY) * TILE_SIZE + 4;
 
         if (meta.npcSpriteKey) {
+          const npcShadow = this.add.ellipse(doorX, doorY - 2, 10, 4.5, 0x07100c, 0.42).setDepth(doorY - 1);
           const npc = this.add
             .sprite(doorX, doorY - 4, meta.npcSpriteKey, 0)
             .setOrigin(0.5, 0.8)
             .setDepth(doorY);
           npc.play(`${meta.npcSpriteKey}_idle`);
+          this.dynamicGroup.add(npcShadow);
           this.dynamicGroup.add(npc);
         }
 
-        // Subtle glowing door mat indicator
+        // Subtle warm doorway marker
         const mat = this.add
-          .circle(doorX, doorY + 4, 4, Phaser.Display.Color.HexStringToColor(meta.accentColor).color, 0.45)
+          .ellipse(doorX, doorY + 4, 12, 6, Phaser.Display.Color.HexStringToColor(meta.accentColor).color, 0.36)
           .setDepth(25);
         this.dynamicGroup.add(mat);
 
@@ -399,35 +494,28 @@ export class HideoutScene extends Phaser.Scene {
             const pmdMeta = PMD_BY_DEX.get(pmdDex) ?? PMD_BY_DEX.get(25)!;
             const homeX = doorX + (idx - (workers.length - 1) / 2) * 20;
             const homeY = doorY + 12 + (idx % 2) * 6;
+            const shadow = this.add.ellipse(homeX, homeY + 2, 10, 4.5, 0x07100c, 0.42).setDepth(homeY - 1);
             const spr = this.add
               .sprite(homeX, homeY, pmdSheetKey(pmdMeta.dexId), 0)
               .setScale(pmdMeta.displayScale)
               .setOrigin(0.5, 0.72)
               .setDepth(homeY);
             spr.play(pmdAnimKey(pmdMeta.dexId, 'down'));
+            this.dynamicGroup.add(shadow);
             this.dynamicGroup.add(spr);
 
             const spName = mon.nickname || getSpeciesSafe(mon.dexId).cnName;
-            const bubble = this.add
-              .text(homeX, homeY - 16, `${badge.bubble} ${spName}`, {
-                fontFamily: 'monospace',
-                fontSize: '7px',
-                color: '#fef08a',
-                backgroundColor: 'rgba(15,23,42,0.78)',
-                padding: { x: 2, y: 1 },
-              })
-              .setOrigin(0.5, 1)
-              .setDepth(homeY + 8);
-            this.dynamicGroup.add(bubble);
-
             this.campWorkers.push({
+              id: `w_${fid}_${mon.instanceId}`,
               facilityId: fid,
               dexId: mon.dexId,
               pmdDexId: pmdMeta.dexId,
+              displayName: spName,
+              statusText: `${badge.bubble} · ${spName}`,
               homeX,
               homeY,
               sprite: spr,
-              bubble,
+              shadow,
               vx: 0,
               vy: 0,
               timer: 600 + idx * 500,
@@ -436,6 +524,8 @@ export class HideoutScene extends Phaser.Scene {
         }
       }
     }
+
+    this.atmosphereCtrl.setLights(glowLights);
   }
 
   private updateCampWorkers(delta: number): void {
@@ -456,7 +546,7 @@ export class HideoutScene extends Phaser.Scene {
       if (Math.abs(w.vx) > 0.1 || Math.abs(w.vy) > 0.1) {
         const nx = w.sprite.x + w.vx * (delta / 1000);
         const ny = w.sprite.y + w.vy * (delta / 1000);
-        if (Phaser.Math.Distance.Between(nx, ny, w.homeX, w.homeY) < 22 && !this.isBlockedWorld(nx, ny)) {
+        if (Phaser.Math.Distance.Between(nx, ny, w.homeX, w.homeY) < 24 && !this.isBlockedWorld(nx, ny)) {
           w.sprite.x = nx;
           w.sprite.y = ny;
           w.sprite.play(pmdAnimKey(w.pmdDexId, vectorToPmdDirection(w.vx, w.vy)), true);
@@ -466,9 +556,76 @@ export class HideoutScene extends Phaser.Scene {
         }
       }
       w.sprite.setDepth(w.sprite.y);
-      const bob = Math.sin(this.time.now * 0.004 + w.homeX) * 1.4;
-      w.bubble.setPosition(w.sprite.x, w.sprite.y - 16 + bob).setDepth(w.sprite.y + 8);
+      w.shadow.setPosition(w.sprite.x, w.sprite.y + 2).setDepth(w.sprite.y - 1);
     }
+  }
+
+  private publishWorldLabels(time: number): void {
+    const proj = buildCameraProjection(this);
+    if (!proj) return;
+
+    const labels: WorldLabelItem[] = [];
+
+    // 1. Building, merchant, and departure pier nameplates
+    for (const a of this.staticLabelAnchors) {
+      const bob = a.kind === 'beacon' ? Math.sin(time * 0.004) * 2.5 : 0;
+      labels.push({
+        id: a.id,
+        kind: a.kind,
+        text: a.text,
+        icon: a.icon,
+        accentColor: a.accentColor,
+        worldX: a.worldX,
+        worldY: a.worldY + bob,
+        priority: a.priority,
+      });
+    }
+
+    // 2. Camp workers status pills (pokecamps.com dark slate-blue crisp badge)
+    for (const w of this.campWorkers) {
+      const bob = Math.sin(time * 0.004 + w.homeX) * 1.4;
+      labels.push({
+        id: w.id,
+        kind: 'worker',
+        text: w.statusText,
+        worldX: w.sprite.x,
+        worldY: w.sprite.y - 15 + bob,
+        priority: 86,
+      });
+    }
+
+    // 3. Partner Pokémon status badge & periodic pokecamps.com cream speech bubble!
+    if (this.partner) {
+      const lead = gameStore.state.save.payload.party[0];
+      const leadName = lead ? (lead.nickname || getSpeciesSafe(lead.dexId).cnName) : '皮卡丘';
+      const cycle = Math.floor(time / 6500);
+      const phaseInCycle = (time % 6500) / 6500;
+      if (phaseInCycle < 0.58) {
+        const line =
+          cycle % 2 === 0
+            ? `哟，${leadName}，精神满满呢！`
+            : CAMP_SPEECH_LINES[cycle % CAMP_SPEECH_LINES.length]!;
+        labels.push({
+          id: 'partner_speech',
+          kind: 'speech',
+          text: line,
+          worldX: this.partner.x,
+          worldY: this.partner.y - 20,
+          priority: 100,
+        });
+      } else {
+        labels.push({
+          id: 'partner_mood',
+          kind: 'worker',
+          text: `♥ 休闲中 · ${leadName}`,
+          worldX: this.partner.x,
+          worldY: this.partner.y - 15,
+          priority: 92,
+        });
+      }
+    }
+
+    worldLabelsBridge.publish(labels, proj);
   }
 
   private updateHoverFromPointer(p: Phaser.Input.Pointer): void {
@@ -561,7 +718,6 @@ export class HideoutScene extends Phaser.Scene {
         gameStore.showToast('此处不可放置（超出可建造区或与其他建筑重叠）');
         return;
       }
-      // Remove old and place at new
       const hideout = st.save.payload.hideout;
       hideout.placements = hideout.placements.filter(
         (p) => !(p.buildingId === src.buildingId && p.tileX === src.tileX && p.tileY === src.tileY)
@@ -575,7 +731,7 @@ export class HideoutScene extends Phaser.Scene {
     // Place tool
     const targetId = st.selectedBuildingId;
     if (!canPlaceHideoutItem(st.save.payload.hideout, targetId, tx, ty)) {
-      gameStore.showToast('此处不可放置（请在绿色可建造草地区域内选择空位）');
+      gameStore.showToast('此处不可放置（请在可建造草地区域内选择空位）');
       return;
     }
     gameStore.placeHideoutItem({ buildingId: targetId, tileX: tx, tileY: ty, level: 1 });
@@ -590,7 +746,7 @@ export class HideoutScene extends Phaser.Scene {
     return Boolean(this.staticMap.blocked[ty]![tx] || this.dynamicBlocked[ty]?.[tx]);
   }
 
-  update(_time: number, delta: number): void {
+  update(time: number, delta: number): void {
     // Animate east lake water at ~2.5Hz
     this.waterTimer += delta;
     if (this.waterTimer >= 400) {
@@ -606,6 +762,9 @@ export class HideoutScene extends Phaser.Scene {
       }
     }
 
+    // Update Day / Sunset / Warm-Night atmosphere glows & fireflies
+    this.atmosphereCtrl.update(time, delta);
+
     // Global hotkeys
     if (Phaser.Input.Keyboard.JustDown(this.keys.B)) {
       gameStore.toggleBuildMode();
@@ -616,6 +775,9 @@ export class HideoutScene extends Phaser.Scene {
 
     // Always animate Palworld camp workers around their facilities
     this.updateCampWorkers(delta);
+
+    // Publish crisp Retina DOM world labels every frame
+    this.publishWorldLabels(time);
 
     // Pause movement when modal open
     if (gameStore.state.activeFacilityModal || gameStore.state.bagModalOpen || gameStore.state.settingsOpen) {
@@ -674,7 +836,9 @@ export class HideoutScene extends Phaser.Scene {
       this.player.play(`trainer_idle_${this.playerDir}`, true);
     }
 
+    this.playerShadow.setPosition(this.player.x, this.player.y + 2).setDepth(this.player.y - 1);
     this.player.setDepth(this.player.y);
+    this.partnerShadow.setPosition(this.partner.x, this.partner.y + 2).setDepth(this.partner.y - 1.5);
     this.partner.setDepth(this.partner.y - 0.5);
 
     // Check nearby interactables
@@ -699,7 +863,7 @@ export class HideoutScene extends Phaser.Scene {
 
     if (interactPressed && this.nearestInteractable && !gameStore.state.buildMode) {
       if (this.nearestInteractable.kind === 'depart') {
-        gameStore.enterScene('raid');
+        gameStore.launchRaid();
       } else {
         gameStore.openFacilityModal(this.nearestInteractable.id as HideoutFacilityId | HideoutMerchantId);
       }

@@ -1,4 +1,12 @@
 import {
+  ATMOSPHERE_META,
+  loadSavedAtmosphere,
+  nextAtmosphereMode,
+  saveAtmosphere,
+  type AtmosphereMode,
+} from '../visuals/atmosphereConfig';
+import { sfx } from '../audio/sfx';
+import {
   BOSS_KEY_ALIASES,
   BOSS_KEY_REQUIREMENTS,
   ENGAGE_RADIUS_PX,
@@ -173,6 +181,8 @@ export interface UIStateSnapshot {
   fullMapOpen: boolean;
   bagModalOpen: boolean;
   settingsOpen: boolean;
+  atmosphere: AtmosphereMode;
+  sfxEnabled: boolean;
   // Raid HUD
   raidHud: RaidHudState;
 }
@@ -376,6 +386,8 @@ class GameStore {
       fullMapOpen: false,
       bagModalOpen: false,
       settingsOpen: false,
+      atmosphere: loadSavedAtmosphere(),
+      sfxEnabled: sfx.isEnabled(),
       raidHud: {
         zoneName: '海岸湾码头',
         exploredZones: ['coast_bay'],
@@ -868,9 +880,149 @@ class GameStore {
     this.emit();
     if (!silent) {
       const label = to === 'stash' ? '藏身处仓库' : to === 'bag' ? '出征背包' : '安全口袋';
+      sfx.playBagTransfer();
       this.showToast(`已转移 ${def.name} ×${quantity} → ${label}`);
     }
     return true;
+  }
+
+  public setAtmosphere(mode: AtmosphereMode): void {
+    saveAtmosphere(mode);
+    this.state.atmosphere = mode;
+    sfx.playAtmosphereSwitch();
+    this.emit();
+    const m = ATMOSPHERE_META[mode];
+    this.showToast(`营地光影已切换：${m.icon} ${m.label}`);
+  }
+
+  public cycleAtmosphere(): void {
+    this.setAtmosphere(nextAtmosphereMode(this.state.atmosphere));
+  }
+
+  public setSfxEnabled(enabled: boolean): void {
+    sfx.setEnabled(enabled);
+    this.state.sfxEnabled = enabled;
+    this.emit();
+    this.showToast(enabled ? '🔊 复古音效已开启' : '🔇 复古音效已静音');
+  }
+
+  public useInventoryItem(
+    location: 'stash' | 'bag' | 'safePocket',
+    itemId: string,
+    partyIndex = 0,
+  ): boolean {
+    const def = getItemDefSafe(itemId);
+    const list =
+      location === 'stash'
+        ? this.state.save.payload.stash
+        : location === 'bag'
+          ? this.state.bagItems
+          : this.state.safePocketItems;
+
+    if (countItemInPlacements(list, def.itemId) <= 0) {
+      this.showToast('物品数量不足');
+      return false;
+    }
+
+    const party = this.state.save.payload.party;
+    const target = party[partyIndex] ?? party[0];
+    if (!target) {
+      this.showToast('当前出战队伍为空');
+      return false;
+    }
+
+    const spName = target.nickname || getSpeciesSafe(target.dexId).cnName;
+
+    // Revive shard for fainted pokemon
+    if (def.itemId === 'revive_shard') {
+      const fainted = party.find((m) => m.currentHp <= 0);
+      if (!fainted) {
+        this.showToast('队伍中没有濒死的宝可梦');
+        return false;
+      }
+      fainted.currentHp = Math.max(1, Math.floor(fainted.maxHp * 0.5));
+      fainted.statusCondition = 'none';
+      this.consumeOneFromList(list, def.itemId);
+      sfx.playCrateOpen();
+      this.persistAll();
+      this.emit();
+      this.showToast(`使用【${def.name}】复活了 ${fainted.nickname || getSpeciesSafe(fainted.dexId).cnName}！`);
+      return true;
+    }
+
+    // Healing / status cure items
+    if (def.healAmount || def.curesStatus) {
+      const needsHeal = Boolean(def.healAmount) && target.currentHp < target.maxHp && target.currentHp > 0;
+      const needsCure =
+        Boolean(def.curesStatus) &&
+        target.statusCondition !== 'none' &&
+        (def.curesStatus === 'all' || target.statusCondition === def.curesStatus);
+
+      if (!needsHeal && !needsCure) {
+        this.showToast(`${spName} 当前状态良好，无需使用【${def.name}】`);
+        return false;
+      }
+
+      if (def.healAmount && target.currentHp > 0) {
+        target.currentHp = Math.min(target.maxHp, target.currentHp + def.healAmount);
+      }
+      if (needsCure) {
+        target.statusCondition = 'none';
+      }
+      this.consumeOneFromList(list, def.itemId);
+      sfx.playBagTransfer();
+      this.persistAll();
+      this.emit();
+      this.showToast(`对 ${spName} 使用了【${def.name}】（HP ${target.currentHp}/${target.maxHp}）`);
+      return true;
+    }
+
+    this.showToast(`【${def.name}】无法在背包中直接使用`);
+    return false;
+  }
+
+  public discardInventoryItem(
+    location: 'stash' | 'bag' | 'safePocket',
+    itemId: string,
+    quantity = 1,
+  ): boolean {
+    if (quantity <= 0) return false;
+    const def = getItemDefSafe(itemId);
+    const list =
+      location === 'stash'
+        ? this.state.save.payload.stash
+        : location === 'bag'
+          ? this.state.bagItems
+          : this.state.safePocketItems;
+
+    const avail = countItemInPlacements(list, def.itemId);
+    if (avail < quantity) return false;
+
+    let rem = quantity;
+    for (let i = list.length - 1; i >= 0 && rem > 0; i--) {
+      const slot = list[i]!;
+      if (slot.itemId !== def.itemId) continue;
+      const take = Math.min(slot.quantity, rem);
+      slot.quantity -= take;
+      rem -= take;
+      if (slot.quantity <= 0) list.splice(i, 1);
+    }
+
+    sfx.playUiClick();
+    this.persistAll();
+    this.emit();
+    this.showToast(`已丢弃 ${def.name} ×${quantity}`);
+    return true;
+  }
+
+  private consumeOneFromList(list: GridItemPlacement[], itemId: string): void {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const slot = list[i]!;
+      if (slot.itemId !== itemId) continue;
+      slot.quantity -= 1;
+      if (slot.quantity <= 0) list.splice(i, 1);
+      return;
+    }
   }
 
   public trainPartyPokemon(instanceId: string, statKey: StatKey): boolean {

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CUIYE_LEAF_BAY } from '../core/types';
 import { triggerVirtualInteract, virtualInput } from '../game/controls/inputState';
-import { getItemDefSafe, getSpeciesSafe } from '../game/state/coreAdapter';
+import { sfx } from '../game/audio/sfx';
+import { ATMOSPHERE_META } from '../game/visuals/atmosphereConfig';
 import { gameStore, type UIStateSnapshot } from '../game/state/gameStore';
 import { HIDEOUT_CATALOG, type BuildTabId } from '../game/state/hideoutCatalog';
 import { BattleOverlay } from './BattleOverlay';
 import { FacilityOrMerchantModal, SettingsModal } from './HideoutModals';
+import { InventoryModal } from './InventoryModal';
+import { WorldLabelsOverlay } from './WorldLabelsOverlay';
 
 function VirtualJoystick() {
   const zoneRef = useRef<HTMLDivElement>(null);
@@ -84,47 +87,43 @@ export function App() {
     st.bagModalOpen ||
     st.settingsOpen;
 
+  const atmo = ATMOSPHERE_META[st.atmosphere];
+
   return (
     <>
-      {/* Top HUD */}
+      {/* Crisp Retina DOM World Labels Layer (zero blurry canvas text!) */}
+      <WorldLabelsOverlay hidden={anyModalOpen} />
+
+      {/* Streamlined Top HUD (no duplicate Build/Bag buttons) */}
       <div class="hud-top">
         <div class="hud-pill">
           <span class="hud-title">
             {isHideout ? '🏠 藏身处营地' : `🌿 翠叶林湾 · ${st.raidHud.zoneName}`}
           </span>
           {isHideout ? (
-            <span class="hud-stat">💰 {st.credits} G · 图鉴 {st.save.payload.pokedexCaught.length}</span>
+            <span class="hud-stat">
+              💰 {st.credits} G · 图鉴 {st.save.payload.pokedexCaught.length}
+            </span>
           ) : (
             <span class="hud-stat">
               积分 {st.raidHud.raidScore} · 搜刮 {st.raidHud.lootCount} · 收服 {st.raidHud.capturedCount}
             </span>
           )}
-          {isHideout ? (
-            <>
-              <button
-                class={`hud-btn ${st.buildMode ? 'active' : ''}`}
-                onClick={() => gameStore.toggleBuildMode()}
-              >
-                {st.buildMode ? '退出建造' : '🔨 建造'}
-              </button>
-              <button class="hud-btn primary" onClick={() => gameStore.launchRaid()}>
-                ⛵ 出征
-              </button>
-            </>
-          ) : (
-            <>
-              <button class="hud-btn" onClick={() => gameStore.toggleFullMap(true)}>
-                🗺️ 地图
-              </button>
-              <button class="hud-btn" onClick={() => gameStore.returnToHideout(false)}>
-                🏠 回营
-              </button>
-            </>
-          )}
-          <button class="hud-btn" onClick={() => gameStore.toggleBagModal(true)}>
-            🎒 背包
+          <button
+            class="hud-btn atmo-btn"
+            onClick={() => gameStore.cycleAtmosphere()}
+            title={`切换昼夜光影氛围（当前：${atmo.label}）`}
+          >
+            {atmo.icon} <span class="atmo-label">{atmo.label}</span>
           </button>
-          <button class="hud-btn" onClick={() => gameStore.toggleSettings(true)} title="存档导出/导入与设置">
+          <button
+            class="hud-btn icon-only"
+            onClick={() => {
+              sfx.playUiClick();
+              gameStore.toggleSettings(true);
+            }}
+            title="音效与存档设置"
+          >
             ⚙️
           </button>
         </div>
@@ -230,6 +229,15 @@ export function App() {
               >
                 拆除
               </button>
+              <button
+                class="hud-btn primary"
+                onClick={() => {
+                  sfx.playUiClick();
+                  gameStore.toggleBuildMode(false);
+                }}
+              >
+                完成
+              </button>
             </div>
           </div>
           <div class="build-items-row">
@@ -249,26 +257,72 @@ export function App() {
         </div>
       )}
 
-      {/* Mobile Touch Controls */}
+      {/* Unified Bottom-Left Joystick & Bottom-Right Thumb Action Pad */}
       {!st.buildMode && !anyModalOpen && (
         <>
           <VirtualJoystick />
           <div class="touch-action-pad">
             <div class="touch-row">
               {isHideout ? (
-                <button class="touch-circle" onClick={() => gameStore.toggleBuildMode(true)}>
-                  建造
-                </button>
+                <>
+                  <button
+                    class="touch-circle"
+                    onClick={() => {
+                      sfx.playUiClick();
+                      gameStore.toggleBuildMode(true);
+                    }}
+                  >
+                    建造
+                  </button>
+                  <button
+                    class="touch-circle accent"
+                    onClick={() => {
+                      sfx.playUiClick();
+                      gameStore.launchRaid();
+                    }}
+                  >
+                    出征
+                  </button>
+                </>
               ) : (
-                <button class="touch-circle" onClick={() => gameStore.toggleFullMap(true)}>
-                  地图
-                </button>
+                <>
+                  <button
+                    class="touch-circle"
+                    onClick={() => {
+                      sfx.playUiClick();
+                      gameStore.toggleFullMap(true);
+                    }}
+                  >
+                    地图
+                  </button>
+                  <button
+                    class="touch-circle"
+                    onClick={() => {
+                      sfx.playUiClick();
+                      gameStore.returnToHideout(false);
+                    }}
+                  >
+                    回营
+                  </button>
+                </>
               )}
-              <button class="touch-circle" onClick={() => gameStore.toggleBagModal(true)}>
+              <button
+                class="touch-circle"
+                onClick={() => {
+                  sfx.playUiClick();
+                  gameStore.toggleBagModal(true);
+                }}
+              >
                 背包
               </button>
             </div>
-            <button class="touch-circle primary" onClick={() => triggerVirtualInteract()}>
+            <button
+              class="touch-circle primary"
+              onClick={() => {
+                sfx.playUiClick();
+                triggerVirtualInteract();
+              }}
+            >
               交互
             </button>
           </div>
@@ -323,71 +377,8 @@ export function App() {
         </div>
       )}
 
-      {/* Bag & Party Quick Modal */}
-      {st.bagModalOpen && (
-        <div class="modal-backdrop" onClick={() => gameStore.toggleBagModal(false)}>
-          <div class="modal-card wide" onClick={(e) => e.stopPropagation()}>
-            <div class="modal-head">
-              <h3>🎒 出征背包、安全口袋与队伍状态</h3>
-              <button class="btn-close" onClick={() => gameStore.toggleBagModal(false)}>
-                ✕
-              </button>
-            </div>
-            <div class="modal-body section-stack">
-              <h4>当前出战队伍 ({st.save.payload.party.length}/6)</h4>
-              <div class="party-list">
-                {st.save.payload.party.map((m) => {
-                  const sp = getSpeciesSafe(m.dexId);
-                  return (
-                    <div key={m.instanceId} class="row-item">
-                      <strong>
-                        {m.nickname || sp.cnName} Lv.{m.level}
-                      </strong>
-                      <span>
-                        HP {m.currentHp}/{m.maxHp}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <h4>🔒 安全口袋（全灭保底带回 · {st.safePocketItems.length} 种）</h4>
-              {st.safePocketItems.length === 0 ? (
-                <div class="empty-tip">安全口袋为空（可在藏身处储物柜放入神兽房卡等重要物资）</div>
-              ) : (
-                <div class="items-scroll">
-                  {st.safePocketItems.map((it) => {
-                    const def = getItemDefSafe(it.itemId);
-                    return (
-                      <div key={it.uid} class="row-item">
-                        <span>{def.name} ×{it.quantity}</span>
-                        <span class="sub-muted">积分 {def.score * it.quantity}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <h4>🎒 普通背包（全灭会掉落 · {st.bagItems.length} 种）</h4>
-              {st.bagItems.length === 0 ? (
-                <div class="empty-tip">背包为空</div>
-              ) : (
-                <div class="items-scroll">
-                  {st.bagItems.map((it) => {
-                    const def = getItemDefSafe(it.itemId);
-                    return (
-                      <div key={it.uid} class="row-item">
-                        <span>{def.name} ×{it.quantity}</span>
-                        <span class="sub-muted">积分 {def.score * it.quantity}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* True Extraction Grid Backpack & Stash Modal */}
+      <InventoryModal st={st} />
 
       {/* Full Map Modal */}
       {st.fullMapOpen && st.raidHud.minimapDataUrl && (

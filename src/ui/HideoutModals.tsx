@@ -554,6 +554,18 @@ export function SettingsModal({ st }: { st: UIStateSnapshot }) {
           </button>
         </div>
         <div class="modal-body section-stack">
+          <div class="row-item">
+            <div>
+              <strong>🔊 复古音效开关</strong>
+              <div class="sub-muted">踩高草沙沙声、跳崖、开补给箱、遇敌与界面点击音效</div>
+            </div>
+            <button
+              class={`hud-btn ${st.sfxEnabled ? 'active' : ''}`}
+              onClick={() => gameStore.setSfxEnabled(!st.sfxEnabled)}
+            >
+              {st.sfxEnabled ? '🔊 已开启' : '🔇 已静音'}
+            </button>
+          </div>
           <div class="action-row">
             <button class="btn-primary" onClick={handleCopyExport}>
               📤 导出存档 JSON

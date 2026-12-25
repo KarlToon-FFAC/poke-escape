@@ -22,6 +22,17 @@ import {
   type ShortcutNode,
 } from './maps/raidMapGenerator';
 import { gameStore } from './state/gameStore';
+import { sfx } from './audio/sfx';
+import {
+  AtmosphereController,
+  computeResponsiveCameraZoom,
+  type GlowLightSpec,
+} from './visuals/atmosphere';
+import {
+  buildCameraProjection,
+  worldLabelsBridge,
+  type WorldLabelItem,
+} from './worldLabels';
 import {
   getItemDefSafe,
   rollLootCrateDrops,
@@ -41,7 +52,6 @@ interface ActivePatrolEntity {
   homeX: number;
   homeY: number;
   sprite: Phaser.GameObjects.Sprite;
-  label?: Phaser.GameObjects.Text;
   vx: number;
   vy: number;
   aiTimer: number;
@@ -61,6 +71,11 @@ export class RaidScene extends Phaser.Scene {
   private grassFgOverlay!: Phaser.GameObjects.Sprite;
   private grassSwayFrame = 0;
   private grassSwayTimer = 0;
+  private lastGrassTileX = -1;
+  private lastGrassTileY = -1;
+  private atmosphereCtrl!: AtmosphereController;
+  private unsubStore: (() => void) | null = null;
+  private onWindowResize: (() => void) | null = null;
 
   // Ledge jump / shortcut glide state
   private hopping = false;
@@ -108,12 +123,14 @@ export class RaidScene extends Phaser.Scene {
     this.extractElapsedMs = 0;
     this.encounterCooldownMs = 0;
     this.tallGrassStepMs = 0;
+    this.lastGrassTileX = -1;
+    this.lastGrassTileY = -1;
+    this.cameras.main.setBackgroundColor('#0e1a14');
     gameStore.bindRaidEntityDefeated((entityId) => {
       const ent = this.entities.find((e) => e.id === entityId);
       if (ent) {
         ent.defeated = true;
         ent.sprite.setVisible(false);
-        ent.label?.setVisible(false);
       }
       this.encounterCooldownMs = 1800;
     });
@@ -140,48 +157,56 @@ export class RaidScene extends Phaser.Scene {
       .setOrigin(0.5, 0.5)
       .setVisible(false);
 
-    // Extraction beacon labels & channel ring
-    for (const ep of this.mapData.extractionPoints) {
-      const ex = (ep.x + 1) * TILE_SIZE;
-      const ey = (ep.y + 1) * TILE_SIZE;
-      this.add
-        .text(ex, ey - 18, `🚁 撤离点：${ep.name}`, {
-          fontFamily: 'monospace',
-          fontSize: '7px',
-          color: '#a7f3d0',
-          backgroundColor: 'rgba(10,28,20,0.78)',
-          padding: { x: 2, y: 1 },
-        })
-        .setOrigin(0.5)
-        .setDepth(9200);
-    }
+    // Extraction channel ring (labels rendered crisply in Retina DOM WorldLabelsOverlay)
     this.extractRing = this.add.graphics().setDepth(9300);
-
-    // Shortcut labels
-    for (const sc of this.mapData.shortcuts) {
-      const lx = sc.fromTile.x * TILE_SIZE + 8;
-      const ly = sc.fromTile.y * TILE_SIZE - 16;
-      this.add
-        .text(lx, ly, sc.kind === 'surf' ? '🌊 冲浪捷径' : '🪽 飞行捷径', {
-          fontFamily: 'monospace',
-          fontSize: '7px',
-          color: '#e0f2fe',
-          backgroundColor: 'rgba(12,34,54,0.76)',
-          padding: { x: 2, y: 1 },
-        })
-        .setOrigin(0.5)
-        .setDepth(9200);
-    }
 
     // Spawn PMD patrolling wild Pokemon & 2 randomized Legendary Bosses
     this.spawnPatrolAndBossEntities();
 
-    // Camera with viewport culling over 160x120 world
+    // Camera with viewport culling over 160x120 world + responsive portrait pull-back
     const worldW = this.mapData.width * TILE_SIZE;
     const worldH = this.mapData.height * TILE_SIZE;
     this.cameras.main.setBounds(0, 0, worldW, worldH);
     this.cameras.main.startFollow(this.player, true, 0.16, 0.16);
     this.cameras.main.setRoundPixels(true);
+    this.cameras.main.setZoom(computeResponsiveCameraZoom(window.innerWidth, window.innerHeight));
+
+    this.onWindowResize = () => {
+      this.cameras.main.setZoom(computeResponsiveCameraZoom(window.innerWidth, window.innerHeight));
+    };
+    window.addEventListener('resize', this.onWindowResize);
+
+    // Day / Sunset / Warm-Night Atmosphere & Elemental Altar/Beacon Glows
+    this.atmosphereCtrl = new AtmosphereController(this, worldW, worldH, gameStore.state.atmosphere);
+    const raidLights: GlowLightSpec[] = [];
+    for (const ep of this.mapData.extractionPoints) {
+      raidLights.push({
+        x: (ep.x + 1) * TILE_SIZE,
+        y: (ep.y + 1) * TILE_SIZE,
+        radius: 68,
+        color: 0x34d399,
+        baseAlpha: 0.78,
+        pulseSpeed: 0.0038,
+      });
+    }
+    for (const b of this.mapData.bossSpawns) {
+      const bColor =
+        b.dexId === 144 ? 0x38bdf8 : b.dexId === 145 ? 0xfacc15 : b.dexId === 146 ? 0xfb923c : 0xc084fc;
+      raidLights.push({
+        x: (b.x + 1) * TILE_SIZE,
+        y: (b.y + 0.5) * TILE_SIZE,
+        radius: 82,
+        color: bColor,
+        baseAlpha: 0.85,
+        pulseSpeed: 0.0042,
+      });
+    }
+    this.atmosphereCtrl.setLights(raidLights);
+
+    this.unsubStore = gameStore.subscribe((st) => {
+      if (!this.scene.isActive('raid')) return;
+      this.atmosphereCtrl.applyMode(st.atmosphere);
+    });
 
     // Keyboard
     this.cursors = this.input.keyboard!.createCursorKeys();
@@ -198,6 +223,14 @@ export class RaidScene extends Phaser.Scene {
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       gameStore.setInteractPrompt(null);
+      this.unsubStore?.();
+      this.unsubStore = null;
+      if (this.onWindowResize) {
+        window.removeEventListener('resize', this.onWindowResize);
+        this.onWindowResize = null;
+      }
+      this.atmosphereCtrl.destroy();
+      worldLabelsBridge.clear();
     });
 
     const initialZone = getZoneAtTile(this.mapData.spawnTile.x, this.mapData.spawnTile.y);
@@ -311,18 +344,7 @@ export class RaidScene extends Phaser.Scene {
         .setDepth(wy);
       sprite.play(pmdAnimKey(sp.dexId, 'down'));
 
-      const label = p.isElite
-        ? this.add
-            .text(wx, wy - 18, `★ ${sp.cnName} Lv.${p.level}`, {
-              fontFamily: 'monospace',
-              fontSize: '7px',
-              color: '#fde047',
-              backgroundColor: 'rgba(15,23,42,0.72)',
-              padding: { x: 2, y: 1 },
-            })
-            .setOrigin(0.5)
-            .setDepth(wy + 5)
-        : undefined;
+
 
       this.entities.push({
         id: p.spawnId,
@@ -335,7 +357,6 @@ export class RaidScene extends Phaser.Scene {
         homeX: wx,
         homeY: wy,
         sprite,
-        label,
         vx: 0,
         vy: 0,
         aiTimer: Math.random() * 2000,
@@ -355,16 +376,7 @@ export class RaidScene extends Phaser.Scene {
         .setDepth(wy);
       sprite.play(pmdAnimKey(sp.dexId, 'down'));
 
-      const label = this.add
-        .text(wx, wy - 24, `🔒 神兽 ${sp.cnName} · 需封印钥/房卡`, {
-          fontFamily: 'monospace',
-          fontSize: '7px',
-          color: '#fca5a5',
-          backgroundColor: 'rgba(30,10,18,0.84)',
-          padding: { x: 3, y: 1 },
-        })
-        .setOrigin(0.5)
-        .setDepth(9250);
+
 
       this.entities.push({
         id: b.bossId,
@@ -379,7 +391,6 @@ export class RaidScene extends Phaser.Scene {
         homeX: wx,
         homeY: wy,
         sprite,
-        label,
         vx: 0,
         vy: 0,
         aiTimer: 0,
@@ -410,6 +421,7 @@ export class RaidScene extends Phaser.Scene {
   }
 
   private startHop(toX: number, toY: number, height = 14, durationMs = 340): void {
+    sfx.playLedgeHop();
     this.hopping = true;
     this.hopElapsed = 0;
     this.hopDuration = durationMs;
@@ -461,6 +473,7 @@ export class RaidScene extends Phaser.Scene {
   }
 
   private openLootCrate(lp: LootPoint): void {
+    sfx.playCrateOpen();
     this.openedLootIds.add(lp.lootId);
     this.propsLayer.putTileAt(EX_OFFSET + EX_TILES.POKECRATE_OPEN + 1, lp.x, lp.y);
 
@@ -521,14 +534,12 @@ export class RaidScene extends Phaser.Scene {
       if (distCam > 560) {
         if (ent.sprite.visible) {
           ent.sprite.setVisible(false);
-          ent.label?.setVisible(false);
         }
         continue;
       }
 
       if (!ent.sprite.visible) {
         ent.sprite.setVisible(true);
-        ent.label?.setVisible(true);
       }
 
       // Bosses hover majestically behind their Seal Altar
@@ -582,7 +593,6 @@ export class RaidScene extends Phaser.Scene {
       }
 
       ent.sprite.setDepth(ent.sprite.y);
-      ent.label?.setPosition(ent.sprite.x, ent.sprite.y - 18).setDepth(ent.sprite.y + 5);
 
       // Direct bump encounter check for wild patrols
       if (
@@ -606,7 +616,136 @@ export class RaidScene extends Phaser.Scene {
     }
   }
 
-  update(_time: number, delta: number): void {
+  private triggerTallGrassRustle(tx: number, ty: number): void {
+    sfx.playGrassRustle();
+    const cx = tx * TILE_SIZE + 8;
+    const cy = ty * TILE_SIZE + 8;
+
+    // 1. Elastic sway / squash-and-bounce grass overlay on the stepped tile
+    const rustle = this.add
+      .sprite(cx, cy + 4, 'poke_extras', EX_TILES.TALL_GRASS_F1)
+      .setOrigin(0.5, 0.85)
+      .setDepth(cy + 3);
+    this.tweens.add({
+      targets: rustle,
+      angle: { from: -14, to: 12 },
+      scaleX: { from: 1.18, to: 0.92 },
+      scaleY: { from: 0.78, to: 1.06 },
+      duration: 95,
+      yoyo: true,
+      repeat: 1,
+      ease: 'Sine.easeInOut',
+      onComplete: () => rustle.destroy(),
+    });
+
+    // 2. Burst 4 pixel grass leaves arcing outward to both sides
+    const leafColors = [0x4f9d5a, 0x6abf69, 0x3b7d47, 0x86cf78];
+    const leafCount = 4;
+    for (let i = 0; i < leafCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const dx = side * (6 + Math.random() * 8);
+      const lift = 6 + Math.random() * 6;
+      const leaf = this.add
+        .rectangle(cx + side * 2, cy, 3, 2, leafColors[i % leafColors.length]!, 0.95)
+        .setDepth(cy + 6)
+        .setAngle(Math.random() * 60 - 30);
+      this.tweens.add({
+        targets: leaf,
+        x: cx + dx,
+        y: cy - lift,
+        angle: side * (55 + Math.random() * 70),
+        duration: 180,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          this.tweens.add({
+            targets: leaf,
+            y: cy + 3,
+            alpha: 0,
+            duration: 170,
+            ease: 'Quad.easeIn',
+            onComplete: () => leaf.destroy(),
+          });
+        },
+      });
+    }
+  }
+
+  private publishWorldLabels(time: number): void {
+    const proj = buildCameraProjection(this);
+    if (!proj) return;
+
+    const labels: WorldLabelItem[] = [];
+    const camView = this.cameras.main.worldView;
+    const pad = 72;
+
+    for (const ep of this.mapData.extractionPoints) {
+      const ex = (ep.x + 1) * TILE_SIZE;
+      const ey = (ep.y + 1) * TILE_SIZE - 18;
+      if (ex < camView.x - pad || ex > camView.right + pad || ey < camView.y - pad || ey > camView.bottom + pad) continue;
+      labels.push({
+        id: `ep_${ep.id}`,
+        kind: 'beacon',
+        icon: '🚁',
+        text: `撤离点：${ep.name}`,
+        accentColor: '#34d399',
+        worldX: ex,
+        worldY: ey + Math.sin(time * 0.004) * 2,
+        priority: 95,
+      });
+    }
+
+    for (const sc of this.mapData.shortcuts) {
+      const lx = sc.fromTile.x * TILE_SIZE + 8;
+      const ly = sc.fromTile.y * TILE_SIZE - 16;
+      if (lx < camView.x - pad || lx > camView.right + pad || ly < camView.y - pad || ly > camView.bottom + pad) continue;
+      labels.push({
+        id: `sc_${sc.fromTile.x}_${sc.fromTile.y}`,
+        kind: 'npc',
+        icon: sc.kind === 'surf' ? '🌊' : '🪽',
+        text: sc.kind === 'surf' ? '冲浪捷径' : '飞行捷径',
+        accentColor: '#38bdf8',
+        worldX: lx,
+        worldY: ly,
+        priority: 75,
+      });
+    }
+
+    for (const ent of this.entities) {
+      if (ent.defeated) continue;
+      const wx = ent.sprite.x;
+      const wy = ent.sprite.y;
+      if (wx < camView.x - pad || wx > camView.right + pad || wy < camView.y - pad || wy > camView.bottom + pad) continue;
+      if (ent.isBoss) {
+        labels.push({
+          id: `boss_${ent.id}`,
+          kind: 'boss',
+          icon: '🔒',
+          text: `神兽 ${ent.cnName} · 需封印钥`,
+          accentColor: '#f87171',
+          worldX: wx,
+          worldY: wy - 24,
+          priority: 98,
+        });
+      } else if (ent.isElite) {
+        labels.push({
+          id: `elite_${ent.id}`,
+          kind: 'wild',
+          icon: '★',
+          text: `${ent.cnName} Lv.${ent.level}`,
+          accentColor: '#facc15',
+          worldX: wx,
+          worldY: wy - 18,
+          priority: 82,
+        });
+      }
+    }
+
+    worldLabelsBridge.publish(labels, proj);
+  }
+
+  update(time: number, delta: number): void {
+    this.atmosphereCtrl.update(time, delta);
+    this.publishWorldLabels(time);
     this.updateVisibleWaterAnim(delta);
 
     if (this.encounterCooldownMs > 0) this.encounterCooldownMs = Math.max(0, this.encounterCooldownMs - delta);
@@ -711,6 +850,11 @@ export class RaidScene extends Phaser.Scene {
       this.mapData.isTallGrass[pTy]![pTx];
 
     if (inTallGrass) {
+      if (pTx !== this.lastGrassTileX || pTy !== this.lastGrassTileY) {
+        this.lastGrassTileX = pTx;
+        this.lastGrassTileY = pTy;
+        this.triggerTallGrassRustle(pTx, pTy);
+      }
       if (moved) {
         this.grassSwayTimer += delta;
         if (this.grassSwayTimer >= 180) {
@@ -747,6 +891,8 @@ export class RaidScene extends Phaser.Scene {
         .setVisible(true);
     } else {
       this.grassFgOverlay.setVisible(false);
+      this.lastGrassTileX = -1;
+      this.lastGrassTileY = -1;
     }
 
     // Update Patrol & Boss Entities (3-tier culling)

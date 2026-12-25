@@ -19,3 +19,10 @@
 ## 3. 版权与免责声明
 
 Pokémon / 宝可梦及相关角色名称与形象版权归 Nintendo / Creatures Inc. / GAME FREAK inc. / The Pokémon Company 所有。本项目与上述版权方无任何官方关联，仅限非营利技术与玩法演示。
+
+## 4. 新增开源像素图集与官方道具像素图标
+
+| 素材包 | 作者 / 来源 | 许可协议 | 仓库内路径 |
+|---|---|---|---|
+| **Ninja Adventure Asset Pack** | Pixel-boy & AAA ([Itch.io](https://pixel-boy.itch.io/ninja-adventure-asset-pack) / GitHub CC0 镜像) | **CC0 1.0 (Public Domain)** | `public/assets/tilesets/ninja/*.png` 及统一拼装生成的 `overworld.png`、`poke_extras.png`、`hideout_buildings.png` |
+| **PokeAPI Official Item Sprites** | PokeAPI / PokéSprite 社区 ([GitHub PokeAPI/sprites](https://github.com/PokeAPI/sprites)) | **MIT / 社区非营利素材库**（原形象版权归 Pokémon 官方） | `public/assets/items/*.png`（54 种全套精灵球、树果药剂、进化石、素材与封印房卡像素图） |
