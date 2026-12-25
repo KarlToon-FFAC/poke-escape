@@ -32,7 +32,7 @@ export const BOSS_KEY_ITEM_IDS = [
   'key_mewtwo_gene',
 ] as const;
 
-export type BossKeyItemId = (typeof BOSS_KEY_ITEM_IDS)[number];
+export type CoreBossKeyItemId = (typeof BOSS_KEY_ITEM_IDS)[number];
 
 export const ITEMS_LIST: readonly FullItemDef[] = [
   // ① Capture Balls

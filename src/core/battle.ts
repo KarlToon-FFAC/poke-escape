@@ -20,7 +20,7 @@ import {
   getMove,
   getSpecies,
   getTypeEffectiveness,
-  type BossKeyItemId,
+  type CoreBossKeyItemId,
 } from './data';
 import {
   ALL_31_IVS,
@@ -44,7 +44,15 @@ export type BossTargetId =
   | 'moltres'
   | 'mewtwo';
 
-export const BOSS_KEY_REQUIREMENTS: Readonly<Record<BossTargetId, BossKeyItemId>> = {
+export const BOSS_KEY_ALIASES: Readonly<Record<CoreBossKeyItemId, readonly string[]>> = {
+  key_ancient_hall: ['key_ancient_hall'],
+  key_articuno_seal: ['key_articuno_seal', 'key_frost_seal'],
+  key_zapdos_seal: ['key_zapdos_seal', 'key_thunder_seal'],
+  key_moltres_seal: ['key_moltres_seal', 'key_flame_seal'],
+  key_mewtwo_gene: ['key_mewtwo_gene', 'key_mewtwo_card'],
+};
+
+export const BOSS_KEY_REQUIREMENTS: Readonly<Record<BossTargetId, CoreBossKeyItemId>> = {
   ancient_hall: 'key_ancient_hall',
   144: 'key_articuno_seal',
   articuno: 'key_articuno_seal',
@@ -63,7 +71,7 @@ export interface BossKeySourceSlot {
 
 export interface BossChallengeCheckResult {
   ok: boolean;
-  requiredKeyId: BossKeyItemId;
+  requiredKeyId: CoreBossKeyItemId;
   sourceSlot?: BossKeySourceSlot;
   reason?: string;
 }
@@ -77,7 +85,8 @@ export function canChallengeBoss(
   bossId: BossTargetId,
 ): BossChallengeCheckResult {
   const requiredKeyId = BOSS_KEY_REQUIREMENTS[bossId];
-  const bagSlot = inventory.items.find((it) => it.itemId === requiredKeyId && it.quantity >= 1);
+  const acceptedIds = BOSS_KEY_ALIASES[requiredKeyId];
+  const bagSlot = inventory.items.find((it) => acceptedIds.includes(it.itemId) && it.quantity >= 1);
   if (bagSlot) {
     return {
       ok: true,
@@ -87,7 +96,7 @@ export function canChallengeBoss(
   }
 
   const safeSlot = inventory.safePocket.items.find(
-    (it) => it.itemId === requiredKeyId && it.quantity >= 1,
+    (it) => acceptedIds.includes(it.itemId) && it.quantity >= 1,
   );
   if (safeSlot) {
     return {
@@ -112,7 +121,7 @@ export function canChallengeBoss(
 export function consumeBossKey(
   inventory: InventoryGrid,
   bossId: BossTargetId,
-): { consumed: boolean; requiredKeyId: BossKeyItemId; from?: 'bag' | 'safePocket'; reason?: string } {
+): { consumed: boolean; requiredKeyId: CoreBossKeyItemId; from?: 'bag' | 'safePocket'; reason?: string } {
   const check = canChallengeBoss(inventory, bossId);
   if (!check.ok || !check.sourceSlot) {
     return { consumed: false, requiredKeyId: check.requiredKeyId, reason: check.reason };
@@ -206,7 +215,7 @@ export interface BattleSession {
   refundedBalls: Array<{ playerId: string; itemId: string; turn: number }>;
   lootByPlayerId: Record<string, Array<{ itemId: string; quantity: number }>>;
   lostCases: LostPokeCase[];
-  consumedBossKey?: { initiatorPlayerId: string; keyId: BossKeyItemId; from: 'bag' | 'safePocket' };
+  consumedBossKey?: { initiatorPlayerId: string; keyId: CoreBossKeyItemId; from: 'bag' | 'safePocket' };
   logs: BattleLogEntry[];
   rng: () => number;
 }
