@@ -14,7 +14,7 @@
 
 | 素材包 | 作者 / 来源 | 许可协议 | 覆盖物种 (Gen 1) |
 |---|---|---|---|
-| **PMD SpriteCollab** | PMDCollab 社区贡献者 ([GitHub](https://github.com/PMDCollab/SpriteCollab) · [图鉴站](https://sprites.pmdcollab.org/)) | **CC BY-NC 4.0** (署名-非商业性使用) | **Gen 1 全部 151 只关都宝可梦**（全国图鉴 `0001` 妙蛙种子 – `0151` 梦幻，含小火龙 `0004`、杰尼龟 `0007` 及全部进化链）的大地图走动精灵 `Walk-Anim.png` + `AnimData.xml`（`public/assets/pmd/<4位编号>/`） |
+| **PMD SpriteCollab** | PMDCollab 社区贡献者 ([GitHub](https://github.com/PMDCollab/SpriteCollab) · [图鉴站](https://sprites.pmdcollab.org/)) | **CC BY-NC 4.0** (署名-非商业性使用) | **Gen 1–Gen 5 共 635 只宝可梦**按世代分目录入库：`public/assets/pmd/gen1/`（`0001–0151`，151/151 完整）、`gen2/`（`0152–0251`，100/100 完整）、`gen3/`（`0252–0386`，135/135 完整）、`gen4/`（`0387–0493`，107/107 完整）、`gen5/`（`0494–0649`，142/156；上游 SpriteCollab 缺失 13 只：`0514, 0516, 0520, 0522, 0523, 0538, 0558, 0564, 0565, 0591, 0592, 0616, 0626`，另 `0618` 仅含 Idle 无 Walk 动画已跳过） |
 
 ## 3. 版权与免责声明
 
@@ -100,15 +100,15 @@ Pokémon / 宝可梦及相关角色名称与形象版权归 Nintendo / Creatures
 | **Kenney Impact Sounds** | Kenney ([Kenney.nl](https://kenney.nl/assets/impact-sounds)) | **CC0 1.0 (Public Domain)** | `public/assets/audio/sfx/` 新增：`step_grass` ← `footstep_grass_002`、`step_sand` ← `footstep_snow_000`（包内无专用沙地步，取颗粒感相近者）、`step_stone` ← `footstep_concrete_000`、`step_wood_bridge` ← `footstep_wood_000`、`workshop_forge` ← `impactMining_002`、`status_freeze` ← `impactGlass_light_001` |
 | **Kenney Digital Audio** | Kenney ([Kenney.nl](https://kenney.nl/assets/digital-audio)) | **CC0 1.0 (Public Domain)** | `public/assets/audio/sfx/` 新增：`pc_boot` ← `powerUp5`、`stat_up` ← `powerUp2`、`stat_down` ← `phaserDown1`、`status_paralyze` ← `zap1`、`faint_drop` ← `lowThreeTone` |
 
-## 9. GBA《火红/叶绿》(FRLG) 全量 PNG 资产库（`public/assets/frlg-full/`）
+## 9. GBA《火红/叶绿》(FRLG) 全量 PNG 资产库（`public/assets/maps/gen3-kanto-frlg/`）
 
 - **来源仓库**：[pret/pokefirered](https://github.com/pret/pokefirered)（开源 GBA《Pokémon FireRed / LeafGreen》反编译工程）
 - **确定性导出脚本**：`scripts/export_frlg_library.py`（纯 Python + Pillow，基于 `src/data/tilesets/{headers,graphics,metatiles}.h`、`data/layouts/layouts.json` 与 `src/data/object_events/object_event_graphics_info.h` 解析官方 4bpp 瓦片与 JASC-PAL 调色板）
 - **目录构成（共 119 个优化后 PNG + 1 份 `INDEX.md`，总计约 0.84 MB）**：
-  - `public/assets/frlg-full/tilesets/`（64 张 PNG）：全部 2 个 `primary` 主图集（`general`、`building`）与全部 62 个有效 `secondary` 关都城镇/野外/洞窟/室内/七岛瓦片集，按官方 primary/secondary 搭配规则与调色板 slot 0–12 拼合；
-  - `public/assets/frlg-full/buildings/`（22 张 PNG）：关都标志性独立建筑透明切图（红顶 P.C、蓝顶 MART、各色关都民居、大木研究所、道馆、宝可梦塔、玉虹百货、玉虹大厦、游戏城、西尔佛大楼、城市与森林闸口、2 号道路小屋、圣安奴号码头卡车）与 `outdoor_props.png` 室外道具合集；
-  - `public/assets/frlg-full/trainers/`（33 张 PNG）：主角赤红（`red.png`）、碧蓝（`leaf.png`）及 31 位常用关都 NPC（大木博士、青绿、妈妈、乔伊、警察/君莎、火箭队男女、店员、钓鱼佬、短裤小子、登山男、迷你裙少女、露营少年、野餐少女、科学家、暴走族、绅士、大姐姐、老爷爷/老奶奶、泳装男女、捕虫少年、水手、空手道王、精英训练家、道馆向导、小刚、小霞、坂木）官方调色板四向精灵图；
-  - `public/assets/frlg-full/INDEX.md`：完整文件清点（尺寸、体积、来源与用途）。
+  - `public/assets/maps/gen3-kanto-frlg/tilesets/`（64 张 PNG）：全部 2 个 `primary` 主图集（`general`、`building`）与全部 62 个有效 `secondary` 关都城镇/野外/洞窟/室内/七岛瓦片集，按官方 primary/secondary 搭配规则与调色板 slot 0–12 拼合；
+  - `public/assets/maps/gen3-kanto-frlg/buildings/`（22 张 PNG）：关都标志性独立建筑透明切图（红顶 P.C、蓝顶 MART、各色关都民居、大木研究所、道馆、宝可梦塔、玉虹百货、玉虹大厦、游戏城、西尔佛大楼、城市与森林闸口、2 号道路小屋、圣安奴号码头卡车）与 `outdoor_props.png` 室外道具合集；
+  - `public/assets/maps/gen3-kanto-frlg/trainers/`（33 张 PNG）：主角赤红（`red.png`）、碧蓝（`leaf.png`）及 31 位常用关都 NPC（大木博士、青绿、妈妈、乔伊、警察/君莎、火箭队男女、店员、钓鱼佬、短裤小子、登山男、迷你裙少女、露营少年、野餐少女、科学家、暴走族、绅士、大姐姐、老爷爷/老奶奶、泳装男女、捕虫少年、水手、空手道王、精英训练家、道馆向导、小刚、小霞、坂木）官方调色板四向精灵图；
+  - `public/assets/maps/gen3-kanto-frlg/INDEX.md`：完整文件清点（尺寸、体积、来源与用途）。
 - **版权声明**：本资产库仅限非营利粉丝同人项目学习与地图扩建使用，严禁任何商业用途；Pokémon / 宝可梦原作图像、瓦片与商标版权归 Nintendo / Creatures Inc. / GAME FREAK inc. / The Pokémon Company 所有。
 
 
@@ -128,3 +128,22 @@ Pokémon / 宝可梦及相关角色名称与形象版权归 Nintendo / Creatures
   - `node scripts/sync_item_assets.mjs --all --skip-ui`：按 `scripts/item_asset_categories.json`（slug → 类别、首次出现世代）写入根目录或对应类别子目录，并把遗留在根目录的非核心道具迁移到类别目录。
 - 运行时代码路径：`dexToGen(dexId)` 与 `battleSpriteRelPath()` 导出在 `src/ui/battle/battleAssets.ts`，`src/ui/battle/`、`src/ui/App.tsx`、`src/ui/HideoutModals.tsx` 与 `src/game/state/coreAdapter.ts` 均通过它们解析 `battle-sprites/gen{N}/...` 路径。叫声目前尚未接入运行时播放逻辑。
 - 兜底情况：Gen 2–5 战斗立绘 3,486 个文件全部来自首选源，未使用 Showdown / Gen 8 图标等兜底源，无缺失编号。
+
+## 11. GBA《宝可梦 绿宝石》(Gen 3 丰缘) 全量 PNG 资产库（`public/assets/maps/gen3-hoenn-emerald/`）
+
+- **来源仓库**：[pret/pokeemerald](https://github.com/pret/pokeemerald)（开源 GBA《Pokémon Emerald》反编译工程）
+- **确定性导出脚本**：`scripts/export_emerald_library.py`（严格依据 `include/fieldmap.h` 实证常量 `NUM_TILES_IN_PRIMARY=512`、`NUM_METATILES_IN_PRIMARY=512`、`NUM_PALS_IN_PRIMARY=6`，解析 `data/layouts/layouts.json` 与 `src/data/object_events/object_event_graphics_info.h` 拼合官方 4bpp 瓦片与 JASC-PAL 调色板）
+- **目录构成（共 134 个优化 PNG + 1 份 `INDEX.md`，净体积约 1.43 MB）**：
+  - `public/assets/maps/gen3-hoenn-emerald/tilesets/`（73 张 PNG）：全部 3 套 `primary`（`general`、`building`、`secret_base`）与 70 套有效 `secondary` 丰缘城镇/海滩/雨林/火山灰/沙漠/水下/洞窟/6 色系秘密基地/对战开拓区/室内瓦片集；
+  - `public/assets/maps/gen3-hoenn-emerald/buildings/`（19 张 PNG）：丰缘红顶 P.C、蓝顶 MART、未白镇民居与小田卷研究所、古辰镇民居、茵郁市树屋与道馆、武斗镇道馆、凯那市海洋博物馆与造船厂、琉璃市白石民居与道馆、釜炎镇温泉、绿岭市建筑及 `hoenn_outdoor_props.png`；
+  - `public/assets/maps/gen3-hoenn-emerald/trainers/`（42 张 PNG）：主角祐树/小遥（行走+奔跑）、满充、小田卷博士、水舰队/熔岩队全员、8 位丰缘道馆馆主、四天王、大吾/米可利、乔伊、店员及常用丰缘 NPC 官方调色板四向行走精灵图；
+  - `public/assets/maps/gen3-hoenn-emerald/INDEX.md`：完整文件清点表。
+- **版权声明**：仅限非营利粉丝同人项目学习与地图扩建使用，严禁任何商业用途；Pokémon / 宝可梦原作版权归 Nintendo / Creatures Inc. / GAME FREAK inc. / The Pokémon Company 所有。
+
+## 12. 跨世代训练家像素立绘库（`public/assets/trainers-all/`）
+
+- **来源**：[Pokémon Showdown Trainer Sprites](https://play.pokemonshowdown.com/sprites/trainers/)（开源社区非营利训练家像素立绘库）
+- **同步脚本**：`scripts/sync_trainer_assets.mjs`
+- **目录构成（共 291 个透明 PNG + 1 份按世代分节 `INDEX.md`，净体积约 223.0 KB）**：
+  - 按角色首发世代拆分至 `gen1/`（24 张）、`gen2/`（21 张）、`gen3/`（38 张）、`gen4/`（29 张）、`gen5/`（35 张）、`gen6/`（23 张）、`gen7/`（26 张）、`gen8/`（28 张）、`gen9/`（27 张）及 `other/`（41 张经典跨世代职业路人 NPC），涵盖历代主角、博士、馆主、四天王、冠军与火箭队/水舰队/熔岩队/银河队/等离子队/闪焰队/骷髅队/呐喊队/天星队等反派组织。
+- **版权声明**：原角色版权归 Nintendo / Creatures Inc. / GAME FREAK inc. / The Pokémon Company 所有，仅限非营利粉丝同人使用。

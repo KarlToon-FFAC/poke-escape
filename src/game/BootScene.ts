@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PMD_SPECIES, pmdSheetKey, registerPmdAnimations } from './assets/pmdRegistry';
+import { PMD_PRELOAD_SPECIES, getGenerationDir, pmdSheetKey, registerPmdAnimations } from './assets/pmdRegistry';
 import { gameStore, type ActiveSceneId } from './state/gameStore';
 
 const BASE = import.meta.env.BASE_URL ?? './';
@@ -35,10 +35,11 @@ export class BootScene extends Phaser.Scene {
       this.load.spritesheet(m, `${BASE}assets/sprites/${m}.png`, { frameWidth: 16, frameHeight: 32 });
     }
 
-    // All 151 Gen 1 PMD SpriteCollab species (0001-0151), 100% local in public/assets/pmd/
-    for (const sp of PMD_SPECIES) {
-      this.load.text(`pmd_xml_${sp.dexId}`, `${BASE}assets/pmd/${sp.paddedId}/AnimData.xml`);
-      this.load.spritesheet(pmdSheetKey(sp.dexId), `${BASE}assets/pmd/${sp.paddedId}/Walk-Anim.png`, {
+    // Preload Gen 1 PMD SpriteCollab species (0001-0151) active in live Kanto maps; Gen 2-5 stay ready in public/assets/pmd/gen2..gen5/
+    for (const sp of PMD_PRELOAD_SPECIES) {
+      const genDir = getGenerationDir(sp.dexId);
+      this.load.text(`pmd_xml_${sp.dexId}`, `${BASE}assets/pmd/${genDir}/${sp.paddedId}/AnimData.xml`);
+      this.load.spritesheet(pmdSheetKey(sp.dexId), `${BASE}assets/pmd/${genDir}/${sp.paddedId}/Walk-Anim.png`, {
         frameWidth: sp.walkFrameWidth,
         frameHeight: sp.walkFrameHeight,
       });

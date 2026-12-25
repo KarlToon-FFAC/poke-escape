@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Export complete GBA Pokémon FireRed / LeafGreen (FRLG) PNG asset library
-from pret/pokefirered into public/assets/frlg-full/.
+from pret/pokefirered into public/assets/maps/gen3-kanto-frlg/.
 """
 
 import argparse
@@ -639,7 +639,7 @@ def write_index_md(out_dir: Path, tileset_recs: list[dict], building_recs: list[
 def main():
     parser = argparse.ArgumentParser(description="Export full FRLG PNG asset library from pret/pokefirered.")
     parser.add_argument("--pokefirered", type=Path, default=Path("/tmp/pokefirered"))
-    parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent.parent / "public/assets/frlg-full")
+    parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent.parent / "public/assets/maps/gen3-kanto-frlg")
     args = parser.parse_args()
 
     if not args.pokefirered.exists():

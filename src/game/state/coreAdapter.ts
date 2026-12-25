@@ -18,7 +18,7 @@ import type {
   PokemonInstance,
   PokemonType,
 } from '../../core/types';
-import { PMD_BY_DEX } from '../assets/pmdRegistry';
+import { PMD_BY_DEX, getGenerationDir } from '../assets/pmdRegistry';
 import { battleSpriteRelPath, type BattleSpriteSubdir } from '../../ui/battle/battleAssets';
 
 /**
@@ -104,7 +104,7 @@ export function getBattleSpriteUrls(
   return {
     animated: `${viteBase}assets/battle-sprites/${battleSpriteRelPath(dexId, animDir, 'gif')}`,
     staticPng: `${viteBase}assets/battle-sprites/${battleSpriteRelPath(dexId, staticDir, 'png')}`,
-    localFallback: `${viteBase}assets/pmd/${padded}/Walk-Anim.png`,
+    localFallback: `${viteBase}assets/pmd/${getGenerationDir(pmdDex)}/${padded}/Walk-Anim.png`,
   };
 }
 

@@ -16,15 +16,21 @@ const getProcessCwd = (): string =>
 
 import { describe, expect, it } from 'vitest';
 import { BOSS_KEY_BY_SPECIES, CUIYE_LEAF_BAY } from '../../core/types';
-import { PMD_BY_DEX, PMD_SPECIES, parsePmdAnimXml, pmdFootOriginY, vectorToPmdDirection } from '../assets/pmdRegistry';
+import { PMD_BY_DEX, PMD_PRELOAD_SPECIES, PMD_SPECIES, getGenerationDir, parsePmdAnimXml, pmdFootOriginY, vectorToPmdDirection } from '../assets/pmdRegistry';
 import { BUILDABLE_RECT, canPlaceHideoutItem } from '../maps/hideoutMapData';
 import { generateRaidMap } from '../maps/raidMapGenerator';
 import { createDefaultHideoutState } from '../state/gameStore';
 import { HIDEOUT_CATALOG } from '../state/hideoutCatalog';
 
 describe('PMD SpriteCollab registry & AnimData.xml parser', () => {
-  it('registers all 151 Gen 1 species (0001-0151) including Abra line & 4 Legendary Bosses', () => {
-    expect(PMD_SPECIES.length).toBe(151);
+  it('registers all 151 Gen 1 species (0001-0151) plus Gen 2-5 library (635 total) with Gen 1 preload cap', () => {
+    expect(PMD_PRELOAD_SPECIES.length).toBe(151);
+    expect(PMD_SPECIES.length).toBeGreaterThanOrEqual(635);
+    expect(getGenerationDir(1)).toBe('gen1');
+    expect(getGenerationDir(152)).toBe('gen2');
+    expect(getGenerationDir(252)).toBe('gen3');
+    expect(getGenerationDir(387)).toBe('gen4');
+    expect(getGenerationDir(494)).toBe('gen5');
     expect(PMD_SPECIES.some((s) => s.dexId === 63)).toBe(true);
     expect(PMD_SPECIES.some((s) => s.dexId === 64)).toBe(true);
     expect(PMD_SPECIES.some((s) => s.dexId === 65)).toBe(true);
@@ -32,25 +38,27 @@ describe('PMD SpriteCollab registry & AnimData.xml parser', () => {
     expect(bossIds).toEqual([144, 145, 146, 150]);
   });
 
-  it('covers every national dex id 1..151 exactly once, in order, with a 4-digit paddedId', () => {
-    expect(PMD_SPECIES.map((s) => s.dexId)).toEqual(Array.from({ length: 151 }, (_, i) => i + 1));
+  it('covers every Gen 1 national dex id 1..151 exactly once, in order, with a 4-digit paddedId', () => {
+    const gen1Ids = PMD_SPECIES.filter((s) => s.dexId <= 151).map((s) => s.dexId);
+    expect(gen1Ids).toEqual(Array.from({ length: 151 }, (_, i) => i + 1));
     for (const sp of PMD_SPECIES) {
       expect(sp.paddedId).toBe(String(sp.dexId).padStart(4, '0'));
       expect(PMD_BY_DEX.get(sp.dexId)).toBe(sp);
     }
     // Starter lines explicitly requested by Chelsea
-    for (const id of [1, 4, 5, 6, 7, 8, 9]) expect(PMD_BY_DEX.has(id)).toBe(true);
+    for (const id of [1, 4, 5, 6, 7, 8, 9, 152, 258, 384, 448, 495]) expect(PMD_BY_DEX.has(id)).toBe(true);
     expect(PMD_BY_DEX.get(4)?.cnName).toBe('小火龙');
     expect(PMD_BY_DEX.get(7)?.cnName).toBe('杰尼龟');
   });
 
-  it('has a valid local Walk-Anim.png + AnimData.xml for all 151 species and a sane footOriginY in (0, 1]', async () => {
+  it('has a valid local Walk-Anim.png + AnimData.xml in gen{1..5}/ for all registered species and a sane footOriginY in (0, 1]', async () => {
     const fs = (await import(/* @vite-ignore */ nodeFsModule)) as NodeFsLike;
     const path = (await import(/* @vite-ignore */ nodePathModule)) as NodePathLike;
     const root = path.resolve(getProcessCwd(), 'public/assets/pmd');
     for (const sp of PMD_SPECIES) {
-      const png = path.join(root, sp.paddedId, 'Walk-Anim.png');
-      const xml = path.join(root, sp.paddedId, 'AnimData.xml');
+      const genDir = getGenerationDir(sp.dexId);
+      const png = path.join(root, genDir, sp.paddedId, 'Walk-Anim.png');
+      const xml = path.join(root, genDir, sp.paddedId, 'AnimData.xml');
       expect(fs.existsSync(png), `${sp.paddedId}/Walk-Anim.png`).toBe(true);
       expect(fs.existsSync(xml), `${sp.paddedId}/AnimData.xml`).toBe(true);
       expect(fs.statSync(png).size).toBeGreaterThan(0);
