@@ -2706,3 +2706,30 @@ button.pm-mini:disabled { cursor: default; }
   top: 67%;
   width: 52%;
 }
+
+
+/* ==========================================================================
+   QA polish: monochrome SVG command icons + move cards colored strictly by move.type
+   ========================================================================== */
+.pm-svg-icon {
+  display: block;
+  width: 38px;
+  height: 38px;
+}
+.pm-circle-fight .pm-svg-icon { color: #1f3b52; }
+.pm-circle-party .pm-svg-icon { color: #2f4a2a; }
+.pm-circle-bag .pm-svg-icon { color: #3b2a63; }
+.pm-circle-flee .pm-svg-icon { color: #3a414b; }
+
+/* Effectiveness classes only recolor the bottom strip text — never the card body */
+.pm-battle .pm-move-capsule {
+  background: linear-gradient(180deg, var(--mv-top, #efe8d4) 0%, var(--mv-bottom, #d9cfb0) 100%);
+  border-color: var(--mv-border, #f6f0df);
+}
+.pm-battle .pm-move-capsule .pm-move-eff-strip { color: #ffffff; }
+.pm-battle .pm-move-capsule.pm-eff-super .pm-move-eff-strip,
+.pm-battle .pm-move-capsule.pm-eff-ultra .pm-move-eff-strip { color: #fde047; }
+.pm-battle .pm-move-capsule.pm-eff-neutral .pm-move-eff-strip { color: #ffffff; }
+.pm-battle .pm-move-capsule.pm-eff-resist .pm-move-eff-strip { color: #d6c7a1; }
+.pm-battle .pm-move-capsule.pm-eff-immune .pm-move-eff-strip { color: #d8a0a0; }
+.pm-battle .pm-move-capsule.pm-eff-status .pm-move-eff-strip { color: #cfd8e6; }

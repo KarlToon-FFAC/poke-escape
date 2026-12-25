@@ -9,6 +9,7 @@ import {
 import { getSpeciesSafe } from '../game/state/coreAdapter';
 import { gameStore, type UIStateSnapshot } from '../game/state/gameStore';
 import { BattleArena } from './battle/BattleArena';
+import { buildEncounterOpeningText } from './battle/encounterText';
 import {
   getEffectivenessBadge,
   getElementalVfx,
@@ -650,7 +651,7 @@ export function BattleOverlay({ st }: { st: UIStateSnapshot }) {
           onChangeView={setCmdView}
           isBusy={isBusy}
           isBoss={req.isBoss}
-          encounterName={req.cnName}
+          encounterName={buildEncounterOpeningText(enemies.map((e) => e.pokemon.dexId), Boolean(req.isBoss || primaryEnemy?.isLegendaryBoss))}
           activeMon={activeMon}
           party={playerSlot?.party ?? []}
           activeSlotIndex={playerSlot?.activeSlotIndex ?? 0}

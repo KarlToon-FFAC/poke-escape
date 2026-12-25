@@ -24,7 +24,7 @@ const PM_MOVE_PALETTE: Readonly<Record<string, { top: string; bottom: string; bo
   Fire: { top: '#f39a7c', bottom: '#e0604a', border: '#ffc2ad' },
   Water: { top: '#8fc3f0', bottom: '#4f8fd6', border: '#bfe0fb' },
   Grass: { top: '#a9d98a', bottom: '#6fb356', border: '#d2f0bd' },
-  Electric: { top: '#f7e07a', bottom: '#e6bf3a', border: '#fff1ad' },
+  Electric: { top: '#f7d44c', bottom: '#e8b923', border: '#fff1ad' },
   Ice: { top: '#bfe9ee', bottom: '#86cdd6', border: '#e2f8fa' },
   Fighting: { top: '#e08a7e', bottom: '#c0504a', border: '#f6b8ae' },
   Poison: { top: '#c79ad0', bottom: '#9a5aa6', border: '#e6c6ec' },
@@ -39,6 +39,59 @@ const PM_MOVE_PALETTE: Readonly<Record<string, { top: string; bottom: string; bo
   Dark: { top: '#8a7f78', bottom: '#5e554f', border: '#b8ada6' },
   Fairy: { top: '#f6c6dc', bottom: '#e89cbe', border: '#fde2ee' },
 };
+
+const SVG_BASE = {
+  viewBox: '0 0 24 24',
+  width: 38,
+  height: 38,
+  fill: 'currentColor',
+  'aria-hidden': 'true',
+} as const;
+
+function IconSwords() {
+  return (
+    <svg {...SVG_BASE} class="pm-svg-icon">
+      <path d="M3 2h3.2l11.3 11.3-2.2 2.2L4 4.2V2z" />
+      <path d="M21 2h-3.2L6.5 13.3l2.2 2.2L20 4.2V2z" />
+      <path d="M13.2 16.2l2.1-2.1 1.4 1.4-2.1 2.1z" />
+      <path d="M10.8 16.2l-2.1-2.1-1.4 1.4 2.1 2.1z" />
+      <path d="M16.2 17.2l2.6 2.6-1.6 1.6-2.6-2.6z" />
+      <path d="M7.8 17.2l-2.6 2.6 1.6 1.6 2.6-2.6z" />
+      <rect x="15.6" y="15.2" width="4.2" height="1.8" transform="rotate(45 17.7 16.1)" />
+      <rect x="4.2" y="15.2" width="4.2" height="1.8" transform="rotate(-45 6.3 16.1)" />
+    </svg>
+  );
+}
+
+function IconSwap() {
+  return (
+    <svg {...SVG_BASE} class="pm-svg-icon">
+      <path d="M4 6h12V3.5L21 7.5 16 11.5V9H4z" />
+      <path d="M20 15H8v-2.5L3 16.5 8 20.5V18h12z" />
+    </svg>
+  );
+}
+
+function IconBag() {
+  return (
+    <svg {...SVG_BASE} class="pm-svg-icon">
+      <path d="M9 6V5a3 3 0 0 1 6 0v1h2.2A1.8 1.8 0 0 1 19 7.8V19a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7.8A1.8 1.8 0 0 1 6.8 6zm2 0h2V5a1 1 0 0 0-2 0z" />
+      <path d="M7.5 11h9v2h-9z" fill="#ffffff" fill-opacity="0.55" />
+      <rect x="10.5" y="10.4" width="3" height="3.2" rx="0.6" />
+    </svg>
+  );
+}
+
+function IconFlee() {
+  return (
+    <svg {...SVG_BASE} class="pm-svg-icon">
+      <path d="M13 2h8v20h-8v-2h6V4h-6z" fill-opacity="0.55" />
+      <circle cx="8.2" cy="4.6" r="2" />
+      <path d="M6.4 7.4l3.4.6 1.8 2.8 2.6.6-.5 1.8-3.3-.8-1.2-1.7-.6 2.6 2 1.9-.6 4.6-1.9-.2.4-3.6-2.3-2.1.7-3.4-1.8 1.2-1.2 2.3-1.7-.9 1.6-3z" />
+      <path d="M2 12.2h3v1.4H2zm1 2.6h2.6V16H3z" />
+    </svg>
+  );
+}
 
 export type CommandView = 'root' | 'fight' | 'bag' | 'party';
 
@@ -113,7 +166,7 @@ export function BattleCommandDeck({
   const primaryLine =
     narrationOverride ??
     recentLogs[0]?.detail ??
-    `遭遇了野生的 ${encounterName}！请选择接下来的行动。`;
+    encounterName;
 
   const switchView = (next: CommandView) => {
     playUiSelect();
@@ -193,7 +246,7 @@ export function BattleCommandDeck({
               onClick={() => switchView('fight')}
             >
               <span class="pm-circle-disc" aria-hidden="true">
-                <span class="pm-circle-icon">⚔️</span>
+                <IconSwords />
               </span>
               <span class="pm-circle-label">战斗</span>
             </button>
@@ -205,7 +258,7 @@ export function BattleCommandDeck({
               onClick={() => switchView('party')}
             >
               <span class="pm-circle-disc" aria-hidden="true">
-                <span class="pm-circle-icon">⇄</span>
+                <IconSwap />
               </span>
               <span class="pm-circle-label">宝可梦</span>
             </button>
@@ -217,7 +270,7 @@ export function BattleCommandDeck({
               onClick={() => switchView('bag')}
             >
               <span class="pm-circle-disc" aria-hidden="true">
-                <span class="pm-circle-icon">🎒</span>
+                <IconBag />
               </span>
               <span class="pm-circle-label">背包</span>
             </button>
@@ -232,7 +285,7 @@ export function BattleCommandDeck({
               }}
             >
               <span class="pm-circle-disc" aria-hidden="true">
-                <span class="pm-circle-icon">🏃</span>
+                <IconFlee />
               </span>
               <span class="pm-circle-label">逃跑</span>
             </button>
@@ -268,7 +321,7 @@ export function BattleCommandDeck({
                   <button
                     key={slot.moveId + '_' + idx}
                     type="button"
-                    class={'pm-move-capsule eff-' + badge.tier}
+                    class={'pm-move-capsule pm-eff-' + badge.tier}
                     disabled={isBusy || slot.currentPp <= 0}
                     style={
                       {
