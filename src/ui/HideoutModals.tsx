@@ -1,4 +1,14 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import {
+  getAudioSettings,
+  playSfx,
+  setBgmVolume,
+  setSfxVolume,
+  subscribeAudioSettings,
+  toggleBgm,
+  toggleSfx,
+  type AudioSettings,
+} from '../audio/audioManager';
 import {
   MERCHANTS_CATALOG,
   POKEMON_TYPE_CN,
@@ -18,6 +28,8 @@ import {
   type HideoutMerchantId,
   type PokemonInstance,
   type StatKey,
+  getMove,
+  isPokemonAssignedAsWorker,
 } from '../core';
 import {
   WORKER_FACILITY_LABELS,
@@ -101,6 +113,236 @@ function WorkerAssignmentPanel({
   );
 }
 
+
+const PC_ICON_URL = (dexId: number) =>
+  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/${dexId}.png`;
+const PC_SPRITE_URL = (dexId: number) =>
+  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${dexId}.png`;
+
+function RanchPcBoxView({ st }: { st: UIStateSnapshot }) {
+  const party = st.save.payload.party;
+  const pcBox = st.save.payload.pcBox;
+  const hideout = st.save.payload.hideout;
+
+  const [selected, setSelected] = useState<{ source: 'party' | 'pc'; idx: number }>({
+    source: 'party',
+    idx: 0,
+  });
+
+  const activeMon =
+    selected.source === 'party'
+      ? party[selected.idx] ?? party[0]
+      : pcBox[selected.idx] ?? party[0];
+  const activeSource: 'party' | 'pc' =
+    selected.source === 'pc' && pcBox[selected.idx] ? 'pc' : 'party';
+  const activeIdx =
+    activeSource === 'pc'
+      ? selected.idx
+      : Math.min(selected.idx, Math.max(0, party.length - 1));
+
+  const sp = activeMon ? getSpeciesSafe(activeMon.dexId) : null;
+  const activeStats = activeMon && sp ? calcStats(sp.baseStats, activeMon.ivs, activeMon.level, activeMon.evs, activeMon.nature).stats : null;
+  const statRows: Array<{ label: string; val: number; iv: number; max: number; color: string }> =
+    activeMon && activeStats
+      ? [
+          { label: 'HP', val: activeStats.hp, iv: activeMon.ivs.hp, max: 220, color: '#22c55e' },
+          { label: '攻击', val: activeStats.atk, iv: activeMon.ivs.atk, max: 180, color: '#f97316' },
+          { label: '防御', val: activeStats.def, iv: activeMon.ivs.def, max: 180, color: '#eab308' },
+          { label: '特攻', val: activeStats.spa, iv: activeMon.ivs.spa, max: 180, color: '#3b82f6' },
+          { label: '特防', val: activeStats.spd, iv: activeMon.ivs.spd, max: 180, color: '#14b8a6' },
+          { label: '速度', val: activeStats.spe, iv: activeMon.ivs.spe, max: 180, color: '#ec4899' },
+        ]
+      : [];
+
+  const totalBoxSlots = Math.max(18, Math.ceil((pcBox.length + 1) / 6) * 6);
+
+  return (
+    <div class="section-stack">
+      {/* 1. Party Strip (6 slots) */}
+      <div class="pc-section-box">
+        <div class="pc-section-head">
+          <span>🎒 出战队伍 ({party.length}/6)</span>
+          <span class="sub-muted">点击查看能力与招式</span>
+        </div>
+        <div class="pc-party-grid">
+          {party.map((mon, idx) => {
+            const mSp = getSpeciesSafe(mon.dexId);
+            const ratio = Math.max(0, Math.min(1, mon.currentHp / Math.max(1, mon.maxHp)));
+            const isSel = activeSource === 'party' && activeIdx === idx;
+            return (
+              <button
+                key={mon.instanceId}
+                class={`pc-party-chip ${isSel ? 'selected' : ''}`}
+                onClick={() => {
+                  playSfx('ui_confirm');
+                  setSelected({ source: 'party', idx });
+                }}
+              >
+                <img class="pc-mon-icon" src={PC_ICON_URL(mon.dexId)} alt={mSp.cnName} />
+                <div class="pc-party-meta">
+                  <div class="pc-party-name">
+                    {idx === 0 && <span class="lead-badge">首发</span>}
+                    {mon.nickname || mSp.cnName}
+                  </div>
+                  <div class="pc-party-sub">Lv.{mon.level} · {countPerfectIVs(mon.ivs)}V</div>
+                  <div class="pc-hp-track">
+                    <div class="pc-hp-fill" style={{ width: `${Math.round(ratio * 100)}%` }} />
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2. Classic Grass-Texture Pokémon Box Grid (6 cols, 1:1 poke-ex Ref 3) */}
+      <div class="pc-grass-box">
+        <div class="pc-grass-header">
+          <span>🌿 牧场盒子 · 翠叶草原 ({pcBox.length})</span>
+          <span class="pc-grass-hint">🛠️=正在设施打工</span>
+        </div>
+        <div class="pc-grass-grid">
+          {Array.from({ length: totalBoxSlots }).map((_, idx) => {
+            const mon = pcBox[idx];
+            if (!mon) {
+              return <div key={idx} class="pc-grass-cell empty" />;
+            }
+            const mSp = getSpeciesSafe(mon.dexId);
+            const working = isPokemonAssignedAsWorker(hideout, mon.instanceId);
+            const isSel = activeSource === 'pc' && activeIdx === idx;
+            return (
+              <button
+                key={mon.instanceId}
+                class={`pc-grass-cell ${isSel ? 'selected' : ''}`}
+                title={`${mon.nickname || mSp.cnName} Lv.${mon.level}`}
+                onClick={() => {
+                  playSfx('ui_confirm');
+                  setSelected({ source: 'pc', idx });
+                }}
+              >
+                <img class="pc-mon-icon" src={PC_ICON_URL(mon.dexId)} alt={mSp.cnName} />
+                <span class="pc-cell-lv">L{mon.level}</span>
+                {working && <span class="pc-cell-work">🛠️</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3. Selected Pokémon Detail Card (Sprite + 6-Stat Bars + IVs + 2x2 Moves) */}
+      {activeMon && sp && (
+        <div class="pc-detail-card">
+          <div class="pc-detail-top">
+            <div class="pc-detail-portrait-wrap">
+              <img class="pc-detail-portrait" src={PC_SPRITE_URL(activeMon.dexId)} alt={sp.cnName} />
+            </div>
+            <div class="pc-detail-info">
+              <div class="pc-detail-title">
+                <strong>{activeMon.nickname || sp.cnName}</strong>
+                <span class="pc-lv-pill">Lv.{activeMon.level}</span>
+                <span class="pc-iv-pill">{countPerfectIVs(activeMon.ivs)}V</span>
+              </div>
+              <div class="pc-type-row">
+                {sp.types.map((t) => (
+                  <span key={t} class="pc-type-badge">{POKEMON_TYPE_CN[t]}</span>
+                ))}
+                <span class="sub-muted">HP {activeMon.currentHp}/{activeMon.maxHp}</span>
+              </div>
+              <div class="pc-detail-actions">
+                {activeSource === 'party' ? (
+                  <>
+                    {activeIdx > 0 && (
+                      <button
+                        class="btn-sm primary"
+                        onClick={() => {
+                          playSfx('ui_confirm');
+                          gameStore.setLeadPokemon(activeIdx);
+                          setSelected({ source: 'party', idx: 0 });
+                        }}
+                      >
+                        ⭐ 设为首发
+                      </button>
+                    )}
+                    <button
+                      class="btn-sm"
+                      disabled={party.length <= 1}
+                      onClick={() => {
+                        playSfx('bag_move');
+                        gameStore.movePokemonToPc(activeIdx);
+                        setSelected({ source: 'party', idx: 0 });
+                      }}
+                    >
+                      📦 存入牧场
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    class="btn-sm primary"
+                    disabled={party.length >= 6}
+                    onClick={() => {
+                      playSfx('bag_move');
+                      gameStore.movePokemonToParty(activeIdx);
+                      setSelected({ source: 'party', idx: Math.min(5, party.length) });
+                    }}
+                  >
+                    ⚔️ 加入队伍
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 6-Stat Horizontal Bars */}
+          <div class="pc-stats-list">
+            {statRows.map((row) => (
+              <div key={row.label} class="pc-stat-row">
+                <span class="pc-stat-label">{row.label}</span>
+                <div class="pc-stat-track">
+                  <div
+                    class="pc-stat-fill"
+                    style={{
+                      width: `${Math.min(100, Math.round((row.val / row.max) * 100))}%`,
+                      background: row.color,
+                    }}
+                  />
+                </div>
+                <span class="pc-stat-val">{row.val}</span>
+                <span class="pc-stat-iv">IV {row.iv}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* 2x2 Move Cards */}
+          <div class="pc-moves-grid">
+            {activeMon.moves.filter((s): s is NonNullable<typeof s> => Boolean(s)).map((slot) => {
+              const mv = getMove(slot.moveId);
+              return (
+                <div key={slot.moveId} class="pc-move-card">
+                  <div class="pc-move-head">
+                    <strong>{mv?.cnName ?? slot.moveId}</strong>
+                    <span class="pc-move-type">{mv ? POKEMON_TYPE_CN[mv.type as keyof typeof POKEMON_TYPE_CN] : ''}</span>
+                  </div>
+                  <div class="pc-move-meta">
+                    <span>威力 {mv?.power ?? '—'}</span>
+                    <span>PP {slot.currentPp}/{slot.maxPp}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <WorkerAssignmentPanel st={st} facilityId="ranch_pc" />
+      <div class="action-row">
+        <button class="btn-secondary" onClick={() => gameStore.upgradeHideoutFacility('ranch_pc')}>
+          ⬆️ 升级牧场电脑（解锁更多派驻槽位）
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function FacilityOrMerchantModal({ st }: { st: UIStateSnapshot }) {
   const modalId = st.activeFacilityModal;
   const [lockerTab, setLockerTab] = useState<'stash' | 'bag' | 'safePocket'>('stash');
@@ -169,73 +411,8 @@ export function FacilityOrMerchantModal({ st }: { st: UIStateSnapshot }) {
             </div>
           )}
 
-          {/* 2. Ranch PC */}
-          {modalId === 'ranch_pc' && (
-            <div class="section-stack">
-              <div class="two-col">
-                <div class="col-box">
-                  <h4>出战队伍 ({st.save.payload.party.length}/6)</h4>
-                  {st.save.payload.party.map((mon, idx) => {
-                    const sp = getSpeciesSafe(mon.dexId);
-                    return (
-                      <div key={mon.instanceId} class="row-item">
-                        <div>
-                          <strong>
-                            {idx === 0 ? '⭐ ' : ''}
-                            {mon.nickname || sp.cnName} Lv.{mon.level}
-                          </strong>
-                          <div class="sub-muted">
-                            {sp.types.map((t) => POKEMON_TYPE_CN[t]).join('/')} · {countPerfectIVs(mon.ivs)}V
-                          </div>
-                        </div>
-                        <div class="btn-group">
-                          {idx > 0 && (
-                            <button class="btn-sm" onClick={() => gameStore.setLeadPokemon(idx)}>
-                              首发
-                            </button>
-                          )}
-                          <button class="btn-sm" onClick={() => gameStore.movePokemonToPc(idx)}>
-                            存牧场
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div class="col-box">
-                  <h4>牧场电脑 ({st.save.payload.pcBox.length})</h4>
-                  {st.save.payload.pcBox.length === 0 ? (
-                    <div class="empty-tip">牧场电脑暂无宝可梦，去翠叶林湾收服吧！</div>
-                  ) : (
-                    st.save.payload.pcBox.map((mon, idx) => {
-                      const sp = getSpeciesSafe(mon.dexId);
-                      return (
-                        <div key={mon.instanceId} class="row-item">
-                          <div>
-                            <strong>
-                              {mon.nickname || sp.cnName} Lv.{mon.level}
-                            </strong>
-                            <div class="sub-muted">
-                              {sp.types.map((t) => POKEMON_TYPE_CN[t]).join('/')} · {countPerfectIVs(mon.ivs)}V
-                            </div>
-                          </div>
-                          <button class="btn-sm primary" onClick={() => gameStore.movePokemonToParty(idx)}>
-                            入队
-                          </button>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-              <WorkerAssignmentPanel st={st} facilityId="ranch_pc" />
-              <div class="action-row">
-                <button class="btn-secondary" onClick={() => gameStore.upgradeHideoutFacility('ranch_pc')}>
-                  ⬆️ 升级牧场电脑（解锁更多派驻槽位）
-                </button>
-              </div>
-            </div>
-          )}
+          {/* 2. Ranch PC (1:1 poke-ex.lozumi.com Grass Box + Party + 6-Stat & 2x2 Moves) */}
+          {modalId === 'ranch_pc' && <RanchPcBoxView st={st} />}
 
           {/* 3. Workshop (Palworld-Style Real Worker Crafting!) */}
           {modalId === 'workshop' && (
@@ -535,9 +712,16 @@ export function FacilityOrMerchantModal({ st }: { st: UIStateSnapshot }) {
 
 export function SettingsModal({ st }: { st: UIStateSnapshot }) {
   const [importText, setImportText] = useState('');
+  const [audio, setAudio] = useState<AudioSettings>(() => getAudioSettings());
+
+  useEffect(() => {
+    return subscribeAudioSettings((next) => setAudio(next));
+  }, []);
+
   if (!st.settingsOpen) return null;
 
   const handleCopyExport = () => {
+    playSfx('ui_confirm');
     const json = gameStore.exportSaveJson();
     setImportText(json);
     navigator.clipboard?.writeText(json).catch(() => {});
@@ -545,53 +729,103 @@ export function SettingsModal({ st }: { st: UIStateSnapshot }) {
   };
 
   return (
-    <div class="modal-backdrop" onClick={() => gameStore.toggleSettings(false)}>
+    <div class="modal-backdrop" onClick={() => { playSfx('ui_cancel'); gameStore.toggleSettings(false); }}>
       <div class="modal-card" onClick={(e) => e.stopPropagation()}>
         <div class="modal-head">
-          <h3>⚙️ 存档管理与设置</h3>
-          <button class="btn-close" onClick={() => gameStore.toggleSettings(false)}>
+          <h3>⚙️ 音频与存档设置</h3>
+          <button class="btn-close" onClick={() => { playSfx('ui_cancel'); gameStore.toggleSettings(false); }}>
             ✕
           </button>
         </div>
         <div class="modal-body section-stack">
-          <div class="row-item">
-            <div>
-              <strong>🔊 复古音效开关</strong>
-              <div class="sub-muted">踩高草沙沙声、跳崖、开补给箱、遇敌与界面点击音效</div>
+          {/* BGM Toggle & Volume Slider */}
+          <div class="col-box">
+            <div class="row-item">
+              <div>
+                <strong>🎵 背景音乐 (BGM)</strong>
+                <div class="sub-muted">藏身处、翠叶林湾与战斗 CC0 真实配乐</div>
+              </div>
+              <button
+                class={`hud-btn ${audio.bgmEnabled ? 'active' : ''}`}
+                onClick={() => toggleBgm()}
+              >
+                {audio.bgmEnabled ? '🔊 开启' : '🔇 静音'}
+              </button>
             </div>
-            <button
-              class={`hud-btn ${st.sfxEnabled ? 'active' : ''}`}
-              onClick={() => gameStore.setSfxEnabled(!st.sfxEnabled)}
-            >
-              {st.sfxEnabled ? '🔊 已开启' : '🔇 已静音'}
-            </button>
+            <label class="audio-slider-row">
+              <span>音乐音量</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(audio.bgmVolume * 100)}
+                onInput={(e) => setBgmVolume(Number((e.currentTarget as HTMLInputElement).value) / 100)}
+              />
+              <strong>{Math.round(audio.bgmVolume * 100)}%</strong>
+            </label>
           </div>
+
+          {/* SFX Toggle & Volume Slider */}
+          <div class="col-box">
+            <div class="row-item">
+              <div>
+                <strong>🔊 游戏音效 (SFX)</strong>
+                <div class="sub-muted">踩高草、跳崖、开箱、建造、交易与战斗音效</div>
+              </div>
+              <button
+                class={`hud-btn ${audio.sfxEnabled ? 'active' : ''}`}
+                onClick={() => {
+                  const enabled = toggleSfx();
+                  gameStore.setSfxEnabled(enabled);
+                  if (enabled) playSfx('ui_confirm');
+                }}
+              >
+                {audio.sfxEnabled ? '🔊 开启' : '🔇 静音'}
+              </button>
+            </div>
+            <label class="audio-slider-row">
+              <span>音效音量</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(audio.sfxVolume * 100)}
+                onInput={(e) => setSfxVolume(Number((e.currentTarget as HTMLInputElement).value) / 100)}
+              />
+              <strong>{Math.round(audio.sfxVolume * 100)}%</strong>
+            </label>
+          </div>
+
           <div class="action-row">
             <button class="btn-primary" onClick={handleCopyExport}>
-              📤 导出存档 JSON
+              📤 导出存档
             </button>
             <button
               class="btn-secondary"
               disabled={!importText.trim()}
-              onClick={() => gameStore.importSaveJson(importText)}
+              onClick={() => {
+                playSfx('ui_confirm');
+                gameStore.importSaveJson(importText);
+              }}
             >
-              📥 导入下方 JSON
+              📥 导入 JSON
             </button>
             <button
               class="btn-danger"
               onClick={() => {
                 if (window.confirm('确定要重置当前本地存档吗？')) {
+                  playSfx('ui_cancel');
                   gameStore.resetSaveData();
                 }
               }}
             >
-              🗑️ 重置存档
+              🗑️ 重置
             </button>
           </div>
           <textarea
             class="save-textarea"
-            rows={8}
-            placeholder="点击「导出存档 JSON」查看当前存档，或粘贴备份 JSON 后点击「导入」..."
+            rows={6}
+            placeholder="点击「导出存档」查看当前存档，或粘贴备份 JSON 后点击「导入」..."
             value={importText}
             onInput={(e) => setImportText((e.target as HTMLTextAreaElement).value)}
           />

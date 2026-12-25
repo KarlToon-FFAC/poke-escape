@@ -1,14 +1,23 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { CUIYE_LEAF_BAY } from '../core/types';
+import { playSfx } from '../audio/audioManager';
 import { triggerVirtualInteract, virtualInput } from '../game/controls/inputState';
-import { sfx } from '../game/audio/sfx';
-import { ATMOSPHERE_META } from '../game/visuals/atmosphereConfig';
+import { getSpeciesSafe } from '../game/state/coreAdapter';
 import { gameStore, type UIStateSnapshot } from '../game/state/gameStore';
 import { HIDEOUT_CATALOG, type BuildTabId } from '../game/state/hideoutCatalog';
 import { BattleOverlay } from './BattleOverlay';
 import { FacilityOrMerchantModal, SettingsModal } from './HideoutModals';
 import { InventoryModal } from './InventoryModal';
 import { WorldLabelsOverlay } from './WorldLabelsOverlay';
+
+const POKE_ICON_URL = (dexId: number) =>
+  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/${dexId}.png`;
+
+function hpBarClass(ratio: number): string {
+  if (ratio <= 0.25) return 'hp-low';
+  if (ratio <= 0.5) return 'hp-mid';
+  return 'hp-high';
+}
 
 function VirtualJoystick() {
   const zoneRef = useRef<HTMLDivElement>(null);
@@ -21,7 +30,7 @@ function VirtualJoystick() {
     const rect = el.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const maxR = 34;
+    const maxR = 32;
     let dx = clientX - cx;
     let dy = clientY - cy;
     const dist = Math.hypot(dx, dy);
@@ -87,81 +96,171 @@ export function App() {
     st.bagModalOpen ||
     st.settingsOpen;
 
-  const atmo = ATMOSPHERE_META[st.atmosphere];
+  const party = st.save.payload.party;
 
   return (
     <>
-      {/* Crisp Retina DOM World Labels Layer (zero blurry canvas text!) */}
-      <WorldLabelsOverlay hidden={anyModalOpen} />
-
-      {/* Streamlined Top HUD (no duplicate Build/Bag buttons) */}
-      <div class="hud-top">
-        <div class="hud-pill">
-          <span class="hud-title">
-            {isHideout ? '🏠 藏身处营地' : `🌿 翠叶林湾 · ${st.raidHud.zoneName}`}
-          </span>
-          {isHideout ? (
-            <span class="hud-stat">
-              💰 {st.credits} G · 图鉴 {st.save.payload.pokedexCaught.length}
-            </span>
-          ) : (
-            <span class="hud-stat">
-              积分 {st.raidHud.raidScore} · 搜刮 {st.raidHud.lootCount} · 收服 {st.raidHud.capturedCount}
-            </span>
-          )}
-          <button
-            class="hud-btn atmo-btn"
-            onClick={() => gameStore.cycleAtmosphere()}
-            title={`切换昼夜光影氛围（当前：${atmo.label}）`}
-          >
-            {atmo.icon} <span class="atmo-label">{atmo.label}</span>
-          </button>
-          <button
-            class="hud-btn icon-only"
-            onClick={() => {
-              sfx.playUiClick();
-              gameStore.toggleSettings(true);
-            }}
-            title="音效与存档设置"
-          >
-            ⚙️
-          </button>
-        </div>
-
-        {/* Raid Static-Base Minimap */}
-        {!isHideout && st.raidHud.minimapDataUrl && (
-          <div class="minimap-box" onClick={() => gameStore.toggleFullMap(true)}>
-            <img src={st.raidHud.minimapDataUrl} alt="翠叶林湾小地图" class="minimap-img" />
-            <div
-              class="minimap-dot player"
-              style={{
-                left: `${(st.raidHud.playerTile.x / CUIYE_LEAF_BAY.widthTiles) * 100}%`,
-                top: `${(st.raidHud.playerTile.y / CUIYE_LEAF_BAY.heightTiles) * 100}%`,
-              }}
-            />
-            {st.raidHud.activeBosses.map((b) => (
+      {/* Pure Crisp Retina DOM Loading Screen (replaces blurry BootScene canvas text!) */}
+      {!st.bootLoaded && (
+        <div class="boot-loading-overlay">
+          <div class="boot-loading-card">
+            <div class="boot-loading-badge">POKE ESCAPE · 翠叶林湾</div>
+            <h1 class="boot-loading-title">宝可梦搜打撤：翠叶林湾</h1>
+            <div class="boot-progress-track">
               <div
-                key={b.bossId}
-                class="minimap-dot boss"
-                style={{
-                  left: `${(b.x / CUIYE_LEAF_BAY.widthTiles) * 100}%`,
-                  top: `${(b.y / CUIYE_LEAF_BAY.heightTiles) * 100}%`,
-                }}
+                class="boot-progress-fill"
+                style={{ width: `${Math.max(6, Math.round(st.bootProgress * 100))}%` }}
               />
-            ))}
-            {st.raidHud.extractionPoints.map((ep) => (
-              <div
-                key={ep.id}
-                class="minimap-dot extract"
-                style={{
-                  left: `${(ep.x / CUIYE_LEAF_BAY.widthTiles) * 100}%`,
-                  top: `${(ep.y / CUIYE_LEAF_BAY.heightTiles) * 100}%`,
-                }}
-              />
-            ))}
+            </div>
+            <div class="boot-loading-status">{st.bootStatusText}</div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* Crisp Retina DOM World Labels Layer */}
+      <WorldLabelsOverlay hidden={!st.bootLoaded || anyModalOpen} />
+
+      {/* Top HUD — 1:1 poke-ex.lozumi.com Portrait Retro Pixel Style */}
+      {st.bootLoaded && !st.activeBattle && (
+        <div class="hud-top">
+          {/* Top-Left: Map / Zone & Stats Pixel Box */}
+          <div class="hud-left-stack">
+            <div class="hud-map-card">
+              <div class="hud-map-title">
+                {isHideout ? '🏠 藏身处营地' : `🌿 ${st.raidHud.zoneName}`}
+              </div>
+              <div class="hud-map-sub">
+                {isHideout ? (
+                  <>
+                    <span>💰 {st.credits}G</span>
+                    <span>📖 图鉴 {st.save.payload.pokedexCaught.length}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>⭐ {st.raidHud.raidScore}</span>
+                    <span>📦 {st.raidHud.lootCount}</span>
+                    <span>🔴 {st.raidHud.capturedCount}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Top-Right: Hideout Settings Pill OR Raid Minimap + Bag/Camp Buttons */}
+          <div class="hud-right-stack">
+            <div class="hud-pill-row">
+              {!isHideout && (
+                <button
+                  class="hud-pill-btn"
+                  onClick={() => {
+                    playSfx('ui_cancel');
+                    gameStore.returnToHideout(false);
+                  }}
+                >
+                  🏠 回营
+                </button>
+              )}
+              <button
+                class="hud-pill-btn icon-only"
+                onClick={() => {
+                  playSfx('ui_confirm');
+                  gameStore.toggleSettings(true);
+                }}
+                title="音频与存档设置"
+              >
+                ⚙️
+              </button>
+            </div>
+
+            {!isHideout && st.raidHud.minimapDataUrl && (
+              <>
+                <div
+                  class="minimap-box"
+                  onClick={() => {
+                    playSfx('ui_confirm');
+                    gameStore.toggleFullMap(true);
+                  }}
+                  title="点击查看翠叶林湾全图"
+                >
+                  <img src={st.raidHud.minimapDataUrl} alt="翠叶林湾小地图" class="minimap-img" />
+                  <div
+                    class="minimap-dot player"
+                    style={{
+                      left: `${(st.raidHud.playerTile.x / CUIYE_LEAF_BAY.widthTiles) * 100}%`,
+                      top: `${(st.raidHud.playerTile.y / CUIYE_LEAF_BAY.heightTiles) * 100}%`,
+                    }}
+                  />
+                  {st.raidHud.activeBosses.map((b) => (
+                    <div
+                      key={b.bossId}
+                      class="minimap-dot boss"
+                      style={{
+                        left: `${(b.x / CUIYE_LEAF_BAY.widthTiles) * 100}%`,
+                        top: `${(b.y / CUIYE_LEAF_BAY.heightTiles) * 100}%`,
+                      }}
+                    />
+                  ))}
+                  {st.raidHud.extractionPoints.map((ep) => (
+                    <div
+                      key={ep.id}
+                      class="minimap-dot extract"
+                      style={{
+                        left: `${(ep.x / CUIYE_LEAF_BAY.widthTiles) * 100}%`,
+                        top: `${(ep.y / CUIYE_LEAF_BAY.heightTiles) * 100}%`,
+                      }}
+                    />
+                  ))}
+                </div>
+                <button
+                  class="hud-bag-under-map"
+                  onClick={() => gameStore.toggleBagModal(true)}
+                >
+                  🎒 背包
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Left Vertical 6-Pokémon Party Rail (1:1 poke-ex.lozumi.com Ref 1) */}
+      {st.bootLoaded && !anyModalOpen && !st.buildMode && (
+        <div class="party-rail" aria-label="出战队伍">
+          {Array.from({ length: 6 }).map((_, idx) => {
+            const mon = party[idx];
+            if (!mon) {
+              return <div key={idx} class="party-rail-slot empty" />;
+            }
+            const sp = getSpeciesSafe(mon.dexId);
+            const ratio = Math.max(0, Math.min(1, mon.currentHp / Math.max(1, mon.maxHp)));
+            return (
+              <button
+                key={mon.instanceId}
+                class={`party-rail-slot ${idx === 0 ? 'lead' : ''}`}
+                title={`${mon.nickname || sp.cnName} Lv.${mon.level} HP ${mon.currentHp}/${mon.maxHp}`}
+                onClick={() => {
+                  playSfx('ui_confirm');
+                  if (isHideout) gameStore.openFacilityModal('ranch_pc');
+                  else gameStore.toggleBagModal(true);
+                }}
+              >
+                <img
+                  class="party-rail-icon"
+                  src={POKE_ICON_URL(mon.dexId)}
+                  alt={sp.cnName}
+                />
+                <span class="party-rail-lv">L{mon.level}</span>
+                <div class="party-rail-hp-track">
+                  <div
+                    class={`party-rail-hp-fill ${hpBarClass(ratio)}`}
+                    style={{ width: `${Math.round(ratio * 100)}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Extraction Channel Progress */}
       {!isHideout && st.raidHud.extracting && (
@@ -183,7 +282,13 @@ export function App() {
 
       {/* Interact Prompt */}
       {st.interactPrompt && !st.buildMode && !anyModalOpen && (
-        <button class="interact-banner" onClick={() => triggerVirtualInteract()}>
+        <button
+          class="interact-banner"
+          onClick={() => {
+            playSfx('ui_confirm');
+            triggerVirtualInteract();
+          }}
+        >
           {st.interactPrompt}
         </button>
       )}
@@ -197,14 +302,17 @@ export function App() {
           <div class="build-dock-header">
             <div class="build-tabs">
               {([
-                ['facility', '功能设施 (6)'],
-                ['merchant', '商人建筑 (4)'],
-                ['decor_paving', '装饰与铺路 (12)'],
+                ['facility', '设施(6)'],
+                ['merchant', '商摊(4)'],
+                ['decor_paving', '装饰(12)'],
               ] as [BuildTabId, string][]).map(([id, label]) => (
                 <button
                   key={id}
                   class={`build-tab ${st.buildTab === id ? 'active' : ''}`}
-                  onClick={() => gameStore.setBuildTab(id)}
+                  onClick={() => {
+                    playSfx('ui_confirm');
+                    gameStore.setBuildTab(id);
+                  }}
                 >
                   {label}
                 </button>
@@ -213,26 +321,35 @@ export function App() {
             <div class="build-tools">
               <button
                 class={`hud-btn ${st.buildTool === 'place' ? 'active' : ''}`}
-                onClick={() => gameStore.setBuildTool('place')}
+                onClick={() => {
+                  playSfx('ui_confirm');
+                  gameStore.setBuildTool('place');
+                }}
               >
                 放置
               </button>
               <button
                 class={`hud-btn ${st.buildTool === 'move' ? 'active' : ''}`}
-                onClick={() => gameStore.setBuildTool('move')}
+                onClick={() => {
+                  playSfx('ui_confirm');
+                  gameStore.setBuildTool('move');
+                }}
               >
                 移动
               </button>
               <button
                 class={`hud-btn ${st.buildTool === 'demolish' ? 'active' : ''}`}
-                onClick={() => gameStore.setBuildTool('demolish')}
+                onClick={() => {
+                  playSfx('ui_confirm');
+                  gameStore.setBuildTool('demolish');
+                }}
               >
                 拆除
               </button>
               <button
                 class="hud-btn primary"
                 onClick={() => {
-                  sfx.playUiClick();
+                  playSfx('ui_confirm');
                   gameStore.toggleBuildMode(false);
                 }}
               >
@@ -245,11 +362,14 @@ export function App() {
               <button
                 key={item.buildingId}
                 class={`build-card ${st.selectedBuildingId === item.buildingId && st.buildTool === 'place' ? 'selected' : ''}`}
-                onClick={() => gameStore.selectBuilding(item.buildingId)}
+                onClick={() => {
+                  playSfx('ui_confirm');
+                  gameStore.selectBuilding(item.buildingId);
+                }}
               >
                 <div class="build-card-name">{item.name}</div>
                 <div class="build-card-sub">
-                  {item.widthTiles}×{item.heightTiles} · {item.layer === 'ground' ? '无碰撞铺路' : item.shortDesc.slice(0, 10)}
+                  {item.widthTiles}×{item.heightTiles} · {item.layer === 'ground' ? '无碰撞铺路' : item.shortDesc.slice(0, 9)}
                 </div>
               </button>
             ))}
@@ -257,8 +377,8 @@ export function App() {
         </div>
       )}
 
-      {/* Unified Bottom-Left Joystick & Bottom-Right Thumb Action Pad */}
-      {!st.buildMode && !anyModalOpen && (
+      {/* Unified Portrait Bottom-Left Joystick & Bottom-Right Thumb Action Pad */}
+      {st.bootLoaded && !st.buildMode && !anyModalOpen && (
         <>
           <VirtualJoystick />
           <div class="touch-action-pad">
@@ -268,7 +388,7 @@ export function App() {
                   <button
                     class="touch-circle"
                     onClick={() => {
-                      sfx.playUiClick();
+                      playSfx('ui_confirm');
                       gameStore.toggleBuildMode(true);
                     }}
                   >
@@ -277,49 +397,35 @@ export function App() {
                   <button
                     class="touch-circle accent"
                     onClick={() => {
-                      sfx.playUiClick();
+                      playSfx('ui_confirm');
                       gameStore.launchRaid();
                     }}
                   >
                     出征
                   </button>
+                  <button
+                    class="touch-circle"
+                    onClick={() => gameStore.toggleBagModal(true)}
+                  >
+                    背包
+                  </button>
                 </>
               ) : (
-                <>
-                  <button
-                    class="touch-circle"
-                    onClick={() => {
-                      sfx.playUiClick();
-                      gameStore.toggleFullMap(true);
-                    }}
-                  >
-                    地图
-                  </button>
-                  <button
-                    class="touch-circle"
-                    onClick={() => {
-                      sfx.playUiClick();
-                      gameStore.returnToHideout(false);
-                    }}
-                  >
-                    回营
-                  </button>
-                </>
+                <button
+                  class="touch-circle"
+                  onClick={() => {
+                    playSfx('ui_confirm');
+                    gameStore.toggleFullMap(true);
+                  }}
+                >
+                  全图
+                </button>
               )}
-              <button
-                class="touch-circle"
-                onClick={() => {
-                  sfx.playUiClick();
-                  gameStore.toggleBagModal(true);
-                }}
-              >
-                背包
-              </button>
             </div>
             <button
               class="touch-circle primary"
               onClick={() => {
-                sfx.playUiClick();
+                playSfx('ui_confirm');
                 triggerVirtualInteract();
               }}
             >
@@ -329,7 +435,6 @@ export function App() {
         </>
       )}
 
-      {/* Real Hideout 6 Facilities & 4 Merchants Modal */}
       <FacilityOrMerchantModal st={st} />
 
       {/* Save Export / Import / Reset Settings Modal */}

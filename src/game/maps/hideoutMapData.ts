@@ -14,7 +14,7 @@ export const BUILDABLE_RECT = {
   h: 16,
 } as const;
 
-export const HIDEOUT_SPAWN_TILE = { x: 22, y: 26 } as const;
+export const HIDEOUT_SPAWN_TILE = { x: 21, y: 15 } as const;
 export const DEPARTURE_PIER_TILE = { x: 39, y: 17 } as const;
 
 export interface HideoutStaticLayers {
@@ -69,14 +69,22 @@ export function buildHideoutStaticLayers(): HideoutStaticLayers {
     ground[y]![38] = OW_TILES.SAND_0;
   }
 
-  // Main dirt avenue from spawn (y=26..27) up to buildable meadow and east to departure pier
-  for (let x = 18; x <= 38; x++) {
-    ground[26]![x] = OW_TILES.DIRT_0;
-    ground[27]![x] = OW_TILES.DIRT_1;
+  // Central Pokémon Town stone plaza connecting all facilities & stalls
+  for (let y = 14; y <= 16; y++) {
+    for (let x = 13; x <= 32; x++) {
+      ground[y]![x] = (x + y) % 2 === 0 ? OW_TILES.STONE_FLOOR : OW_TILES.STONE_TILE;
+    }
   }
-  for (let y = 16; y <= 27; y++) {
-    ground[y]![36] = OW_TILES.DIRT_0;
-    ground[y]![37] = OW_TILES.DIRT_1;
+  // Clean dirt avenue from central plaza east to departure pier
+  for (let x = 33; x <= 38; x++) {
+    ground[15]![x] = OW_TILES.DIRT_0;
+    ground[16]![x] = OW_TILES.DIRT_1;
+    ground[17]![x] = OW_TILES.DIRT_0;
+  }
+  // Southern scenic route path
+  for (let y = 17; y <= 24; y++) {
+    ground[y]![21] = OW_TILES.DIRT_0;
+    ground[y]![22] = OW_TILES.DIRT_1;
   }
   // Wooden departure pier extending into water at y=16..18, x=38..42
   for (let x = 38; x <= 42; x++) {
@@ -85,7 +93,7 @@ export function buildHideoutStaticLayers(): HideoutStaticLayers {
     water[18]![x] = -1;
     ground[16]![x] = OW_TILES.BRIDGE_H_M;
     ground[17]![x] = OW_TILES.BRIDGE_H_BM;
-    ground[18]![x] = OW_TILES.BRIDGE_H_M;
+    ground[18]![x] = OW_TILES.BRIDGE_H_BR;
     blocked[16]![x] = false;
     blocked[17]![x] = false;
     blocked[18]![x] = false;

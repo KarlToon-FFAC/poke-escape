@@ -144,14 +144,16 @@ export function buildCameraProjection(scene: Phaser.Scene): CameraProjectionRect
   const canvas = scene.game?.canvas;
   if (!cam || !canvas) return null;
   const rect = canvas.getBoundingClientRect();
+  const shell = document.getElementById('game-shell');
+  const shellRect = shell ? shell.getBoundingClientRect() : null;
   const wv = cam.worldView;
   return {
     worldViewX: wv.x,
     worldViewY: wv.y,
     worldViewWidth: wv.width,
     worldViewHeight: wv.height,
-    canvasLeft: rect.left,
-    canvasTop: rect.top,
+    canvasLeft: shellRect ? rect.left - shellRect.left : 0,
+    canvasTop: shellRect ? rect.top - shellRect.top : 0,
     canvasWidth: rect.width,
     canvasHeight: rect.height,
   };

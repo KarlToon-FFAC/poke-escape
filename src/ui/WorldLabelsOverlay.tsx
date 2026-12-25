@@ -31,8 +31,8 @@ export function WorldLabelsOverlay({ hidden }: { hidden: boolean }) {
 
   if (hidden || !frame.projection || frame.labels.length === 0) return null;
 
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 800;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 600;
+  const vw = frame.projection.canvasWidth || 390;
+  const vh = frame.projection.canvasHeight || 844;
   const projected = projectAndCullLabels(frame.labels, frame.projection, vw, vh);
 
   return (
@@ -42,7 +42,7 @@ export function WorldLabelsOverlay({ hidden }: { hidden: boolean }) {
           key={item.id}
           class={`world-label world-label-${item.kind}`}
           style={{
-            transform: `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`,
+            transform: `translate3d(${Math.round(Math.max(58, Math.min(vw - 58, x)))}px, ${Math.round(y)}px, 0) translate(-50%, -100%)`,
             ...(item.accentColor ? { '--label-accent': item.accentColor } : {}),
           }}
         >

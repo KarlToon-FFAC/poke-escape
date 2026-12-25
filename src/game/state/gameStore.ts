@@ -6,6 +6,7 @@ import {
   type AtmosphereMode,
 } from '../visuals/atmosphereConfig';
 import { sfx } from '../audio/sfx';
+import { playFanfare, playSfx } from '../../audio/audioManager';
 import {
   BOSS_KEY_ALIASES,
   BOSS_KEY_REQUIREMENTS,
@@ -154,6 +155,9 @@ export interface PersistentMeta {
 
 export interface UIStateSnapshot {
   scene: ActiveSceneId;
+  bootLoaded: boolean;
+  bootProgress: number;
+  bootStatusText: string;
   save: SaveData;
   partnerDexId: number;
   credits: number;
@@ -361,6 +365,9 @@ class GameStore {
     this.meta = loadInitialMeta();
     this.state = {
       scene: 'hideout',
+      bootLoaded: false,
+      bootProgress: 0,
+      bootStatusText: '正在准备像素资源...',
       save,
       partnerDexId: save.payload.party[0]?.dexId ?? 25,
       credits: this.meta.credits,
@@ -407,6 +414,18 @@ class GameStore {
       },
     };
     this.persistAll();
+  }
+
+  public setBootProgress(progress: number, statusText: string): void {
+    this.state.bootProgress = Math.max(0, Math.min(1, progress));
+    this.state.bootStatusText = statusText;
+    this.emit();
+  }
+
+  public markBootComplete(): void {
+    this.state.bootProgress = 1;
+    this.state.bootLoaded = true;
+    this.emit();
   }
 
   public subscribe(listener: Listener): () => void {
@@ -600,6 +619,7 @@ class GameStore {
   }
 
   public placeHideoutItem(placement: HideoutPlacement): boolean {
+    playSfx('build_place');
     const hideout = this.state.save.payload.hideout;
     const cat = HIDEOUT_CATALOG_BY_ID.get(placement.buildingId);
     if (!cat) return false;
@@ -639,6 +659,7 @@ class GameStore {
   }
 
   public removeHideoutItem(tileX: number, tileY: number): boolean {
+    playSfx('build_demolish');
     const hideout = this.state.save.payload.hideout;
     const objIdx = hideout.placements.findIndex((p) => {
       const c = HIDEOUT_CATALOG_BY_ID.get(p.buildingId);
@@ -749,6 +770,7 @@ class GameStore {
   }
 
   public healAtPokemonCenter(): void {
+    playFanfare('heal_chime');
     this.state.save.payload.party = healPartyFull(this.state.save.payload.party);
     this.persistAll();
     this.emit();
@@ -1062,6 +1084,7 @@ class GameStore {
   }
 
   public buyMerchantItem(merchantId: HideoutMerchantId, itemId: string, quantity = 1): boolean {
+    playSfx('shop_coin');
     const trustPts = this.meta.merchantTrust[merchantId] ?? 0;
     const beforeGold = this.meta.credits;
     const res = buyFromMerchant({
@@ -1088,6 +1111,7 @@ class GameStore {
   }
 
   public sellStashItem(merchantId: HideoutMerchantId, itemId: string, quantity = 1): boolean {
+    playSfx('shop_coin');
     const res = sellToMerchant({
       hideoutState: this.state.save.payload.hideout,
       merchantId,
@@ -1483,6 +1507,7 @@ class GameStore {
   // ==================== Real Extraction Settlement ====================
 
   public completeExtraction(): void {
+    playFanfare('extract_success');
     const allLoot = [...this.state.bagItems, ...this.state.safePocketItems];
     const lootScore = allLoot.reduce((acc, it) => acc + getItemDefSafe(it.itemId).score * it.quantity, 0);
 
@@ -1613,7 +1638,9 @@ class GameStore {
   }
 
   public toggleBagModal(force?: boolean): void {
-    this.state.bagModalOpen = force ?? !this.state.bagModalOpen;
+    const nextOpen = force ?? !this.state.bagModalOpen;
+    playSfx(nextOpen ? 'bag_open' : 'ui_cancel');
+    this.state.bagModalOpen = nextOpen;
     this.emit();
   }
 

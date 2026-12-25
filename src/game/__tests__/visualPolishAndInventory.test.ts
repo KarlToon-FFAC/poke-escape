@@ -51,9 +51,10 @@ describe('WorldLabels Retina DOM Projection', () => {
 });
 
 describe('Atmosphere & Responsive Portrait Camera Zoom', () => {
-  it('pulls camera zoom out on narrow mobile portrait viewports and keeps 1.0 on desktop', () => {
-    expect(computeResponsiveCameraZoom(390, 844)).toBeLessThan(0.75);
-    expect(computeResponsiveCameraZoom(1440, 900)).toBe(1.0);
+  it('uses strict integer pixel zoom (2x) for razor-sharp portrait rendering under Scale.RESIZE', () => {
+    expect(computeResponsiveCameraZoom(390, 844)).toBe(2);
+    expect(Number.isInteger(computeResponsiveCameraZoom(390, 844))).toBe(true);
+    expect(Number.isInteger(computeResponsiveCameraZoom(1440, 900))).toBe(true);
   });
 
   it('cycles atmosphere modes smoothly across night -> sunset -> day -> night', () => {

@@ -6,28 +6,68 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#102418" />
+    <meta name="theme-color" content="#84d49c" />
     <title>宝可梦搜打撤：翠叶林湾</title>
     <style>
-      html, body, #app {
+      * {
+        box-sizing: border-box;
+      }
+      html, body {
         margin: 0;
         width: 100%;
         height: 100%;
-        background: #102418;
+        background: #d8e6dc;
+        background-image: repeating-linear-gradient(
+          0deg,
+          rgba(71, 85, 105, 0.04) 0px,
+          rgba(71, 85, 105, 0.04) 1px,
+          transparent 1px,
+          transparent 4px
+        );
         overflow: hidden;
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
+        display: flex;
+        justify-content: center;
+        align-items: center;
       }
-      canvas {
+      #game-shell {
+        position: relative;
+        width: 100%;
+        max-width: 460px;
+        height: 100dvh;
+        height: 100vh;
+        margin: 0 auto;
+        overflow: hidden;
+        background: #84d49c;
+        box-shadow: 0 0 0 2px #475569, 0 18px 48px rgba(30, 41, 59, 0.35);
+      }
+      @supports (height: 100dvh) {
+        #game-shell {
+          height: 100dvh;
+        }
+      }
+      #app, #ui-root {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #app canvas {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
         image-rendering: pixelated;
         image-rendering: crisp-edges;
       }
     </style>
   </head>
   <body>
-    <div id="app"></div>
-    <div id="ui-root"></div>
+    <div id="game-shell">
+      <div id="app"></div>
+      <div id="ui-root"></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

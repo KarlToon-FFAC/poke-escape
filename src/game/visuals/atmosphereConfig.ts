@@ -1,70 +1,66 @@
-export type AtmosphereMode = 'day' | 'sunset' | 'night';
+export type AtmosphereMode = 'night' | 'sunset' | 'day';
 
-const ATMOSPHERE_STORAGE_KEY = 'poke_escape_atmosphere_v1';
+export interface AtmosphereVisualMeta {
+  id: AtmosphereMode;
+  label: string;
+  icon: string;
+  tintColor: number;
+  tintAlpha: number;
+  glowMultiplier: number;
+  fireflies: boolean;
+}
 
-export const ATMOSPHERE_META: Record<
-  AtmosphereMode,
-  { icon: string; label: string; tintColor: number; tintAlpha: number; glowMultiplier: number; fireflies: boolean }
-> = {
+export const ATMOSPHERE_META: Record<AtmosphereMode, AtmosphereVisualMeta> = {
   day: {
+    id: 'day',
+    label: '晴朗白天',
     icon: '☀️',
-    label: '明朗白天',
-    tintColor: 0x000000,
+    tintColor: 0xffffff,
     tintAlpha: 0,
-    glowMultiplier: 0.28,
+    glowMultiplier: 0,
     fireflies: false,
   },
   sunset: {
+    id: 'sunset',
+    label: '黄昏日落',
     icon: '🌅',
-    label: '金秋日落',
-    tintColor: 0xd96b27,
-    tintAlpha: 0.22,
-    glowMultiplier: 0.85,
-    fireflies: true,
+    tintColor: 0x3b1f1a,
+    tintAlpha: 0.14,
+    glowMultiplier: 0.35,
+    fireflies: false,
   },
   night: {
-    icon: '🌙',
+    id: 'night',
     label: '暖灯静夜',
-    tintColor: 0x0b1a36,
-    tintAlpha: 0.44,
-    glowMultiplier: 1.0,
+    icon: '🌙',
+    tintColor: 0x101d32,
+    tintAlpha: 0.28,
+    glowMultiplier: 0.45,
     fireflies: true,
   },
 };
 
+export function nextAtmosphereMode(current: AtmosphereMode): AtmosphereMode {
+  if (current === 'night') return 'sunset';
+  if (current === 'sunset') return 'day';
+  return 'night';
+}
+
 export function loadSavedAtmosphere(): AtmosphereMode {
-  try {
-    if (typeof window !== 'undefined') {
-      const raw = window.localStorage.getItem(ATMOSPHERE_STORAGE_KEY);
-      if (raw === 'day' || raw === 'sunset' || raw === 'night') return raw;
-    }
-  } catch {
-    // ignore
-  }
-  return 'night';
+  // Default strictly to crisp bright GBA daylight (poke-ex.lozumi.com standard)
+  return 'day';
 }
 
-export function saveAtmosphere(mode: AtmosphereMode): void {
-  try {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(ATMOSPHERE_STORAGE_KEY, mode);
-    }
-  } catch {
-    // ignore
-  }
+export function saveAtmosphere(_mode: AtmosphereMode): void {
+  // Daylight-first mode; no dark override persisted
 }
 
-export function nextAtmosphereMode(cur: AtmosphereMode): AtmosphereMode {
-  if (cur === 'night') return 'sunset';
-  if (cur === 'sunset') return 'day';
-  return 'night';
-}
-
-export function computeResponsiveCameraZoom(viewportW: number, viewportH: number): number {
-  if (viewportW <= 0 || viewportH <= 0) return 1;
-  const aspect = viewportW / viewportH;
-  if (aspect < 0.65) return 0.68;
-  if (aspect < 0.85) return 0.78;
-  if (aspect < 1.1) return 0.88;
-  return 1.0;
+/**
+ * Compute strict integer camera zoom for razor-sharp pixel art under Phaser.Scale.RESIZE.
+ * Inside the portrait shell (320..460px wide), zoom = 2 renders every 16x16 tile as an
+ * exact 32x32 CSS px block (64x64 physical px on DPR 2) with zero fractional blur.
+ */
+export function computeResponsiveCameraZoom(viewportW: number, _viewportH: number): number {
+  if (viewportW <= 520) return 2;
+  return 2;
 }

@@ -22,7 +22,7 @@ import {
   type ShortcutNode,
 } from './maps/raidMapGenerator';
 import { gameStore } from './state/gameStore';
-import { sfx } from './audio/sfx';
+import { playBgm, playSfx } from '../audio/audioManager';
 import {
   AtmosphereController,
   computeResponsiveCameraZoom,
@@ -92,6 +92,7 @@ export class RaidScene extends Phaser.Scene {
   // Extraction channel
   private activeExtractPoint: ExtractionPoint | null = null;
   private extractElapsedMs = 0;
+  private lastExtractTickSec = -1;
   private extractRing!: Phaser.GameObjects.Graphics;
 
   private hudSyncTimer = 0;
@@ -115,6 +116,9 @@ export class RaidScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.cameras.main.setBackgroundColor('#84d49c');
+    playBgm('raid');
+    this.lastExtractTickSec = -1;
     this.entities = [];
     this.openedLootIds.clear();
     this.exploredZoneIds.clear();
@@ -299,12 +303,12 @@ export class RaidScene extends Phaser.Scene {
     for (let y = 0; y < this.mapData.height; y++) {
       for (let x = 0; x < this.mapData.width; x++) {
         const idx = (y * this.mapData.width + x) * 4;
-        let r = 68, g = 148, b = 74; // default grass
+        let r = 132, g = 212, b = 156; // GBA mint grass
 
         if (this.mapData.water[y]![x]! >= 0) {
-          r = 46; g = 128; b = 204;
+          r = 72; g = 168; b = 232;
         } else if (this.mapData.ledge[y]![x]! >= 0) {
-          r = 146; g = 98; b = 56;
+          r = 168; g = 118; b = 68;
         } else if (this.mapData.isTallGrass[y]![x]) {
           r = 34; g = 104; b = 52;
         } else if (this.mapData.canopy[y]![x]! >= 0) {
@@ -421,7 +425,7 @@ export class RaidScene extends Phaser.Scene {
   }
 
   private startHop(toX: number, toY: number, height = 14, durationMs = 340): void {
-    sfx.playLedgeHop();
+    playSfx('ledge_jump');
     this.hopping = true;
     this.hopElapsed = 0;
     this.hopDuration = durationMs;
@@ -473,7 +477,8 @@ export class RaidScene extends Phaser.Scene {
   }
 
   private openLootCrate(lp: LootPoint): void {
-    sfx.playCrateOpen();
+    playSfx('crate_open');
+    playSfx('item_pickup');
     this.openedLootIds.add(lp.lootId);
     this.propsLayer.putTileAt(EX_OFFSET + EX_TILES.POKECRATE_OPEN + 1, lp.x, lp.y);
 
@@ -617,7 +622,7 @@ export class RaidScene extends Phaser.Scene {
   }
 
   private triggerTallGrassRustle(tx: number, ty: number): void {
-    sfx.playGrassRustle();
+    playSfx('grass_rustle');
     const cx = tx * TILE_SIZE + 8;
     const cy = ty * TILE_SIZE + 8;
 
@@ -1012,6 +1017,11 @@ export class RaidScene extends Phaser.Scene {
     }
 
     this.extractElapsedMs += delta;
+    const curSec = Math.floor(this.extractElapsedMs / 1000);
+    if (curSec !== this.lastExtractTickSec) {
+      this.lastExtractTickSec = curSec;
+      playSfx('extract_tick');
+    }
     const totalMs = inside.channelSeconds * 1000;
     const ratio = Math.min(1, this.extractElapsedMs / totalMs);
 

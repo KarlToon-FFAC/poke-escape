@@ -28,6 +28,7 @@ import {
   type HideoutStaticLayers,
 } from './maps/hideoutMapData';
 import { gameStore } from './state/gameStore';
+import { playBgm } from '../audio/audioManager';
 import { HIDEOUT_CATALOG_BY_ID } from './state/hideoutCatalog';
 import {
   AtmosphereController,
@@ -128,6 +129,8 @@ export class HideoutScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.cameras.main.setBackgroundColor('#84d49c');
+    playBgm('hideout');
     this.cameras.main.setBackgroundColor('#0e1a14');
     this.staticMap = buildHideoutStaticLayers();
     this.buildTilemap();
@@ -148,7 +151,7 @@ export class HideoutScene extends Phaser.Scene {
     // Player Trainer + grounded soft shadow
     const startX = HIDEOUT_SPAWN_TILE.x * TILE_SIZE + 8;
     const startY = HIDEOUT_SPAWN_TILE.y * TILE_SIZE + 8;
-    this.playerShadow = this.add.ellipse(startX, startY + 2, 11, 5, 0x07100c, 0.48).setDepth(startY - 1);
+    this.playerShadow = this.add.ellipse(startX, startY + 2, 11, 5, 0x1e3a28, 0.28).setDepth(startY - 1);
     this.player = this.add.sprite(startX, startY, 'trainer', 0).setOrigin(0.5, 0.78);
     this.player.play('trainer_idle_down');
 
@@ -231,7 +234,10 @@ export class HideoutScene extends Phaser.Scene {
   }
 
   private applyResponsiveZoom(): void {
-    const zoom = computeResponsiveCameraZoom(window.innerWidth, window.innerHeight);
+    const shell = document.getElementById('game-shell');
+    const w = shell?.clientWidth || window.innerWidth;
+    const h = shell?.clientHeight || window.innerHeight;
+    const zoom = computeResponsiveCameraZoom(w, h);
     this.cameras.main.setZoom(zoom);
   }
 
@@ -305,8 +311,7 @@ export class HideoutScene extends Phaser.Scene {
       this.gridOverlay.lineStyle(1.5, 0xd9a84e, 0.85);
       this.gridOverlay.strokeRect(rx, ry, rw, rh);
     } else {
-      this.gridOverlay.lineStyle(1, 0xfdf8ea, 0.14);
-      this.gridOverlay.strokeRect(rx, ry, rw, rh);
+      // Outside build mode: completely hidden for clean Pokémon town view
     }
   }
 
