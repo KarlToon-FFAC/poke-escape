@@ -2733,3 +2733,26 @@ button.pm-mini:disabled { cursor: default; }
 .pm-battle .pm-move-capsule.pm-eff-resist .pm-move-eff-strip { color: #d6c7a1; }
 .pm-battle .pm-move-capsule.pm-eff-immune .pm-move-eff-strip { color: #d8a0a0; }
 .pm-battle .pm-move-capsule.pm-eff-status .pm-move-eff-strip { color: #cfd8e6; }
+
+
+/* ==========================================================================
+   P0 click fix: #ui-root is pointer-events:none, so the battle overlay must
+   explicitly re-enable hit testing for itself and its interactive children.
+   ========================================================================== */
+.battle-vfx-backdrop,
+.battle-vfx-backdrop.pm-battle {
+  pointer-events: auto;
+  z-index: 80;
+}
+.pm-battle .battle-vfx-shell,
+.pm-battle .battle-arena-viewport,
+.pm-battle .battle-deck-shell,
+.pm-battle .pm-status-pill {
+  pointer-events: auto;
+}
+.pm-battle button,
+.pm-battle .pm-circle-cmd,
+.pm-battle .pm-move-capsule,
+.pm-battle .pm-circle-back {
+  touch-action: manipulation;
+}
